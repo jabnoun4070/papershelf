@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { gsap } from "gsap";
+import { motion } from "./motion.js";
 
 const $ = id => document.getElementById(id);
 const still = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -297,11 +297,11 @@ function setPlates(signs, quick) {
   const old = plates; plates = signs.map((s, i) => {
     const m = new THREE.Mesh(new THREE.BoxGeometry(s.w, .33, .03), new THREE.MeshStandardMaterial({ map: plateTexture(s.text, s.w), metalness: .2, roughness: .62 }));
     m.position.set(Math.min(s.x + s.w / 2 + .07, W - s.w / 2 - .1) - W / 2, rowY(s.row) - .1, .275); scene.add(m);
-    if (!quick) { m.rotation.x = -Math.PI / 2; m.visible = false; gsap.to(m.rotation, { x: 0, duration: .5, delay: .75 + i * .05, ease: "back.out(1.6)", onStart: () => m.visible = true }); }
+    if (!quick) { m.rotation.x = -Math.PI / 2; m.visible = false; motion.to(m.rotation, { x: 0, duration: .5, delay: .75 + i * .05, ease: "back.out(1.6)", onStart: () => m.visible = true }); }
     return m;
   });
   const drop = m => { scene.remove(m); m.geometry.dispose(); m.material.map.dispose(); m.material.dispose(); };
-  old.forEach(m => quick ? drop(m) : gsap.to(m.rotation, { x: Math.PI / 2, duration: .3, ease: "power2.in", onComplete: drop, onCompleteParams: [m] }));
+  old.forEach(m => quick ? drop(m) : motion.to(m.rotation, { x: Math.PI / 2, duration: .3, ease: "power2.in", onComplete: drop, onCompleteParams: [m] }));
 }
 
 /* ---------- dust, and the gold that follows a book ---------- */
@@ -325,7 +325,7 @@ const candle = new THREE.Group(), flame = new THREE.Sprite(new THREE.SpriteMater
   add(new THREE.LatheGeometry([[0, 0], [.38, 0], [.42, .06], [.36, .05], [.1, .07], [.08, .22], [.15, .28], [.15, .34], [0, .34]].map(a => new THREE.Vector2(...a)), 40), brass, 0); add(new THREE.CylinderGeometry(.115, .125, .95, 24), wax, .78);
   const core = new THREE.Mesh(new THREE.SphereGeometry(.05, 12, 12), new THREE.MeshBasicMaterial({ color: "#fff0c0", toneMapped: false })); core.scale.y = 2.3; core.position.y = 1.4; candle.add(core); flame.position.y = 1.42; flame.scale.setScalar(1.5); candleLight.position.set(0, 1.5, .35); candle.add(flame, candleLight); scene.add(candle);
 }
-function placeCandle(free, quick) { const room = W - free.x > 1; candle.visible = true; const x = (room ? free.x + .35 : W - .6) - W / 2, y = rowY(room ? free.row : rowsN - 1); candle.visible = room; if (quick) candle.position.set(x, y, -.75); else gsap.to(candle.position, { x, y, z: -.75, duration: .9, ease: "power2.inOut" }); }
+function placeCandle(free, quick) { const room = W - free.x > 1; candle.visible = true; const x = (room ? free.x + .35 : W - .6) - W / 2, y = rowY(room ? free.row : rowsN - 1); candle.visible = room; if (quick) candle.position.set(x, y, -.75); else motion.to(candle.position, { x, y, z: -.75, duration: .9, ease: "power2.inOut" }); }
 
 /* ---------- making the books ---------- */
 await Promise.race([Promise.all(["500 20px Alegreya", "700 20px Alegreya", "400 20px 'Alegreya Sans'"].map(f => document.fonts.load(f, "Aéčłكتاب"))), new Promise(r => setTimeout(r, 4000))]);
@@ -351,9 +351,9 @@ function rearrange(m) {
   unthread(); mode = m; const { out, signs, free } = arrange(m); places = out; setPlates(signs); placeCandle(free); say(""); picks([]);
   if (!$("list").hidden) fillList();
   if (still) return books.forEach(settle), dirty();
-  gsap.killTweensOf(books.map(b => b.mesh.position)); gsap.killTweensOf(books.map(b => b.mesh.rotation)); busy++;
-  gsap.killTweensOf(cam); gsap.to(cam, { y: camMax, duration: .5, ease: "power2.out" }); const view = camMax, near = b => Math.min(Math.abs(b.mesh.position.y - view), Math.abs(b.mesh.position.y - cam.y), Math.abs(spot(b).y - view)) < camZ * TAN + 3;
-  const t = gsap.timeline({ onComplete: () => { busy--; dirty(); } });
+  motion.killTweensOf(books.map(b => b.mesh.position)); motion.killTweensOf(books.map(b => b.mesh.rotation)); busy++;
+  motion.killTweensOf(cam); motion.to(cam, { y: camMax, duration: .5, ease: "power2.out" }); const view = camMax, near = b => Math.min(Math.abs(b.mesh.position.y - view), Math.abs(b.mesh.position.y - cam.y), Math.abs(spot(b).y - view)) < camZ * TAN + 3;
+  const t = motion.timeline({ onComplete: () => { busy--; dirty(); } });
   [...books].sort((a, b) => spot(a).x - spot(b).x).forEach((b, i) => {
     if (!near(b)) return t.call(settle, [b], .5);
     const p = b.mesh.position, q = b.mesh.rotation, s = spot(b), at = .28 * i / books.length + Math.random() * .16, out2 = 1.5 + Math.random() * 1.9, bend = (Math.random() - .5) * 2.4;
@@ -364,7 +364,7 @@ function rearrange(m) {
     if (i % 4 === 0) t.call(() => shed(p, 5), [], at + .4);
   });
 }
-function lean(b, on) { if (b !== held?.b && b.mesh && books.includes(b)) gsap.to(b.mesh.position, { z: spot(b).z + (on ? .42 : 0), duration: .28, ease: "power2.out", onUpdate: () => { if (grade < 3) dirty(); } }); }
+function lean(b, on) { if (b !== held?.b && b.mesh && books.includes(b)) motion.to(b.mesh.position, { z: spot(b).z + (on ? .42 : 0), duration: .28, ease: "power2.out", onUpdate: () => { if (grade < 3) dirty(); } }); }
 
 /* ---------- the open book ---------- */
 const veil = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshBasicMaterial({ color: "#0a0503", transparent: true, opacity: 0, depthWrite: false, fog: false })); veil.visible = false; veil.renderOrder = 2; scene.add(veil);
@@ -458,10 +458,10 @@ async function bring(b, found) {
   busy++; picks([]); unthread(); shrinkList(); used(b); const target = spot(b), wantY = THREE.MathUtils.clamp(target.y + b.h / 2, camMin, camMax);
   held = { b, found, page: found ? found.p : Math.min(user[b.id]?.page || 1, b.p) }; say(b.t); ui(true); hover(null);
   const cover = coverPicture(b), first = pagePicture(b, held.page, found), m = b.mesh, p = m.position, q = m.rotation; veil.visible = true; lift(m, true);
-  await gsap.to(cam, { y: wantY, duration: Math.min(.7, Math.abs(cam.y - wantY) * .12), ease: "power2.inOut" }); parallax = 0; frameCamera();
+  await motion.to(cam, { y: wantY, duration: Math.min(.7, Math.abs(cam.y - wantY) * .12), ease: "power2.inOut" }); parallax = 0; frameCamera();
   // The decorated cover travels with the book, so nothing changes when it opens.
   const art = held.art = await cover, face = new THREE.Mesh(new THREE.PlaneGeometry(b.d, b.h), new THREE.MeshStandardMaterial({ map: art, roughness: .55, metalness: .12, fog: false, transparent: true })); face.position.set(b.w / 2 + .004, b.h / 2, -b.d / 2); face.rotation.y = Math.PI / 2; face.renderOrder = 4; m.add(face); held.face = face;
-  const end = pose(b, false), t = gsap.timeline({ onUpdate: () => shed(V(p.x, p.y + b.h * .5, p.z - .2), 3, .7, .8) }), dz = b.w / 2;
+  const end = pose(b, false), t = motion.timeline({ onUpdate: () => shed(V(p.x, p.y + b.h * .5, p.z - .2), 3, .7, .8) }), dz = b.w / 2;
   veil.position.set(0, cam.y, 1.4); const body = end.clone().add(V(0, -b.h / 2, 0));
   // Turned to face us, the hinge is on the left: x and z trade places.
   t.to(p, { z: .55, duration: .34, ease: "power2.out" }).to(q, { z: 0, duration: .3 }, 0).to(p, { z: 2.6, y: target.y + .25, duration: .34, ease: "power2.in" })
@@ -473,7 +473,7 @@ async function bring(b, found) {
   const g = held.rig = rig(b, right || titlePicture(b), cardPicture(b, found)); g.position.copy(end); scene.add(g); m.visible = false; q.y = -Math.PI / 2;
   const u = g.userData, o = pose(b, true), flips = [], blank = sheet(1, 1.4, parchment); if (!still) for (let i = 0; i < 4; i++) { const f = leaf(u.pw, u.ph, blank, blank); f.position.set(0, 0, u.z + .004 + i * .002); f.traverse(k => k.renderOrder = 4); f.visible = false; g.add(f); flips.push(f); }
   shed(end.clone().add(V(b.d / 2, 0, .3)), 90, 1.6, 1.6);
-  const s = gsap.timeline(); held.wide = o;
+  const s = motion.timeline(); held.wide = o;
   s.to(u.front.rotation, { y: -Math.PI, duration: .95, ease: "power2.inOut" }).to(u.front.position, { z: -b.w / 2 + .02, duration: .95, ease: "power1.inOut" }, 0).to(u.spine.rotation, { y: -Math.PI / 2, duration: .8, ease: "power1.inOut" }, 0).to(u.spine.position, { z: -b.w / 2 - .02, duration: .8, ease: "power1.inOut" }, 0).to(g.position, { x: o.x, y: o.y, z: o.z, duration: 1, ease: "power2.inOut" }, .05);
   flips.forEach((f, i) => { const a = { v: 0 }; s.call(() => f.visible = true, [], .5 + i * .09).to(a, { v: 1, duration: .6, ease: "sine.inOut", onUpdate: () => f.userData.bend(a.v) }, .5 + i * .09); });
   s.call(() => { u.L.visible = u.fold.visible = true; flips.forEach(f => { g.remove(f); f.children[0].geometry.dispose(); }); blank.dispose(); }); if (still) s.progress(1); await s;
@@ -483,9 +483,9 @@ async function bring(b, found) {
 function lift(m, on) { m.renderOrder = on ? 4 : 0; if (on) { m.material = m.material.clone(); m.material.fog = false; m.material.transparent = true; m.castShadow = false; } else { m.material.dispose(); m.material = sheets[Math.floor(m.userData.book.i / SHEET)]; m.castShadow = true; } }
 async function putBack() {
   if (!held || !held.rig || held.leaving) return; if (held.pop) await foldPop(); const { b, rig: g } = held, u = g.userData, m = b.mesh, p = m.position; held.leaving = true; busy++; ui(false); say("");
-  const c = pose(b, false), s = gsap.timeline(); u.L.visible = u.fold.visible = false; s.to(u.spine.rotation, { y: 0, duration: .5 }, 0).to(u.spine.position, { z: 0, duration: .5 }, 0).to(u.front.rotation, { y: 0, duration: .5, ease: "power2.inOut" }, 0).to(u.front.position, { z: b.w / 2 - .018, duration: .5 }, 0).to(g.position, { x: c.x, y: c.y, z: c.z, duration: .5, ease: "power2.inOut" }, 0); if (still) s.progress(1); await s;
+  const c = pose(b, false), s = motion.timeline(); u.L.visible = u.fold.visible = false; s.to(u.spine.rotation, { y: 0, duration: .5 }, 0).to(u.spine.position, { z: 0, duration: .5 }, 0).to(u.front.rotation, { y: 0, duration: .5, ease: "power2.inOut" }, 0).to(u.front.position, { z: b.w / 2 - .018, duration: .5 }, 0).to(g.position, { x: c.x, y: c.y, z: c.z, duration: .5, ease: "power2.inOut" }, 0); if (still) s.progress(1); await s;
   scene.remove(g); g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); m.visible = true; p.copy(c).add(V(0, -b.h / 2, 0)); const h = spot(b);
-  const t = gsap.timeline({ onUpdate: () => shed(V(p.x, p.y + b.h / 2, p.z), 1, .5, .4) }); t.to(p, { x: h.x, y: h.y + .05, duration: .6, ease: "power2.inOut" }).to(p, { z: 1.5, duration: .6, ease: "power2.inOut" }, 0).to(m.rotation, { y: 0, duration: .55, ease: "power2.inOut" }, .05)
+  const t = motion.timeline({ onUpdate: () => shed(V(p.x, p.y + b.h / 2, p.z), 1, .5, .4) }); t.to(p, { x: h.x, y: h.y + .05, duration: .6, ease: "power2.inOut" }).to(p, { z: 1.5, duration: .6, ease: "power2.inOut" }, 0).to(m.rotation, { y: 0, duration: .55, ease: "power2.inOut" }, .05)
     .to(veil.material, { opacity: 0, duration: .6 }, .1).to(reading, { intensity: 0, duration: .5 }, 0).to(p, { z: h.z, y: h.y, duration: .3, ease: "power3.in" }).to(m.rotation, { z: h.rz, duration: .2 }); if (still) t.progress(1); await t;
   m.remove(held.face); held.face.geometry.dispose(); held.face.material.dispose(); held.art.dispose(); lift(m, false); veil.visible = false; held = null; busy--; dirty(); $("q").placeholder = "Ask for another book"; if (later) { const f = later; later = null; f(); }
 }
@@ -495,7 +495,7 @@ async function turn(way) {
   const before = n > 1 ? await pagePicture(b, n - 1, found) : cardPicture(b, found), a = { v: way > 0 ? 0 : 1 };
   const f = way > 0 ? leaf(u.pw, u.ph, u.R.material.map, before) : leaf(u.pw, u.ph, pic, u.L.material.map); f.position.set(0, 0, u.z + .006); f.traverse(k => k.renderOrder = 4); f.userData.bend(a.v); g.add(f);
   const set = (mesh, t) => { mesh.material.map = t; mesh.material.needsUpdate = true; }; way > 0 ? set(u.R, pic) : set(u.L, before);
-  const t = gsap.to(a, { v: way > 0 ? 1 : 0, duration: still ? .01 : .75, ease: "sine.inOut", onUpdate: () => f.userData.bend(a.v) }); await t; way > 0 ? set(u.L, before) : set(u.R, pic);
+  const t = motion.to(a, { v: way > 0 ? 1 : 0, duration: still ? .01 : .75, ease: "sine.inOut", onUpdate: () => f.userData.bend(a.v) }); await t; way > 0 ? set(u.L, before) : set(u.R, pic);
   g.remove(f); f.children[0].geometry.dispose(); held.page = n; busy--; pageUi();
 }
 
@@ -521,15 +521,15 @@ async function search(q) {
 }
 let leaning = [];
 async function ask(q) {
-  if (busy) return; if (window.Magic?.hear(q)) { if (held) putBack(); return; } const dim = recall(q); if (dim) { if (held) await putBack(); leaning.forEach(b => lean(b, false)); leaning = dim.filter(b => books.includes(b)); if (leaning.length) gsap.to(cam, { y: THREE.MathUtils.clamp(spot(leaning[0]).y + 1.2, camMin, camMax), duration: .7, ease: "power2.inOut" }); leaning.forEach((b, i) => gsap.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); })); say(`${dim.length} ${dim.length === 1 ? "book fits" : "books fit"} this memory`); return picks(dim.map(b => ({ b }))); } if (window.Bench?.isWish(q)) { if (held) await putBack(); return Bench.open(q); } const live = SAVE && !q.includes('"') && await fetch("api/shelves?say=" + encodeURIComponent(q)).then(r => r.ok ? r.json() : null).catch(() => null), rule = live?.rule, hard = rule && ["low", "high", "since", "until", "types", "lang", "folder"].some(k => rule[k] != null);
-  if (busy) return; if (live?.books?.length && (hard && (rule.sorts || rule.kinds || rule.types || !rule.words) || !rule.words && (rule.sorts || rule.kinds))) { const m = new Map(all.map(b => [b.id, b])), l = live.books.map(x => ({ b: m.get(x.id), note: x.why || " " })).filter(x => x.b).slice(0, 12); if (l.length) { if (held) await putBack(); leaning.forEach(b => lean(b, false)); if (roomOf(l[0].b) !== room) await visit(l[0].b); leaning = l.map(x => x.b).filter(b => books.includes(b)); gsap.to(cam, { y: THREE.MathUtils.clamp(spot(leaning[0]).y + 1.2, camMin, camMax), duration: .7, ease: "power2.inOut" }); leaning.forEach((b, i) => gsap.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); })); say(`${live.books.length} ${live.books.length === 1 ? "book fits" : "books fit"}: ${rule.chips.join(", ")}`); return picks(l); } }
+  if (busy) return; if (window.Magic?.hear(q)) { if (held) putBack(); return; } const dim = recall(q); if (dim) { if (held) await putBack(); leaning.forEach(b => lean(b, false)); leaning = dim.filter(b => books.includes(b)); if (leaning.length) motion.to(cam, { y: THREE.MathUtils.clamp(spot(leaning[0]).y + 1.2, camMin, camMax), duration: .7, ease: "power2.inOut" }); leaning.forEach((b, i) => motion.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); })); say(`${dim.length} ${dim.length === 1 ? "book fits" : "books fit"} this memory`); return picks(dim.map(b => ({ b }))); } if (window.Bench?.isWish(q)) { if (held) await putBack(); return Bench.open(q); } const live = SAVE && !q.includes('"') && await fetch("api/shelves?say=" + encodeURIComponent(q)).then(r => r.ok ? r.json() : null).catch(() => null), rule = live?.rule, hard = rule && ["low", "high", "since", "until", "types", "lang", "folder"].some(k => rule[k] != null);
+  if (busy) return; if (live?.books?.length && (hard && (rule.sorts || rule.kinds || rule.types || !rule.words) || !rule.words && (rule.sorts || rule.kinds))) { const m = new Map(all.map(b => [b.id, b])), l = live.books.map(x => ({ b: m.get(x.id), note: x.why || " " })).filter(x => x.b).slice(0, 12); if (l.length) { if (held) await putBack(); leaning.forEach(b => lean(b, false)); if (roomOf(l[0].b) !== room) await visit(l[0].b); leaning = l.map(x => x.b).filter(b => books.includes(b)); motion.to(cam, { y: THREE.MathUtils.clamp(spot(leaning[0]).y + 1.2, camMin, camMax), duration: .7, ease: "power2.inOut" }); leaning.forEach((b, i) => motion.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); })); say(`${live.books.length} ${live.books.length === 1 ? "book fits" : "books fit"}: ${rule.chips.join(", ")}`); return picks(l); } }
   let r; try { r = await search(q); } catch { return say("The library server is not answering. Start it again."); } if (busy) return; if (!r) return say("Tell me a title, an author, a subject or an idea.");
   if (held) await putBack(); leaning.forEach(b => lean(b, false)); leaning = []; picks([]);
   if (!r.length) return say(`Nothing on these shelves about “${q.trim()}”. Try other words.`);
   const sure = r.filter(x => !x.mean), close = [...sure.filter(x => x.s > sure[0].s * .82).slice(0, 12), ...r.filter(x => x.mean).slice(0, sure.length ? 4 : 8)]; if (close.length < 2) return bring(r[0].b, r[0].found);
   if (sure.length && q.trim().split(/\s+/).length > 1 && (sure.length < 2 || sure[1].s < sure[0].s * .6)) return bring(sure[0].b, sure[0].found);      // several words and one book that has them: it comes by itself
-  if (roomOf(close[0].b) !== room) await visit(close[0].b); leaning = close.map(x => x.b).filter(b => books.includes(b)); const y = spot(close[0].b).y + 1.2; gsap.to(cam, { y: THREE.MathUtils.clamp(y, camMin, camMax), duration: .7, ease: "power2.inOut" });
-  leaning.forEach((b, i) => gsap.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); }));
+  if (roomOf(close[0].b) !== room) await visit(close[0].b); leaning = close.map(x => x.b).filter(b => books.includes(b)); const y = spot(close[0].b).y + 1.2; motion.to(cam, { y: THREE.MathUtils.clamp(y, camMin, camMax), duration: .7, ease: "power2.inOut" });
+  leaning.forEach((b, i) => motion.delayedCall(.25 + i * .07, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 14, .5, .5); }));
   say(close[0].mean ? `${close.length} books say it with other words. Choose one.` : close[0].some ? "No book has all these words. These have some of them." : `${close.length} books answer. Choose one.`); picks(close);
 }
 function picks(list) { $("picks").replaceChildren(...list.map(x => { const e = document.createElement("button"); e.textContent = x.note ? x.b.t : x.b.t.split(": ")[0].length > 9 || x.b.t.length > 60 ? x.b.t.split(": ")[0] : x.b.t; if (x.note) { const n = document.createElement("small"); n.textContent = x.note; e.append(n); } e.onclick = () => { leaning.forEach(b => lean(b, false)); leaning = []; bring(x.b, x.found); }; return e; })); }
@@ -579,7 +579,7 @@ function refresh(fresh) {
   const first = rooms.length > 1 && fresh.size ? null : room; readLibrary(); makeRooms(); showSort(); if (first == null || room >= rooms.length) room = Math.min(room, rooms.length - 1); showRooms(); bindRoom(fresh);
   const a = arrange(mode); places = a.out; rowsN = Math.max(rowsN, a.rows); resize(true); setPlates(a.signs, true);
   books.forEach(b => { const s = spot(b), p = b.mesh.position, q = b.mesh.rotation; if (still || !b.from && !fresh.has(b.id)) return; busy++; if (b.from) { p.copy(b.from.p); q.copy(b.from.r); } else { p.set(s.x + (Math.random() - .5) * 3, s.y + 7, 4); q.set(0, Math.random() * 6, .4); }
-    const t = gsap.timeline({ delay: b.from ? 0 : .3 + Math.random() * .6, onComplete: () => { busy--; dirty(); } }); if (!b.from) t.call(() => shed(p, 20)); t.to(p, { x: s.x, y: s.y, z: b.from ? s.z : 1.4, duration: b.from ? .7 : 1.1, ease: "power2.inOut" }).to(q, { y: 0, z: s.rz, duration: b.from ? .7 : 1.1, ease: "power2.inOut" }, 0); if (!b.from) t.to(p, { z: s.z, duration: .3, ease: "power3.in" }); });
+    const t = motion.timeline({ delay: b.from ? 0 : .3 + Math.random() * .6, onComplete: () => { busy--; dirty(); } }); if (!b.from) t.call(() => shed(p, 20)); t.to(p, { x: s.x, y: s.y, z: b.from ? s.z : 1.4, duration: b.from ? .7 : 1.1, ease: "power2.inOut" }).to(q, { y: 0, z: s.rz, duration: b.from ? .7 : 1.1, ease: "power2.inOut" }, 0); if (!b.from) t.to(p, { z: s.z, duration: .3, ease: "power3.in" }); });
 }
 
 /* ---------- the Bindery ---------- */
@@ -595,12 +595,12 @@ function contents(b) {
 async function openDesk() {
   if (held) await putBack(); if (!roomy() || desk) return; unthread(); parallax = 0; frameCamera(); const b = { id: "desk", t: "", d: 1.95, h: 2.76, w: .34, tone: "#5a1a1a", p: 0 }, art = sheet(b.d, b.h, (g, w, h) => { leather(g, 0, 0, w, h, "#5a1a1a", rng("desk"), 2600); g.strokeStyle = "#e0b05a"; g.lineWidth = 9; g.strokeRect(60, 60, w - 120, h - 120); g.lineWidth = 3; g.strokeRect(84, 84, w - 168, h - 168); }), blank = sheet(b.d, b.h, parchment);
   const g = rig(b, blank, contents(b), art), u = g.userData, a = deskPose(b, false), o = deskPose(b, true); desk = { b, g, art, blank, k: 0 }; g.position.copy(a).add(V(0, -5, 1)); scene.add(g); veil.position.set(0, cam.y, 1.4); veil.visible = true; reading.position.set(o.x, o.y + 2.2, o.z + 3.4);
-  const t = gsap.timeline(); t.to(veil.material, { opacity: .62, duration: .7 }, 0).to(reading, { intensity: 11, duration: .8 }, .2).to(g.position, { x: a.x, y: a.y, z: a.z, duration: .8, ease: "back.out(1.1)", onUpdate: () => shed(g.position.clone().add(V(b.d / 2, 0, .2)), 2, 1.4, .5) }, 0)
+  const t = motion.timeline(); t.to(veil.material, { opacity: .62, duration: .7 }, 0).to(reading, { intensity: 11, duration: .8 }, .2).to(g.position, { x: a.x, y: a.y, z: a.z, duration: .8, ease: "back.out(1.1)", onUpdate: () => shed(g.position.clone().add(V(b.d / 2, 0, .2)), 2, 1.4, .5) }, 0)
     .to(u.front.rotation, { y: -Math.PI, duration: .85, ease: "power2.inOut" }, .6).to(u.front.position, { z: -b.w / 2 + .02, duration: .85 }, .6).to(u.spine.rotation, { y: -Math.PI / 2, duration: .7 }, .6).to(u.spine.position, { z: -b.w / 2 - .02, duration: .7 }, .6).to(g.position, { x: o.x, y: o.y, z: o.z, duration: .85, ease: "power2.inOut" }, .6).call(() => { u.L.visible = u.fold.visible = true; });
   if (still) t.progress(1); desk.ready = t;
 }
 function closeDesk(bound) {
-  if (!desk) return; const { b, g, art } = desk, u = g.userData, me = desk; desk = null; me.gone = true; me.ready?.kill(); u.L.visible = u.fold.visible = false; const a = deskPose(b, false), t = gsap.timeline({ onComplete: () => { scene.remove(g); g.traverse(o => o.geometry?.dispose()); art.dispose(); if (!held) veil.visible = false; dirty(); } });
+  if (!desk) return; const { b, g, art } = desk, u = g.userData, me = desk; desk = null; me.gone = true; me.ready?.kill(); u.L.visible = u.fold.visible = false; const a = deskPose(b, false), t = motion.timeline({ onComplete: () => { scene.remove(g); g.traverse(o => o.geometry?.dispose()); art.dispose(); if (!held) veil.visible = false; dirty(); } });
   t.to(u.spine.rotation, { y: 0, duration: .45 }, 0).to(u.spine.position, { z: 0, duration: .45 }, 0).to(u.front.rotation, { y: 0, duration: .45, ease: "power2.inOut" }, 0).to(u.front.position, { z: b.w / 2 - .018, duration: .45 }, 0).to(g.position, { x: a.x, y: a.y, z: a.z, duration: .45 }, 0);
   if (bound) t.call(() => shed(g.position.clone().add(V(b.d / 2, 0, .3)), 160, 2, 2.2)).to(g.position, { y: a.y + 7, duration: .9, ease: "power2.in", onUpdate: () => shed(g.position.clone().add(V(b.d / 2, -1, .2)), 5, 1.2, .8) }, "+=.25"); else t.to(g.position, { y: a.y - 6, duration: .5, ease: "power2.in" });
   t.to(veil.material, { opacity: 0, duration: .5 }, "-=.45").to(reading, { intensity: 0, duration: .4 }, "<"); if (still) t.progress(1);
@@ -614,17 +614,17 @@ async function deskPages(list) {
 async function flySheet(id, doc) {
   if (!desk || still) return; const me = desk, b = books.find(b => b.id === doc), e = Bench.data.items.find(e => e.id === id); let map; try { map = await loadPicture(Bench.strip(e)); } catch { return; } if (me.gone) return map.dispose();
   const ratio = Math.min(1.5, map.image.height / map.image.width), w = 1.5, m = new THREE.Mesh(new THREE.PlaneGeometry(w, w * ratio), new THREE.MeshBasicMaterial({ map, transparent: true, side: THREE.DoubleSide, toneMapped: false, fog: false, depthTest: false })); map.repeat.y = Math.min(1, ratio * map.image.width / map.image.height); map.offset.y = 1 - map.repeat.y; m.renderOrder = 6;
-  const from = b ? b.mesh.position.clone().add(V(0, b.h * .6, .5)) : V(0, cam.y + 6, 2), u = me.g.userData, to = me.g.position.clone().add(V(u.pw / 2, u.ph * .18, u.z + .12)); m.position.copy(from); m.scale.setScalar(.15); scene.add(m); if (b) { lean(b, true); gsap.delayedCall(.9, () => lean(b, false)); }
+  const from = b ? b.mesh.position.clone().add(V(0, b.h * .6, .5)) : V(0, cam.y + 6, 2), u = me.g.userData, to = me.g.position.clone().add(V(u.pw / 2, u.ph * .18, u.z + .12)); m.position.copy(from); m.scale.setScalar(.15); scene.add(m); if (b) { lean(b, true); motion.delayedCall(.9, () => lean(b, false)); }
   const a = { v: 0 }, mid = from.clone().lerp(to, .5).add(V((Math.random() - .5) * 2, 1.3, 1.6)), at = V(0, 0, 0);
-  gsap.to(a, { v: 1, duration: 1.15, ease: "power2.inOut", onUpdate: () => { const v = a.v, q = 1 - v; at.set(0, 0, 0).addScaledVector(from, q * q).addScaledVector(mid, 2 * q * v).addScaledVector(to, v * v); m.position.copy(at); m.scale.setScalar(.15 + .85 * Math.sin(Math.min(1, v * 1.25) * Math.PI / 2)); m.rotation.set(Math.sin(v * 6) * .25 * q, q * 5, Math.sin(v * 9) * .2 * q); shed(at, 3, .5, .5); }, onComplete: () => { gsap.to(m.material, { opacity: 0, duration: .45, onComplete: () => { scene.remove(m); m.geometry.dispose(); map.dispose(); m.material.dispose(); dirty(); } }); shed(to, 24, 1, .7); } });
+  motion.to(a, { v: 1, duration: 1.15, ease: "power2.inOut", onUpdate: () => { const v = a.v, q = 1 - v; at.set(0, 0, 0).addScaledVector(from, q * q).addScaledVector(mid, 2 * q * v).addScaledVector(to, v * v); m.position.copy(at); m.scale.setScalar(.15 + .85 * Math.sin(Math.min(1, v * 1.25) * Math.PI / 2)); m.rotation.set(Math.sin(v * 6) * .25 * q, q * 5, Math.sin(v * 9) * .2 * q); shed(at, 3, .5, .5); }, onComplete: () => { motion.to(m.material, { opacity: 0, duration: .45, onComplete: () => { scene.remove(m); m.geometry.dispose(); map.dispose(); m.material.dispose(); dirty(); } }); shed(to, 24, 1, .7); } });
 }
 let awaited = null;
-document.addEventListener("bench", e => { const d = e.detail; if (d.type === "open") { shrinkList(); picks([]); say(""); openDesk(); } else if (d.type === "add") { const wait = desk?.ready ? Math.max(0, 1.5 - desk.ready.time()) : 0, n = desk ? desk.fly = (desk.fly || 0) + 1 : 0; gsap.delayedCall(wait + (wait ? n * .22 : 0), () => flySheet(d.id, d.doc)); } else if (d.type === "pages") deskPages(d.pages); else if (d.type === "bound") { awaited = d.file; say("The new book is on its way to the shelf"); } else if (d.type === "close") closeDesk(d.bound); });
+document.addEventListener("bench", e => { const d = e.detail; if (d.type === "open") { shrinkList(); picks([]); say(""); openDesk(); } else if (d.type === "add") { const wait = desk?.ready ? Math.max(0, 1.5 - desk.ready.time()) : 0, n = desk ? desk.fly = (desk.fly || 0) + 1 : 0; motion.delayedCall(wait + (wait ? n * .22 : 0), () => flySheet(d.id, d.doc)); } else if (d.type === "pages") deskPages(d.pages); else if (d.type === "bound") { awaited = d.file; say("The new book is on its way to the shelf"); } else if (d.type === "close") closeDesk(d.bound); });
 
 /* ---------- threads ---------- */
 /* Gold threads between a book and the books that share something with it. */
 let web = null, LINKS = null;
-function unthread() { if (!web) return; for (const m of web.lines) { gsap.killTweensOf(m.userData); scene.remove(m); m.geometry.dispose(); } web.mat.dispose(); web.books.forEach(b => b.mesh && lean(b, false)); web = null; if ($("threads-note")) $("threads-note").remove(); picks([]); dirty(); }
+function unthread() { if (!web) return; for (const m of web.lines) { motion.killTweensOf(m.userData); scene.remove(m); m.geometry.dispose(); } web.mat.dispose(); web.books.forEach(b => b.mesh && lean(b, false)); web = null; if ($("threads-note")) $("threads-note").remove(); picks([]); dirty(); }
 async function kin(b) {
   if (!LINKS) try { await script("data/links.js?" + Date.now()); LINKS = window.LINKS; } catch { LINKS = { works: [], refs: {} }; }
   const out = new Map(), D = window.Bench?.data, add = (id, why, n) => { const o = all.find(x => x.id === id); if (o && o !== b && !(out.get(o)?.n >= n)) out.set(o, { why, n }); }; if (D) {
@@ -641,12 +641,16 @@ async function threads(b) {
   const mat = new THREE.MeshBasicMaterial({ color: "#ffc75e", transparent: true, opacity: .95, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false, fog: false }), top = o => { const s = spot(o); return V(s.x, s.y + o.h * .72, .12); }, a = top(b); web = { lines: [], mat, books: [b] }; lean(b, true);
   const near = list.filter(x => books.includes(x.b)); near.forEach((x, i) => {
     const c = top(x.b), mid = a.clone().lerp(c, .5).add(V(0, .55 + a.distanceTo(c) * .06, .9 + a.distanceTo(c) * .12 + i * .06)), curve = new THREE.QuadraticBezierCurve3(a, mid, c), m = new THREE.Mesh(new THREE.TubeGeometry(curve, 60, x.n > 2 ? .026 : .014, 6), mat); m.renderOrder = 3; const all = m.geometry.index.count, d = m.userData; d.v = 0; m.geometry.setDrawRange(0, 0); scene.add(m); web.lines.push(m); web.books.push(x.b);
-    gsap.to(d, { v: 1, duration: still ? .01 : .9, delay: still ? 0 : .15 + i * .16, ease: "power2.inOut", onUpdate: () => { m.geometry.setDrawRange(0, Math.floor(all * d.v / 3) * 3); shed(curve.getPoint(d.v), 3, .3, .4); dirty(); }, onComplete: () => { lean(x.b, true); shed(c, 18, .5, .6); } }); });
-  const ys = [a.y, ...near.map(x => top(x.b).y)], y = (Math.max(...ys) + Math.min(...ys)) / 2 - .6; gsap.to(cam, { y: THREE.MathUtils.clamp(y, camMin, camMax), duration: still ? .01 : .8, ease: "power2.inOut" });
+    motion.to(d, { v: 1, duration: still ? .01 : .9, delay: still ? 0 : .15 + i * .16, ease: "power2.inOut", onUpdate: () => { m.geometry.setDrawRange(0, Math.floor(all * d.v / 3) * 3); shed(curve.getPoint(d.v), 3, .3, .4); dirty(); }, onComplete: () => { lean(x.b, true); shed(c, 18, .5, .6); } }); });
+  const ys = [a.y, ...near.map(x => top(x.b).y)], y = (Math.max(...ys) + Math.min(...ys)) / 2 - .6; motion.to(cam, { y: THREE.MathUtils.clamp(y, camMin, camMax), duration: still ? .01 : .8, ease: "power2.inOut" });
   say(`${list.length} ${list.length === 1 ? "book is" : "books are"} tied to “${b.t.slice(0, 60)}”`); picks(list.map(x => ({ b: x.b, note: x.why })));
 }
 $("threads").onclick = () => { if (busy) return; const b = held.b; later = () => threads(b); putBack(); };
-$("bind").onclick = () => !busy && Bench.open(); $("spells").onclick = () => !busy && Magic.open(); $("cast").onclick = () => { if (!busy && held) Magic.open(null, [held.b.id]); };
+/* The rack of tools at the side: each opens beside the books, not instead of them. */
+const RACK = [["today", "Today", "sun"], ["quick", "Quick tasks", "convert"], ["templates", "Templates", "pen"], ["reminders", "Reminders", "bell"], ["recall", "Find it with me", "lamp"], ["files", "Files", "folder"], ["", "Bindery", "bind", () => Bench.open()], ["", "Spells", "wand", () => Magic.open()], ["explore", "Explore", "compass"], ["settings", "Settings", "gear"]];
+$("rack").append(...RACK.filter(t => window.CAN_SAVE || !["reminders", "files"].includes(t[0])).map(([r, t, i, f]) => { const b = document.createElement("button"), s = document.createElement("span"); s.textContent = t; b.append(Icons.of(i, 24), s); b.setAttribute("aria-label", t); if (r) b.dataset.tool = r; b.onclick = () => { if (busy) return; f ? f() : Panels.open(r, t, i, b); }; return b; }));
+$("tolook").onclick = e => { if (innerWidth >= 720) { e.preventDefault(); Panels.open("settings", "Settings", "gear"); } }; $("details").onclick = e => { if (innerWidth >= 720) { e.preventDefault(); Panels.open($("details").getAttribute("href").split("#/")[1], "Book", "book"); } };
+if (window.CAN_SAVE) { $("give").hidden = false; $("give").onclick = () => { if (!busy && held) Aide.share({books: [held.b.id]}); }; } $("cast").onclick = () => { if (!busy && held) Magic.open(null, [held.b.id]); };
 /* Books show their use: the corners of a book that is often opened wear out. */
 function used(b) { const n = b.opened = (b.opened || 0) + 1, u = user[b.id] = { ...(user[b.id] || {}), opens: n }; b.dusty = false; if (SAVE) fetch("api/user", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: b.id, change: { opens: n, last: new Date().toISOString() } }) }).catch(() => {}); else try { localStorage.setItem("papershelf", JSON.stringify(user)); } catch { /* not kept */ } return u; }
 
@@ -661,7 +665,7 @@ function lie(text, w, h, size, o = {}) {
 async function popUp(n = 0) {
   const all = held && popsOf(held.b); if (!all?.length || !held.rig || busy) return; if (held.pop) await foldPop(true); busy++; const c = all[n % all.length], g = held.rig, u = g.userData, p = held.pop = new THREE.Group(); p.userData.n = n % all.length; p.position.z = u.z + .03; g.add(p);
   const k = Math.min(c.v.length, 12), room = u.pw * 1.84, step = room / k, top = Math.max(...c.v.map(Math.abs)) || 1, bars = [], base = 0, fmt = v => Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en") : String(+v.toPrecision(3));
-  const cover2 = new THREE.Mesh(new THREE.PlaneGeometry(u.pw * 2 - .04, u.ph - .04), new THREE.MeshStandardMaterial({ color: "#efe2c2", roughness: 1, fog: false, transparent: true, opacity: 0 })); cover2.renderOrder = 5; p.add(cover2); const t = gsap.timeline(); t.to(cover2.material, { opacity: 1, duration: .4 }, 0);
+  const cover2 = new THREE.Mesh(new THREE.PlaneGeometry(u.pw * 2 - .04, u.ph - .04), new THREE.MeshStandardMaterial({ color: "#efe2c2", roughness: 1, fog: false, transparent: true, opacity: 0 })); cover2.renderOrder = 5; p.add(cover2); const t = motion.timeline(); t.to(cover2.material, { opacity: 1, duration: .4 }, 0);
   const head = lie(c.t, u.pw * 1.8, .34, .24, { weight: 700 }); head.position.set(0, -u.ph / 2 + .3, .02); p.add(head);
   for (let i = 0; i < k; i++) {
     const v = c.v[i], w = Math.min(.42, step * .62), tall = Math.max(.02, Math.abs(v) / top * 1.2), x = -room / 2 + step * (i + .5), m = new THREE.Mesh(new THREE.BoxGeometry(w, w, 1), new THREE.MeshStandardMaterial({ color: v < 0 ? "#7a2219" : POP[p.userData.n % POP.length], roughness: .7, fog: false, transparent: true })); m.renderOrder = 6; m.position.set(x, base, .01); m.scale.z = .001; m.castShadow = false; p.add(m); bars.push(m);
@@ -671,7 +675,7 @@ async function popUp(n = 0) {
   const home = held.home = held.home || { z: g.position.z, y: g.position.y }; t.to(g.rotation, { x: -1.02, duration: .9, ease: "power2.inOut" }, 0).to(g.position, { y: home.y - .42, z: home.z + .15, duration: .9, ease: "power2.inOut" }, 0); if (still) t.progress(1); await t; busy--; $("popup").textContent = "Lay it flat"; $("nextpop").hidden = all.length < 2;
 }
 async function foldPop(stay) {
-  if (!held?.pop) return; const p = held.pop, g = held.rig; held.pop = null; const own = !stay; if (own) busy++; const t = gsap.timeline(); p.children.forEach(m => { if (m.geometry.type === "BoxGeometry") t.to(m.scale, { z: .001, duration: .25, onUpdate: () => { m.position.z = m.scale.z / 2; } }, 0); else t.to(m.material, { opacity: 0, duration: .22 }, 0); });
+  if (!held?.pop) return; const p = held.pop, g = held.rig; held.pop = null; const own = !stay; if (own) busy++; const t = motion.timeline(); p.children.forEach(m => { if (m.geometry.type === "BoxGeometry") t.to(m.scale, { z: .001, duration: .25, onUpdate: () => { m.position.z = m.scale.z / 2; } }, 0); else t.to(m.material, { opacity: 0, duration: .22 }, 0); });
   if (!stay) t.to(g.rotation, { x: 0, duration: .45, ease: "power2.inOut" }, .1).to(g.position, { ...held.home, duration: .45, ease: "power2.inOut" }, .1); if (still) t.progress(1); await t; g.remove(p); p.traverse(o => { o.geometry?.dispose(); o.material?.map?.dispose(); o.material?.dispose(); }); $("popup").textContent = "Pop-up"; $("nextpop").hidden = true; if (own) busy--;
 }
 $("popup").onclick = () => { if (!busy) held?.pop ? foldPop() : popUp(); }; $("nextpop").onclick = () => !busy && held?.pop && popUp(held.pop.userData.n + 1);
@@ -681,22 +685,22 @@ let ring = null;
 async function fuseStart(ids) {
   const two = ids.map(i => books.find(b => b.id === i)).filter(b => b && b !== held?.b); if (still || busy || held || two.length < 2) return; busy++; const me = ring = { two, a: 0 }, f = innerWidth > 900 ? 1 - 600 / innerWidth : 1, mid = V(-(1 - f) * camZ * TAN * camera.aspect * .62, cam.y - .6, 3.4); me.mid = mid; two.forEach(async b => { b.mesh.castShadow = false; const art = await coverPicture(b); if (me.over) return art.dispose(); for (const k of [1, -1]) { const f = new THREE.Mesh(new THREE.PlaneGeometry(b.d, b.h), new THREE.MeshStandardMaterial({ map: art, roughness: .55 })); f.position.set(k * (b.w / 2 + .004), b.h / 2, -b.d / 2); f.rotation.y = k * Math.PI / 2; b.mesh.add(f); } });
   const place = (b, i, v) => { const s = spot(b), q = me.a + i * Math.PI, x = mid.x + Math.cos(q) * me.r, y = mid.y + Math.sin(q * .5 + i) * .15, z = mid.z + Math.sin(q) * me.r * .8; b.mesh.position.set(s.x + (x - s.x) * v, s.y + (y - s.y) * v, s.z + (z - s.z) * v); b.mesh.rotation.set(0, v * (-q * 1.2 - 1.2), s.rz * (1 - v)); if (Math.random() < .5) shed(b.mesh.position.clone().add(V(0, b.h / 2, 0)), 1, .5, .6); };
-  me.r = 1.25; me.v = 0; me.move = () => two.forEach((b, i) => place(b, i, me.v)); me.rise = gsap.to(me, { v: 1, duration: 1, ease: "power2.inOut" }); me.spin = gsap.to(me, { a: "+=62.8", duration: 26, ease: "none", onUpdate: me.move, repeat: -1 });
+  me.r = 1.25; me.v = 0; me.move = () => two.forEach((b, i) => place(b, i, me.v)); me.rise = motion.to(me, { v: 1, duration: 1, ease: "power2.inOut" }); me.spin = motion.to(me, { a: "+=62.8", duration: 26, ease: "none", onUpdate: me.move, repeat: -1 });
 }
 async function fuseEnd(ok) {
-  const me = ring; if (!me) return; ring = null; await me.rise; if (ok) { await gsap.to(me, { r: .12, duration: .8, ease: "power3.in" }); shed(me.mid.clone().add(V(0, 1.2, .3)), 220, .8, 3.4); await gsap.to(me, { r: 1, duration: .4, ease: "power2.out" }); } await gsap.to(me, { v: 0, duration: .9, ease: "power2.inOut" }); me.spin.kill(); me.over = true; me.two.forEach(b => { b.mesh.children.slice().forEach(f => { b.mesh.remove(f); f.geometry.dispose(); f.material.map.dispose(); f.material.dispose(); }); b.mesh.castShadow = true; settle(b); }); busy--; dirty();
+  const me = ring; if (!me) return; ring = null; await me.rise; if (ok) { await motion.to(me, { r: .12, duration: .8, ease: "power3.in" }); shed(me.mid.clone().add(V(0, 1.2, .3)), 220, .8, 3.4); await motion.to(me, { r: 1, duration: .4, ease: "power2.out" }); } await motion.to(me, { v: 0, duration: .9, ease: "power2.inOut" }); me.spin.kill(); me.over = true; me.two.forEach(b => { b.mesh.children.slice().forEach(f => { b.mesh.remove(f); f.geometry.dispose(); f.material.map.dispose(); f.material.dispose(); }); b.mesh.castShadow = true; settle(b); }); busy--; dirty();
 }
-document.addEventListener("magic", e => { const d = e.detail; if (d.type === "fuse") fuseStart(d.ids); else if (d.type === "failed") fuseEnd(false); else if (d.type === "sorting") sorting(d.record); else if (d.type === "past") past(); else if (d.type === "living") liveShelves(); else if (d.type === "shelf") { awaited = d.file; fuseEnd(true); const from = d.of.map(i => books.find(b => b.id === i)).filter(Boolean).slice(0, 14); if (!ring && d.spell !== "fuse" && !held && !still) from.forEach((b, i) => gsap.delayedCall(.2 + i * .12, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 16, .5, .6); gsap.delayedCall(1.2, () => lean(b, false)); })); setTimeout(() => { Magic.close(); say("The new book is on its way to the shelf"); }, still ? 0 : 1500); } });
+document.addEventListener("magic", e => { const d = e.detail; if (d.type === "fuse") fuseStart(d.ids); else if (d.type === "failed") fuseEnd(false); else if (d.type === "sorting") sorting(d.record); else if (d.type === "past") past(); else if (d.type === "living") liveShelves(); else if (d.type === "shelf") { awaited = d.file; fuseEnd(true); const from = d.of.map(i => books.find(b => b.id === i)).filter(Boolean).slice(0, 14); if (!ring && d.spell !== "fuse" && !held && !still) from.forEach((b, i) => motion.delayedCall(.2 + i * .12, () => { if (!books.includes(b)) return; lean(b, true); shed(b.mesh.position.clone().add(V(0, 1, .5)), 16, .5, .6); motion.delayedCall(1.2, () => lean(b, false)); })); setTimeout(() => { Magic.close(); say("The new book is on its way to the shelf"); }, still ? 0 : 1500); } });
 
 /* The Great Sorting: the mess on the floor, then every book finds its place. It can be saved as a video. */
 async function sorting(record) {
-  if (busy) return; if (held) await putBack(); Magic.close(); unthread(); picks([]); busy++; document.body.classList.add("showtime"); gsap.killTweensOf(cam); cam.y = camMax; say(""); let rec = null, bits = [];
+  if (busy) return; if (held) await putBack(); Magic.close(); unthread(); picks([]); busy++; document.body.classList.add("showtime"); motion.killTweensOf(cam); cam.y = camMax; say(""); let rec = null, bits = [];
   const half = camZ * TAN, floor = cam.y - half + .5, r = rng(String(Date.now())), list = [...books].sort((a, b) => { const p = places.get(a), q = places.get(b); return p.row - q.row || p.x - q.x; });
   list.forEach((b, i) => { const a = (r() + r() + r()) / 1.5 - 1, h = (1 - Math.abs(a)) * 2.7 * r(); b.mesh.position.set(a * W * .52, floor + h, 1.2 + r() * 2.6); b.mesh.rotation.set(-Math.PI / 2 + (r() - .5) * 1.4, r() * 6.3, (r() - .5) * 1.2); b.mesh.castShadow = grade < 2; });
   if (record) try { const st = $("scene").captureStream(30), type = ["video/mp4;codecs=avc1", "video/webm;codecs=vp9", "video/webm"].find(t => MediaRecorder.isTypeSupported(t)); rec = new MediaRecorder(st, { mimeType: type, videoBitsPerSecond: 9e6 }); rec.ondataavailable = e => bits.push(e.data); rec.start(); } catch { say("This browser cannot record the shelves, so only the show is played."); }
-  const all = [], gap = Math.min(.075, 6 / list.length); await gsap.delayedCall(still ? 0 : 1.3, () => {});
-  list.forEach((b, i) => { const s = spot(b), p = b.mesh.position, q = b.mesh.rotation, t = gsap.timeline({ delay: i * gap }); t.to(p, { y: s.y + 1.1, z: 3.4, x: (p.x + s.x) / 2, duration: .55, ease: "power2.out", onUpdate: () => { if (Math.random() < .25) shed(p, 1, .4, .5); } }).to(q, { x: 0, y: q.y > 3.1 ? 6.2832 : 0, z: 0, duration: 1, ease: "power2.inOut" }, .1).to(p, { x: s.x, y: s.y + .02, duration: .6, ease: "power2.inOut" }, .5).to(p, { z: .9, duration: .6, ease: "power2.inOut" }, .5).to(p, { z: s.z, y: s.y, duration: .24, ease: "power3.in" }).to(q, { z: s.rz, duration: .15 }); if (still) t.progress(1); all.push(t); });
-  const long = list.length * gap; if (!still) gsap.to(cam, { y: camMin, duration: Math.max(1.5, long * .8), delay: long * .25 + .6, ease: "power1.inOut" }); await Promise.all(all); if (!still) { await gsap.to(cam, { y: camMax, duration: 1.6, ease: "power2.inOut" }); await gsap.to({}, { duration: .8 }); } books.forEach(b => { settle(b); b.mesh.castShadow = true; }); document.body.classList.remove("showtime"); busy--; dirty();
+  const all = [], gap = Math.min(.075, 6 / list.length); await motion.delayedCall(still ? 0 : 1.3, () => {});
+  list.forEach((b, i) => { const s = spot(b), p = b.mesh.position, q = b.mesh.rotation, t = motion.timeline({ delay: i * gap }); t.to(p, { y: s.y + 1.1, z: 3.4, x: (p.x + s.x) / 2, duration: .55, ease: "power2.out", onUpdate: () => { if (Math.random() < .25) shed(p, 1, .4, .5); } }).to(q, { x: 0, y: q.y > 3.1 ? 6.2832 : 0, z: 0, duration: 1, ease: "power2.inOut" }, .1).to(p, { x: s.x, y: s.y + .02, duration: .6, ease: "power2.inOut" }, .5).to(p, { z: .9, duration: .6, ease: "power2.inOut" }, .5).to(p, { z: s.z, y: s.y, duration: .24, ease: "power3.in" }).to(q, { z: s.rz, duration: .15 }); if (still) t.progress(1); all.push(t); });
+  const long = list.length * gap; if (!still) motion.to(cam, { y: camMin, duration: Math.max(1.5, long * .8), delay: long * .25 + .6, ease: "power1.inOut" }); await Promise.all(all); if (!still) { await motion.to(cam, { y: camMax, duration: 1.6, ease: "power2.inOut" }); await motion.to({}, { duration: .8 }); } books.forEach(b => { settle(b); b.mesh.castShadow = true; }); document.body.classList.remove("showtime"); busy--; dirty();
   if (rec) { await new Promise(ok => { rec.onstop = ok; rec.stop(); }); const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob(bits, { type: rec.mimeType })); a.download = `The Great Sorting.${rec.mimeType.includes("mp4") ? "mp4" : "webm"}`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); say("The video is in your downloads. The titles of your books can be read in it."); } else say(`${list.length} books are in their places`);
 }
 
@@ -704,7 +708,7 @@ async function sorting(record) {
 const dayOf = b => { const p = LIB.papers.find(p => p.id === b.id); return p?.day || new Date((p?.changed || 0) * 1000).toISOString().slice(0, 10); };
 function past() {
   if (busy || $("past")) return; Magic.close(); const months = [...new Set(books.map(b => dayOf(b).slice(0, 7)))].sort(), when = new Map(books.map(b => [b, dayOf(b).slice(0, 7)])), box = document.createElement("div"), r = document.createElement("input"), t = document.createElement("output"), x = document.createElement("button"); if (months.length < 2) return say("All these books have the same age."); box.id = "past"; r.type = "range"; r.min = 0; r.max = months.length - 1; r.value = r.max; r.setAttribute("aria-label", "Month"); x.textContent = "Back to today"; box.append(r, t, x); document.querySelector("main").append(box); $("ask").hidden = true;
-  const go = () => { const m = months[r.value], n = [...when.values()].filter(v => v <= m).length; t.textContent = `${new Date(m + "-15").toLocaleDateString("en-GB", { month: "long", year: "numeric" })}: ${n} ${n === 1 ? "book" : "books"}`; for (const [b, v] of when) { const on = v <= m, s = spot(b), k = b.mesh; if (on === (b.gone !== true)) continue; b.gone = !on; gsap.killTweensOf(k.position); if (on) { k.visible = true; k.position.set(s.x, s.y + .9, s.z + .5); gsap.to(k.position, { ...{ x: s.x, y: s.y, z: s.z }, duration: still ? .01 : .45, ease: "power2.in" }); } else gsap.to(k.position, { z: 1.2, y: s.y + .5, duration: still ? .01 : .3, onComplete: () => { k.visible = false; shed(k.position, 5, .4, .5); dirty(); } }); } dirty(); };
+  const go = () => { const m = months[r.value], n = [...when.values()].filter(v => v <= m).length; t.textContent = `${new Date(m + "-15").toLocaleDateString("en-GB", { month: "long", year: "numeric" })}: ${n} ${n === 1 ? "book" : "books"}`; for (const [b, v] of when) { const on = v <= m, s = spot(b), k = b.mesh; if (on === (b.gone !== true)) continue; b.gone = !on; motion.killTweensOf(k.position); if (on) { k.visible = true; k.position.set(s.x, s.y + .9, s.z + .5); motion.to(k.position, { ...{ x: s.x, y: s.y, z: s.z }, duration: still ? .01 : .45, ease: "power2.in" }); } else motion.to(k.position, { z: 1.2, y: s.y + .5, duration: still ? .01 : .3, onComplete: () => { k.visible = false; shed(k.position, 5, .4, .5); dirty(); } }); } dirty(); };
   r.oninput = go; go(); say("Move the slider to see the library as it was"); x.onclick = () => { r.value = r.max; go(); box.remove(); $("ask").hidden = false; say(""); };
 }
 
@@ -752,7 +756,7 @@ addEventListener("keydown", e => { if (e.key === "Escape" && web && !held) retur
 
 /* ---------- looking around ---------- */
 const cam = { y: 0 }; let parallax = 1, mx = 0, my = 0, px = 0, py = 0, speed = 0, drag = null, over = null;
-const glide = d => gsap.to(cam, { y: THREE.MathUtils.clamp(cam.y - d, camMin, camMax), duration: .5, ease: "power2.out" });
+const glide = d => motion.to(cam, { y: THREE.MathUtils.clamp(cam.y - d, camMin, camMax), duration: .5, ease: "power2.out" });
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
 const pick = e => { pt.set(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2); ray.setFromCamera(pt, camera); const hit = ray.intersectObjects(shelfBooks.filter(m => m.visible), false); return (hit.find(h => h.object.userData.book === over) || hit[0])?.object.userData.book || null; };      // the book already leaning out stays chosen
 function hover(b, e) {
@@ -760,7 +764,7 @@ function hover(b, e) {
   $("tip").style.opacity = b && e ? 1 : 0; if (b && e) { $("tip").textContent = b.a ? `${b.t}, ${b.a}` : b.made ? `${b.t} (${b.what})` : b.t; $("tip").style.left = Math.min(e.clientX + 16, innerWidth - 270) + "px"; $("tip").style.top = Math.max(60, e.clientY - 50) + "px"; }
 }
 const el = $("scene");
-el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); gsap.killTweensOf(cam); drag = { x: e.clientX, y: e.clientY, cy: cam.y, far: 0, t: performance.now(), last: e.clientY, b: held || busy ? null : pick(e) }; speed = 0; });
+el.addEventListener("pointerdown", e => { el.setPointerCapture(e.pointerId); motion.killTweensOf(cam); drag = { x: e.clientX, y: e.clientY, cy: cam.y, far: 0, t: performance.now(), last: e.clientY, b: held || busy ? null : pick(e) }; speed = 0; });
 el.addEventListener("pointermove", e => {
   mx = e.clientX / innerWidth * 2 - 1; my = e.clientY / innerHeight * 2 - 1;
   if (drag) { drag.far = Math.max(drag.far, Math.hypot(e.clientX - drag.x, e.clientY - drag.y)); if (!held && (drag.b && performance.now() - drag.t < 450 ? Math.abs(e.clientY - drag.y) > 28 : drag.far > 8)) { drag.b = null; const k = 2 * camZ * TAN / innerHeight; cam.y = THREE.MathUtils.clamp(drag.cy + (e.clientY - drag.y) * k, camMin, camMax); speed = (e.clientY - drag.last) * k; drag.last = e.clientY; hover(null); } }
@@ -773,7 +777,7 @@ function fetchBook(b) {
   bring(b).catch(e => { console.error(e); flat(); }).finally(() => clearTimeout(late));
 }
 el.addEventListener("pointerleave", () => hover(null));
-el.addEventListener("wheel", e => { if (!held) { gsap.killTweensOf(cam); cam.y = THREE.MathUtils.clamp(cam.y - e.deltaY * .006, camMin, camMax); } }, { passive: true });
+el.addEventListener("wheel", e => { if (!held) { motion.killTweensOf(cam); cam.y = THREE.MathUtils.clamp(cam.y - e.deltaY * .006, camMin, camMax); } }, { passive: true });
 
 function frameCamera() { camera.position.set(px * parallax, cam.y + py * parallax, camZ); camera.updateMatrixWorld(); }
 function resize(force) {
@@ -876,7 +880,7 @@ function paint(force) {
 ["pointerdown", "wheel", "keydown", "submit", "click"].forEach(e => addEventListener(e, () => { awake = performance.now() + 350; }, { capture: true, passive: true }));
 let before = performance.now();
 function tick(now) {
-  const act = busy > 0 || shadowDue || !!drag || Math.abs(speed) > .001 || now < awake || gsap.globalTimeline.getChildren(false).length > 0 || live.some(s => s.life > 0);
+  const act = busy > 0 || shadowDue || !!drag || Math.abs(speed) > .001 || now < awake || motion.active > 0 || live.some(s => s.life > 0);
   if (act) stopped = now;
   const rest = !act && now - stopped > 240;
   if (rest && !moving && (grade === 3 || now - drawn < (grade ? 5000 : 30))) return;       // nothing changed
@@ -902,6 +906,6 @@ $("gfx").value = wish; $("gfx").onchange = e => { wish = e.target.value; try { l
 if (grade) setGrade(grade);
 addEventListener("resize", () => resize()); document.querySelector("h1").textContent = document.title = LIB.name || "Papershelf"; showSort(); makeRooms(); showRooms(); bindRoom(); resize(); frameCamera(); trial(); renderer.compile(scene, camera); renderer.setAnimationLoop(tick);
 document.addEventListener("visibilitychange", () => renderer.setAnimationLoop(document.hidden ? null : tick));
-daylight(); if (/^#sorting/.test(location.hash)) setTimeout(() => sorting(/record/.test(location.hash)), 1500); if (/^#past/.test(location.hash)) setTimeout(past, 1500); if (/^#at=/.test(location.hash)) { const o = new URLSearchParams(location.hash.slice(1)), b = all.find(b => b.id === o.get("at")); if (b) { const calm = f => busy ? setTimeout(calm, 250, f) : f(); setTimeout(calm, 1200, () => { if (MODES[o.get("by")] && o.get("by") !== mode) setMode(o.get("by")); setTimeout(calm, 400, async () => { if (roomOf(b) !== room) await visit(b); if (books.includes(b)) { gsap.to(cam, { y: THREE.MathUtils.clamp(spot(b).y + 1.2, camMin, camMax), duration: .8, ease: "power2.inOut" }); lean(b, true); leaning = [b]; } }); }); } } say(all.length ? "" : ADD ? "The shelves are empty. Press Add files, or drop files here." : "The shelves are empty."); if (SAVE) { poll(); liveShelves(); }
+daylight(); if (/^#sorting/.test(location.hash)) setTimeout(() => sorting(/record/.test(location.hash)), 1500); if (/^#past/.test(location.hash)) setTimeout(past, 1500); if (/^#at=/.test(location.hash)) { const o = new URLSearchParams(location.hash.slice(1)), b = all.find(b => b.id === o.get("at")); if (b) { const calm = f => busy ? setTimeout(calm, 250, f) : f(); setTimeout(calm, 1200, () => { if (MODES[o.get("by")] && o.get("by") !== mode) setMode(o.get("by")); setTimeout(calm, 400, async () => { if (roomOf(b) !== room) await visit(b); if (books.includes(b)) { motion.to(cam, { y: THREE.MathUtils.clamp(spot(b).y + 1.2, camMin, camMax), duration: .8, ease: "power2.inOut" }); lean(b, true); leaning = [b]; } }); }); } } say(all.length ? "" : ADD ? "The shelves are empty. Press Add files, or drop files here." : "The shelves are empty."); if (SAVE) { poll(); liveShelves(); }
 $("wait").style.opacity = 0; setTimeout(() => $("wait").remove(), 900);
-window.library = { scene, camera, threads, popUp, foldPop, sorting, past, recall, daylight, get wicks() { return wicks; }, get web() { return web; }, get desk() { return desk; }, gsap, tick, search, bring, ask, setMode, enter, putBack, turn, move, cam, get books() { return books; }, get all() { return all; }, get rooms() { return rooms; }, get room() { return room; }, get busy() { return busy; }, get grade() { return grade; }, get learned() { return learned; }, paint, changed, setGrade, get moving() { return moving; }, get held() { return held; }, renderer };
+window.library = { scene, camera, threads, popUp, foldPop, sorting, past, recall, daylight, get wicks() { return wicks; }, get web() { return web; }, get desk() { return desk; }, motion, tick, search, bring, ask, setMode, enter, putBack, turn, move, cam, get books() { return books; }, get all() { return all; }, get rooms() { return rooms; }, get room() { return room; }, get busy() { return busy; }, get grade() { return grade; }, get learned() { return learned; }, paint, changed, setGrade, get moving() { return moving; }, get held() { return held; }, renderer };

@@ -1,0 +1,163 @@
+=== recommendation | letters | star | Recommendation letter
+{{Full name}}
+{{Position}}
+{{Institution}}
+{{Email}}
+
+{{Date|date}}
+
+**Recommendation for {{Name of the person}}**
+
+To whom it may concern,
+
+It is a pleasure to recommend {{Name of the person}}, whom I have known since {{Since when}} as {{Your relation, such as supervisor of their thesis}}.
+
+{{What they did, with one precise example|long}}
+
+{{Their strengths, shown by facts|long}}
+
+I recommend them for {{Position, programme or grant}}. Please contact me if you need any further information.
+
+Sincerely,
+.
+{{Full name}}
+
+=== cover | letters | mail | Cover letter for a job
+{{Full name}}
+{{Address?}}
+{{Phone}}
+{{Email}}
+
+{{Date|date}}
+
+{{Recipient = Hiring manager}}
+{{Company}}
+
+**Application for {{Job title of the offer}}**
+
+Dear {{Recipient = Hiring manager}},
+
+{{Why this offer interests you|long}}
+
+{{What you have already done that helps in this job|long}}
+
+{{What you will bring|long}}
+
+I would be glad to talk about it with you.
+
+Sincerely,
+.
+{{Full name}}
+
+=== submission | letters | book | Cover letter for a paper
+{{Full name}}
+{{Institution}}
+{{Email}}
+
+{{Date|date}}
+
+To the editors of *{{Journal}}*
+
+Dear Editors,
+
+Please find enclosed our manuscript, "{{Title of the paper}}", which we submit as {{Type of paper = a research article}}.
+
+{{The question the paper answers|long}}
+
+{{What was found, in one or two sentences|long}}
+
+{{Why it fits the readers of this journal|long}}
+
+The manuscript is original, has not been published before and is not under consideration elsewhere. All authors have approved it and declare {{Conflicts of interest = no conflict of interest}}.
+
+Thank you for your consideration.
+
+Sincerely,
+.
+{{Full name}}
+{{Co-authors?}}
+
+=== reviewers | letters | pen | Response to reviewers
+**Response to the reviewers**
+Manuscript {{Manuscript number}}: "{{Title of the paper}}"
+
+Dear Editors and Reviewers,
+
+Thank you for your careful reading. Each comment is answered below, with the place of the change in the revised manuscript.
+
+**Reviewer 1**
+
+{{Comments of reviewer 1, each with your answer|long}}
+
+**Reviewer 2**
+
+{{Comments of reviewer 2, each with your answer|long?}}
+
+Sincerely,
+{{Full name}}
+
+=== participation | papers | award | Certificate of participation
+.
+|| **{{Organiser}}**
+.
+|| # CERTIFICATE OF PARTICIPATION
+
+|| is awarded to
+
+|| # {{Name of the participant}}
+
+|| for taking part in "{{Title of the event}}"
+|| {{Role or contribution?}}
+|| {{Place}}, {{Date of the event|date}}
+.
+.
+|| {{Name of the signer}}, {{Position of the signer}}
+
+=== employment | papers | stamp | Employment certificate
+**{{Institution}}**
+{{Address of the institution?}}
+
+|| # EMPLOYMENT CERTIFICATE
+
+I, {{Name of the signer}}, {{Position of the signer}}, certify that **{{Name of the employee}}** has worked at our institution since {{Start date|date}} as {{Job of the employee}}.
+
+This certificate is issued at the request of the person concerned.
+
+>> {{City}}, {{Date|date}}
+>> Signature and stamp
+
+=== invoice | money | money | Invoice
+**{{Your name or company}}**
+{{Your address}}
+{{Tax number?}}
+{{Your phone?}}
+
+|| # INVOICE {{Number}}
+
+Date: {{Date|date}}
+Bill to: **{{Client}}**
+{{Address of the client?}}
+
+{{Lines|rows}}
+
+Payment: {{Payment method = bank transfer}}
+{{Bank account?}}
+
+=== minutes | work | people | Meeting notes
+|| # Meeting notes
+
+**Subject:** {{Subject}}
+**Date and place:** {{Day|date}}, {{Place}}
+**Present:** {{Present}}
+
+**Discussed**
+
+{{What was discussed|long}}
+
+**Decided**
+
+{{Decisions|long}}
+
+**To do**
+
+{{Who does what, and by when|long}}

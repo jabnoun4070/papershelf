@@ -15,7 +15,7 @@ function h(tag, props, ...kids) {
     else e.setAttribute(k, v === true ? "" : v);
   }
   for (const k of kids.flat(3)) if (k != null && k !== false) e.append(k);
-  return e;
+  return tag === "button" || tag === "a" && /\bbtn\b/.test(props?.class || "") ? Icons.deco(e) : e;
 }
 const fold = window.foldText;
 const plural = (n, a, b) => `${n.toLocaleString("en")} ${n === 1 ? a : b || a + "s"}`;
@@ -236,15 +236,16 @@ function paged(list, make, holder, step = 60) {
 function header(where, q) {
   const all = LIB.papers.flatMap(p => p.items), figs = all.filter(i => i.kind === "figure").length, tabs = all.filter(i => i.kind === "table").length, eqs = LIB.papers.reduce((n, p) => n + (p.equations?.length || 0), 0);
   const input = h("input", {type: "search", id: "q", value: q || "", placeholder: "Search inside every document", "aria-label": "Search inside every document", autocomplete: "off", enterkeyhint: "search"});
-  const tab = (path, name, n) => h("a", {href: route(path), "aria-current": where === path ? "page" : null}, name, n != null && [" ", h("b", {}, n)]);
+  const INSIDE = ["figures", "tables", "equations", "references", "topics", "found"], tab = (path, name, icon, n) => h("a", {href: route(path), "aria-current": where === path || path === "figures" && !n && INSIDE.includes(where) ? "page" : null}, icon && Icons.of(icon, 18), h("span", {}, name), n != null && n !== true && [" ", h("b", {}, n)]);
   $("#top").replaceChildren(h("div", {class: "bar"},
-    h("div", {class: "name"}, h("a", {href: "#/"}, LIB.name || "Papershelf"), location.protocol !== "file:" && h("a", {class: "shelves", href: "index.html"}, "Shelves")),
+    h("div", {class: "name"}, h("a", {href: "#/", class: "brand"}, h("img", {src: "icon.png", alt: "", width: 30, height: 30}), h("span", {}, LIB.name || "Papershelf")), location.protocol !== "file:" && h("a", {class: "shelves", href: "index.html"}, "Shelves")),
     h("form", {class: "find", role: "search", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (window.Magic?.hear(v)) return; if (Bench.isWish(v)) return Bench.open(v); location.hash = v ? route("search", {q: v}) : "#/"; input.blur(); }},
       input, h("button", {"aria-label": "Search"}, "⌕")),
-    h("nav", {"aria-label": "Library"}, tab("today", "Today"), tab("", "Documents", LIB.papers.length), tab("files", "Files"), tab("quick", "Quick tasks"), SAVE && tab("sheet", "Sheets"), tab("figures", "Figures", figs), tab("tables", "Tables", tabs), eqs > 0 && tab("equations", "Equations", eqs), tab("references", "References"), tab("topics", "Topics"), tab("explore", "Explore"), LIB.report && tab("found", "Report"), h("button", {class: "link magic", onclick: () => Magic.open()}, "Spells"), tab("settings", "Settings")),
+    h("nav", {"aria-label": "Library"}, tab("today", "Today", "sun"), tab("", "Documents", "book", LIB.papers.length), tab("figures", "Inside them", "figure"), tab("files", "Files", "folder"), tab("quick", "Quick tasks", "convert"), tab("templates", "Templates", "pen"), SAVE && tab("reminders", "Reminders", "bell"), SAVE && tab("sheet", "Sheets", "exam"), tab("explore", "Explore", "compass"), h("button", {class: "link magic", onclick: () => Magic.open()}, Icons.of("wand", 18), h("span", {}, "Spells")), tab("settings", "Settings", "gear")),
+    INSIDE.includes(where) && h("nav", {class: "sub", "aria-label": "Inside them"}, tab("figures", "Figures", "figure", figs), tab("tables", "Tables", "table", tabs), eqs > 0 && tab("equations", "Equations", "equation", eqs), tab("references", "References", "reference", true), tab("topics", "Topics", "tag", true), LIB.report && tab("found", "Report", "report", true)),
     h("button", {class: "btn bindery", onclick: () => Bench.open()}, "Bindery"),
     ADD && h("button", {class: "btn main add", onclick: () => $("#file").click()}, "Add files")));
-  const on = $("#top nav [aria-current]"); if (on) { const n = on.parentElement, d = on.getBoundingClientRect(), b = n.getBoundingClientRect(); if (d.left < b.left || d.right > b.right) n.scrollLeft += d.left - b.left - 40; }
+  for (const on of document.querySelectorAll("#top nav [aria-current]")) { const n = on.parentElement, d = on.getBoundingClientRect(), b = n.getBoundingClientRect(); if (d.left < b.left || d.right > b.right) n.scrollLeft += d.left - b.left - 40; }
   progress();
 }
 function empty(title, text) { return h("div", {class: "empty"}, h("h1", {}, title), h("p", {}, text)); }
@@ -340,6 +341,7 @@ function paperView(id) {
       h("div", {class: "acts"}, h("button", {class: "btn main", onclick: () => readOn(p, 1)}, "Read"), p.page > 1 && p.page <= p.pages.length && h("button", {class: "btn", onclick: () => readOn(p, p.page)}, `Go on at page ${p.page}`),
         SAVE && h("a", {class: "btn", href: "pdf/" + p.id, target: "_blank"}, p.made ? "As a PDF" : "Open the PDF"),
         SAVE && p.made && h("a", {class: "btn", href: "original/" + p.id, download: ""}, "Original file"),
+        SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share"), SAVE && h("button", {class: "btn", onclick: () => Aide.remind({book: p.id, say: p.title.slice(0, 120)})}, "Remind me"), SAVE && !p.private && h("a", {class: "btn", href: route("quick/" + p.id)}, "Convert"),
         SAVE && h("button", {class: "btn", onclick: () => reveal(p)}, "Show in folder"),
         src && h("a", {class: "btn", href: src, target: "_blank", rel: "noopener"}, p.arxiv ? "arXiv page" : "Publisher page"),
         !p.private && (!p.made || p.authors.length > 0) && h("button", {class: "btn", onclick: () => copy(bibtex(p), "BibTeX copied")}, "Copy BibTeX"),
@@ -554,7 +556,7 @@ async function reload() {
   LINKS = null; useLibrary(lib); const fresh = lib.papers.filter(p => !old.has(p.id));
   if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
   const on = location.hash.match(/^#\/(\w+)/)?.[1], at = document.activeElement, typing = main.contains(at) && at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])");      // a page where someone works is not drawn again under the hands
-  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(on === "sheet" || on === "phone" || on === "care" || on === "power" ? on : "paper");
+  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|templates|reminders|recall|legal|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit"].includes(on) ? on : "paper");
 }
 async function poll() {
   try {

@@ -43,7 +43,7 @@ Python                      Python Software Foundation licence, python\\LICENSE.
 Python packages             their licences are in app, in the folders that end with .dist-info
 Tesseract, its languages    Apache License 2.0, tesseract\\LICENSE. Built by the University Library of Mannheim, github.com/UB-Mannheim/tesseract
 Libraries of Tesseract      Leptonica, libtiff, libjpeg, libpng, libwebp, OpenJPEG, giflib, zlib, zstd, lz4, xz, bzip2, libarchive, expat, OpenSSL and others, from msys2.org; libiconv is under the LGPL
-Three.js, GSAP, KaTeX       their licences are with their files, in app\\papershelf\\web
+Three.js, KaTeX             their licences are with their files, in app\\papershelf\\web
 """
 
 

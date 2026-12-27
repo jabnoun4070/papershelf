@@ -15,13 +15,14 @@
 })();
 </script>
 <link rel="icon" href="icon.png">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","gsap":"./vendor/gsap/index.js"}}</script>
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <link rel="stylesheet" href="shelves.css">
 <link rel="stylesheet" href="bench.css">
 <link rel="stylesheet" href="magic.css">
 <link rel="stylesheet" href="reader.css">
 <link rel="stylesheet" href="work.css">
 <link rel="stylesheet" href="spirit.css">
+<link rel="stylesheet" href="desk.css">
 </head>
 <body>
 <canvas id="scene" aria-hidden="true"></canvas>
@@ -30,7 +31,8 @@
 <main>
   <h1></h1>
   <div id="sort" role="group" aria-label="Arrange the shelves"></div>
-  <div id="side"><select id="room" aria-label="Room" hidden></select><button id="add" hidden>Add files</button><button id="bind">Bindery</button><button id="spells">Spells</button><a href="list.html#/today" id="report">Today</a><button id="listbtn" aria-expanded="false" aria-controls="list">Books</button><a href="list.html#/quick" id="quicktasks">Quick tasks</a><a href="list.html">Plain list</a></div>
+  <div id="side"><select id="room" aria-label="Room" hidden></select><button id="add" hidden>Add files</button><button id="listbtn" aria-expanded="false" aria-controls="list">Books</button><a href="list.html">Plain list</a></div>
+  <div id="rack" role="toolbar" aria-label="Tools of the library" aria-orientation="vertical"></div>
   <section id="list" hidden aria-label="All books"></section>
   <div id="picks"></div>
   <form id="ask">
@@ -41,7 +43,7 @@
   <p id="say" aria-live="polite"></p>
   <div id="open" hidden>
     <button id="prev" aria-label="Previous page">‹</button><label><span class="sr">Page</span><input id="page" inputmode="numeric" size="3"><span id="where"></span></label><button id="next" aria-label="Next page">›</button>
-    <button id="zoom">Read</button><button id="threads">Threads</button><button id="popup" hidden>Pop-up</button><button id="nextpop" hidden>Next chart</button><button id="cast">Spells</button><button id="moveit">Move</button><a id="details">Details</a><button id="close">Put back</button>
+    <button id="zoom">Read</button><button id="threads">Threads</button><button id="popup" hidden>Pop-up</button><button id="nextpop" hidden>Next chart</button><button id="cast">Spells</button><button id="moveit">Move</button><a id="details">Details</a><button id="give" hidden>Share</button><button id="close">Put back</button>
   </div>
   <form id="move" hidden>
     <h2>Move to another subject</h2><div id="subjects"></div>
@@ -58,12 +60,15 @@
 <script src="data/library.js"></script>
 <script src="data/user.js"></script>
 <script src="look.js"></script>
+<script src="icons.js"></script>
+<script src="panels.js"></script>
 <script src="lang.js"></script>
 <script src="data/topics.js"></script>
 <script src="data/exercises.js"></script>
 <script src="bench.js"></script>
 <script src="data/facts.js"></script>
 <script src="magic.js"></script>
+<script src="aide.js"></script>
 <script src="spirit.js"></script>
 <script type="module" src="shelves.js"></script>
 </body>

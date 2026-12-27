@@ -344,8 +344,14 @@ class Sheet:
     def h(self, text, level=1):
         self.flow += [Mark(text, level - 1), Paragraph(rich(text, "Body-Bold"), S[f"h{min(level, 3)}"])]
 
-    def p(self, text, style="p", raw=False):
-        if text.strip():
+    def p(self, text, style="p", raw=False, to=None, tight=False, big=False):
+        if to or tight:                         # a line of a letter
+            from reportlab.lib.styles import ParagraphStyle
+            side = {"end": 0 if arabic.is_rtl(text) else 2, "middle": 1, "both": 4}.get(to, 2 if arabic.is_rtl(text) else 0)
+            base = S[style]
+            st = ParagraphStyle(f"{style}-{to}-{tight}-{big}-{side}", parent=base, alignment=side, **({"fontSize": 16, "leading": 21, "spaceBefore": 14, "spaceAfter": 16} if big else {"spaceAfter": 1} if tight else {}))
+            self.flow.append(Paragraph(rich(text, "Body-Bold" if big else "Body"), st))
+        elif text.strip():
             self.flow.append(Paragraph(text if raw else rich(text).replace("\n", "<br/>"), S[style]))
 
     def li(self, text, raw=False, mark="•"):

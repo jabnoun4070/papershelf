@@ -47,6 +47,7 @@ class Doc:
         self.images: dict[str, bytes] = {}
         self.lost: list[str] = []               # what could not be read, in words for people
         self.what, self.name, self.pages, self.pdf = "", "", 0, None
+        self.bare = self.wide = False           # a letter: the title is only its name; wide: a certificate
         self.__dict__.update(k)
 
     def add(self, k, **d) -> dict:

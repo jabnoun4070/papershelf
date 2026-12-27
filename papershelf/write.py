@@ -257,6 +257,12 @@ def html_body(d: Doc, src, close="") -> tuple[str, list]:
             lv, i = min(6, p["level"] - base + 2), f"s{len(toc) + 1}"
             toc.append((lv, i, plain(p["runs"])))
             out.append(f'<h{lv} id="{i}">{html_run(p["runs"])}</h{lv}>')
+        elif p.get("to") or p.get("tight"):      # a line of a letter
+            bare = html_run(p["runs"])
+            if p["runs"] and not arabic.RTL.search(plain(p["runs"])):
+                bare = '<bdi dir="ltr">' + bare + "</bdi>"
+            look = (p.get("to") or "start") + (" tight" if p.get("tight") else "") + (" big" if p.get("big") else "")
+            out.append(f'<p class="{look}">{bare or "&#160;"}</p>')
         elif k in ("par", "note", "quote"):
             t = html_run(p["runs"])
             out.append(f"<blockquote><p>{t}</p></blockquote>" if k == "quote" else f'<p class="note">{t}</p>' if k == "note" else f"<p>{t}</p>")
@@ -303,6 +309,7 @@ ul,ol{padding-inline-start:1.5rem;margin:0 0 .9rem}li{margin:.22rem 0}blockquote
 caption,figcaption{color:var(--soft);font-size:.92rem;line-height:1.45;padding:.35rem 0;text-align:center;text-wrap:pretty}figure{margin:1.6rem 0;text-align:center}img{max-width:100%;height:auto;background:#fff}
 .eq{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.1rem 0;overflow-x:auto;overflow-y:hidden}.eq math{flex:1;font-size:1.12em}.num{color:var(--soft)}pre{background:var(--wash);padding:.8rem 1rem;overflow-x:auto;font:.86rem/1.5 "DejaVu Sans Mono",Consolas,monospace;tab-size:4}code{font-family:"DejaVu Sans Mono",Consolas,monospace;font-size:.9em}pre code{font-size:1em}
 .note{font-size:.9rem;color:var(--soft)}.refs li{font-size:.93rem;overflow-wrap:anywhere}nav{margin:1.6rem 0}nav ol{list-style:none;padding:0;margin:.4rem 0}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav .l3{padding-inline-start:1.2rem}summary{cursor:pointer;color:var(--soft)}
+.end{text-align:end}.middle{text-align:center}.both{text-align:justify}.tight{margin-bottom:.1rem}.cert main{max-width:none;min-height:17.2cm;border:3px double #8a6a2c;outline:1px solid #c9b27a;outline-offset:-10px;padding:1.6cm 2cm;display:flex;flex-direction:column;justify-content:center;font-size:1.12rem}.cert .big{font-size:2.1rem;letter-spacing:.02em}.big{font-size:1.45rem;font-weight:700;margin:1.1rem 0 1.3rem}
 @media print{main{max-width:none;padding:0}figure img{max-width:88%}body{font-size:10.5pt;line-height:1.5}nav{display:none}pre{white-space:pre-wrap}h2,h3,h4{break-after:avoid}figure,tr,.eq{break-inside:avoid}figure img{max-height:21cm}thead{display:table-header-group}@page{size:A4;margin:2.1cm 2.2cm}a{color:inherit}}"""
 
 
@@ -316,7 +323,9 @@ def html(d: Doc, target: Path, printed=False, **_) -> list:
     if printed:                                 # the same letters on every computer
         face = lambda f, n, w: f"@font-face{{font-family:{n};font-weight:{w};src:url({(HERE / 'fonts' / f).as_uri()})}}"
         font = face("Literata-Regular.ttf", "Literata", 400) + face("Literata-Bold.ttf", "Literata", 700) + face("Amiri-Regular.ttf", "Amiri", 400) + face("Amiri-Bold.ttf", "Amiri", 700) + face("DejaVuSansMono.ttf", '"DejaVu Sans Mono"', 400)
-    target.write_text(f'<!doctype html>\n<html lang="{d.lang or "en"}" dir="{"rtl" if d.lang == "ar" else "ltr"}"{" class=print" if printed else ""}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>{xml(d.title)}</title>\n{about}\n<style>{font}{CSS}</style>\n</head>\n<body>\n<main>\n<h1>{xml(d.title)}</h1>\n'
+    names = " ".join(n for n in ("print" if printed else "", "cert" if d.wide else "") if n)
+    names, head = f' class="{names}"' if names else "", "" if d.bare else f"<h1>{xml(d.title)}</h1>"
+    target.write_text(f'<!doctype html>\n<html lang="{d.lang or "en"}" dir="{"rtl" if d.lang == "ar" else "ltr"}"{names}>\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1">\n<title>{xml(d.title)}</title>\n{about}\n<style>{font}{CSS}{"@page{size:A4 landscape;margin:1.3cm}@media print{.cert main{padding:1.2cm 2cm}}" if d.wide else ""}</style>\n</head>\n<body>\n<main>\n{head}\n'
                       + (f'<p class="by">{xml(", ".join(d.authors))}{f", {d.year}" if d.year else ""}</p>\n' if d.authors else "") + (f'<section class="abstract"><p><strong>{W["Abstract"]}.</strong> {xml(d.abstract)}</p></section>\n' if d.abstract else "")
                       + (f'<p class="note">{W["Keywords"]}: {xml(", ".join(d.keywords))}</p>\n' if d.keywords else "") + nav + body + "\n</main>\n</body>\n</html>\n", encoding="utf-8")
     return []
@@ -406,7 +415,7 @@ def docx(d: Doc, target: Path, **_) -> list:
         return out
 
     def par(inner, style="", more="", text=""):
-        side = "<w:bidi/>" if arabic.is_rtl(text or re.sub(r"<[^>]+>", "", inner)) else ""
+        side = "" if more.startswith("<w:bidi/>") else "<w:bidi/>" if arabic.is_rtl(text or re.sub(r"<[^>]+>", "", inner)) else ""
         # The order of these marks is fixed by the format.
         pr = (f'<w:pStyle w:val="{style}"/>' if style else "") + more.replace("<!--bidi-->", side) + ("" if "<!--bidi-->" in more else side)
         body.append(f"<w:p>{f'<w:pPr>{pr}</w:pPr>' if pr else ''}{inner}</w:p>")
@@ -443,7 +452,8 @@ def docx(d: Doc, target: Path, **_) -> list:
             x += "</w:tr>"
         body.append(x + "</w:tbl>")
         body.append('<w:p><w:pPr><w:spacing w:after="80"/></w:pPr></w:p>')
-    par(words_([run(d.title)]), "Title", text=d.title)
+    if not d.bare:
+        par(words_([run(d.title)]), "Title", text=d.title)
     if d.authors:
         par(words_([run(", ".join(d.authors))]), "Author")
     if d.abstract:
@@ -463,6 +473,10 @@ def docx(d: Doc, target: Path, **_) -> list:
             i = nums[-1][0] if o and nums else 1
             own = [run(p["mark"] + " ")] if p.get("ordered") and not o else []
             par(words_(own + p["runs"]), "ListParagraph", f'<w:numPr><w:ilvl w:val="{deep}"/><w:numId w:val="{i}"/></w:numPr>', plain(p["runs"]))
+        elif p.get("to") or p.get("tight"):
+            if rtl and p["runs"] and not arabic.RTL.search(plain(p["runs"])):      # a phone number keeps its order
+                p = {**p, "runs": [{**r, "t": f"\u202a{r['t']}\u202c"} for r in p["runs"]]}
+            par(words_([{**r, "b": 1} for r in p["runs"]] if p.get("big") else p["runs"]).replace("<w:b/><w:bCs/>", '<w:b/><w:bCs/><w:sz w:val="32"/><w:szCs w:val="36"/>' if p.get("big") else "<w:b/><w:bCs/>"), "", f'{"<w:bidi/>" if rtl else "<!--bidi-->"}<w:spacing w:before="{240 if p.get("big") else 0}" w:after="{240 if p.get("big") else 20 if p.get("tight") else 140}"/><w:jc w:val="{ {"end": "right", "middle": "center", "both": "both"}.get(p.get("to"), "left")}"/>', plain(p["runs"]) or ("ا" if rtl else ""))
         elif k in ("par", "quote", "note"):
             par(words_(p["runs"]), {"par": "", "quote": "Quote", "note": "Note"}[k], text=plain(p["runs"]))
         elif k == "table":
@@ -505,7 +519,9 @@ def docx(d: Doc, target: Path, **_) -> list:
         z.writestr("word/styles.xml", _styles(rtl))
         z.writestr("word/numbering.xml", numbering)
         z.writestr("word/settings.xml", TOP + f'<w:settings {NS}><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
-        z.writestr("word/document.xml", TOP + f'<w:document {NS}><w:body>{"".join(body)}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1247" w:right="1247" w:bottom="1247" w:left="1247" w:header="708" w:footer="708" w:gutter="0"/>{"<w:bidi/>" if rtl else ""}</w:sectPr></w:body></w:document>')
+        size = '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' if d.wide else '<w:pgSz w:w="11906" w:h="16838"/>'
+        frame = '<w:pgBorders w:offsetFrom="page">' + "".join(f'<w:{e} w:val="thinThickSmallGap" w:sz="18" w:space="24" w:color="8A6A2C"/>' for e in ("top", "left", "bottom", "right")) + '</w:pgBorders><w:vAlign w:val="center"/>' if d.wide else ""
+        z.writestr("word/document.xml", TOP + f'<w:document {NS}><w:body>{"".join(body)}<w:sectPr>{size}<w:pgMar w:top="1247" w:right="1247" w:bottom="1247" w:left="1247" w:header="708" w:footer="708" w:gutter="0"/>{frame}{"<w:bidi/>" if rtl else ""}</w:sectPr></w:body></w:document>')
         for n in media:
             z.writestr(f"word/media/{n}", d.images[n])
     return lost
@@ -1050,6 +1066,8 @@ def _printed(d: Doc, target: Path) -> None:
     """Without any browser: the library's own printing."""
     from .press import Sheet, rich
     s, W = Sheet(d.title, ", ".join(d.authors)), words(d)
+    if d.bare:
+        s.flow.clear()
     if d.abstract:
         s.h(W["Abstract"])
         s.p(d.abstract)
@@ -1068,7 +1086,7 @@ def _printed(d: Doc, target: Path) -> None:
         elif k == "item":
             s.li(plain(p["runs"]), mark=p["mark"])
         elif k in ("par", "note", "quote"):
-            s.p(plain(p["runs"]), "small" if k == "note" else "quote" if k == "quote" else "p")
+            s.p(plain(p["runs"]) or "\u00a0", "small" if k == "note" else "quote" if k == "quote" else "p", to=p.get("to"), tight=p.get("tight"), big=p.get("big"))
         elif k == "table":
             s.table(p["rows"], p.get("caption") or "", head=bool(p.get("head", 1)))
         elif k == "figure" or k == "eq" and p.get("image") and not p["latex"]:

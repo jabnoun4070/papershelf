@@ -18,7 +18,7 @@ function add(of) {
 function forms(to, first) { const f = to.split("|"); if (f.length < 2) return to; const n = Math.abs(parseFloat(String(first).replace(/[^\d.-]/g, ""))), r = n % 100; return n === 2 && f[2] ? f[2] : r >= 3 && r <= 10 || Number.isNaN(n) ? f[0] : f[1]; }
 function say(s, deep = 0) {
   if (code === "en" && !exact.size || !s || !/[A-Za-z]/.test(s)) return null; const k = flat(s); if (k.length > 700) return null; if (memo.has(k)) return memo.get(k);
-  let out = exact.get(k)?.split("|")[0] ?? null;
+  let out = exact.get(k) ?? null; if (out && !out.includes("{{")) out = out.split("|")[0];
   if (out === null && deep < 4) for (const p of [...(begins.get(k.slice(0, 2)) || []), ...loose]) {
     if (p.bits && !k.includes(p.bits) || p.size < 3 && k.length > 26) continue; const m = p.re.exec(k); if (!m || p.num && !/^[\d.,\s\u202f]+$/.test(m[1])) continue;
     let i = 0; out = forms(p.to, m[1]).replace(/\{(\d?)\}/g, (_, n) => { const v = m[n ? +n : ++i] ?? ""; if (v === "s" && code !== "en") return code === "fr" ? "s" : ""; return say(v, deep + 1) ?? v; }); break; }
@@ -37,7 +37,7 @@ function parts(k, deep) {
 const T = s => say(String(s)) ?? s;
 
 /* ---------- the page ---------- */
-const SKIP = "bdi,textarea,pre,code,script,style,kbd,.page,.rd-page,.abs,.quote,.notr,.sheetp,.rpage,.cleanp,a[href*='#/paper/'] bdi,a[href*='#/read/'],.paper h2,.hit h2,[contenteditable],.fdirs b,.crumbs a,.fplaces a,.planh h2 b,.lgrid b,.lstrip a[href*='shelf/'],.fnames a,.flist .n a,#top .name a:not(.shelves)", KNOWN = /^\s*(Page|Read page|Figure|Table|Equation|Exercise) [\d.]+(, page \d+)?\s*$|, page \d+$/, ATTR = ["placeholder", "aria-label", "title", "alt"], done = new WeakMap();
+const SKIP = "bdi,textarea,pre,code,script,style,kbd,.page,.rd-page,.abs,.quote,.notr,.sheetp,.letter,.rpage,.cleanp,a[href*='#/paper/'] bdi,a[href*='#/read/'],.paper h2,.hit h2,[contenteditable],.fdirs b,.crumbs a,.fplaces a,.planh h2 b,.lgrid b,.lstrip a[href*='shelf/'],.fnames a,.flist .n a,#top .name a:not(.shelves)", KNOWN = /^\s*(Page|Read page|Figure|Table|Equation|Exercise) [\d.]+(, page \d+)?\s*$|, page \d+$/, ATTR = ["placeholder", "aria-label", "title", "alt"], done = new WeakMap();
 function text(n) { const v = n.data; if (done.get(n) === v || !/[A-Za-z]{2}/.test(v) || (e => e && !(e.matches("a[href*='#/read/']") && KNOWN.test(v)))(n.parentElement?.closest(SKIP))) return; const t = say(v); if (t === null) return; const w = v.match(/^\s*/)[0] + t + v.match(/\s*$/)[0]; done.set(n, w); if (w !== v) n.data = w; }
 function attrs(e) { if (e.matches(".fplaces a,.crumbs a")) return; for (const a of ATTR) { const v = e.getAttribute(a); if (!v) continue; const k = done.get(e)?.[a]; if (k === v) continue; const t = say(v); if (t !== null && t !== v) { done.set(e, {...done.get(e), [a]: t}); e.setAttribute(a, t); } } }
 function walk(root) {
@@ -47,7 +47,7 @@ function walk(root) {
 const watch = () => { walk(document.documentElement); new MutationObserver(l => { for (const m of l) if (m.type === "childList") m.addedNodes.forEach(walk); else if (m.type === "characterData") text(m.target); else attrs(m.target); }).observe(document.documentElement, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTR}); };
 
 /* ---------- from right to left: left and right change places in every rule, except where a place on a page of a book is meant ---------- */
-const STAY = /\.wh\b|\.wcol|\.wbox|\.wgrid|\.wpage|\.page\b|\.sheetp|\.rpage|\.cleanp|\[dir=.?rtl|#scene|#shade|\.mark|\.rd-|#paper|\.pm|\.frame|#theatre|\.slice|\.qb|katex/, PAIR = [["left", "right"], ["margin-left", "margin-right"], ["padding-left", "padding-right"], ["border-left-width", "border-right-width"], ["border-left-style", "border-right-style"], ["border-left-color", "border-right-color"], ["border-top-left-radius", "border-top-right-radius"], ["border-bottom-left-radius", "border-bottom-right-radius"]], turned = new WeakSet();
+const STAY = /\.wh\b|\.wcol|\.wbox|\.wgrid|\.wpage|\.page\b|\.sheetp|\.rpage|\.cleanp|\.letter|\[dir=.?rtl|#scene|#shade|\.mark|\.rd-|#paper|\.pm|\.frame|#theatre|\.slice|\.qb|katex/, PAIR = [["left", "right"], ["margin-left", "margin-right"], ["padding-left", "padding-right"], ["border-left-width", "border-right-width"], ["border-left-style", "border-right-style"], ["border-left-color", "border-right-color"], ["border-top-left-radius", "border-top-right-radius"], ["border-bottom-left-radius", "border-bottom-right-radius"]], turned = new WeakSet();
 function turn(rules) {
   for (const r of rules) { if (r.cssRules && !r.selectorText) { turn(r.cssRules); continue; } const s = r.style; if (!s || !r.selectorText || STAY.test(r.selectorText)) continue;
     const x = s.getPropertyValue("left") || s.getPropertyValue("right");

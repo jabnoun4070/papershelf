@@ -10,6 +10,7 @@ import hashlib
 import http.cookies
 import ipaddress
 import json
+import os
 import re
 import secrets
 import shutil
@@ -80,7 +81,7 @@ class Phones:
     def __init__(self, out: Path, watcher=None, work=None, port=PORT):
         self.out, self.watcher, self.work, self.port = Path(out), watcher, work, port
         self.file, self.lock = self.out / "phones.json", threading.RLock()
-        self.srv, self.pair, self.jobs, self.live = None, None, {}, {}
+        self.srv, self.pair, self.jobs, self.live, self.box = None, None, {}, {}, {}
         self.turn, self.news = threading.Lock(), None
         shutil.rmtree(self.out / "phone", ignore_errors=True)          # photos that were never finished
 
@@ -248,6 +249,18 @@ class Phones:
             part.rename(t)
         finally:
             part.unlink(missing_ok=True)
+
+    def give(self, paths, to="") -> str:
+        """Files from the library for a phone that is known here. They wait for a day, in memory only."""
+        known = [*self.kept()["phones"], *self.live.values()]
+        p = next((x for x in known if x.get("id") == to), None) or (known[0] if len(known) == 1 else None)
+        if not p:
+            raise ValueError("Choose the phone." if known else "No phone is known here yet. Open “From your phone” and scan the code first.")
+        now = time.time()
+        self.box = {k: v for k, v in self.box.items() if now - v["on"] < 86400}
+        for f in paths[:50]:
+            self.box[secrets.token_hex(8)] = {"me": p["id"], "path": str(f), "name": Path(f).name, "size": Path(f).stat().st_size, "on": now}
+        return p.get("name") or "phone"
 
     def ask(self, me: dict, batch: str, what: str, title: str) -> dict:
         """The phone has sent everything: do what it asked for."""
@@ -474,7 +487,18 @@ class Knock(BaseHTTPRequestHandler):
         if path == "/state":
             from . import eyes
             self.door._seen(me)
-            return self._say(200, {"name": me["name"], "library": read_json(self.door.out / "source.json", {}).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6]})
+            return self._say(200, {"name": me["name"], "library": read_json(self.door.out / "source.json", {}).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6],
+                                   "box": [{"id": k, "name": v["name"], "size": v["size"]} for k, v in reversed(self.door.box.items()) if v["me"] == me["id"] and time.time() - v["on"] < 86400][:50]})
+        m = re.fullmatch(r"/box/([0-9a-f]{16})", path)
+        v = self.door.box.get(m[1]) if m else None
+        if v and v["me"] == me["id"] and time.time() - v["on"] < 86400 and Path(v["path"]).is_file():
+            with open(v["path"], "rb") as f:                 # in pieces: it can be a film
+                self.send_response(200)
+                for k, x in {"Content-Type": "application/octet-stream", "Content-Length": str(os.fstat(f.fileno()).st_size), "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Disposition": "attachment; filename*=UTF-8''" + urllib.parse.quote(v["name"])}.items():
+                    self.send_header(k, x)
+                self.end_headers()
+                shutil.copyfileobj(f, self.wfile, 1 << 18)
+            return None
         m = re.fullmatch(r"/get/([0-9a-f]{16})/(\d{1,3})", path)
         j = self.door.jobs.get(m[1]) if m else None
         if j and j["me"] == me["id"] and int(m[2]) < len(j["get"]) and Path(j["get"][int(m[2])]).is_file():

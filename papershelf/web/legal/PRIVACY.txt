@@ -1,0 +1,50 @@
+# Privacy
+
+Papershelf works on your computer. The author receives nothing: no files, no names, no numbers about use, no crash reports. There is no account, no advertisement, no tracking and no server of ours.
+
+## What it reads
+
+- The content of the files in the folders that you add to the library. You choose which kinds and sizes.
+- If you switch it on, the names, sizes and dates of the files of the whole computer, to find them by name. System folders, programs and hidden folders are left out.
+
+## What it keeps, and where
+
+Everything is kept in the folder `Papershelf` in your user folder:
+
+- the library: text, pictures of pages, and details of your files
+- your notes, highlights, templates and reminders
+- your own details for forms and letters (such as name and address), if you type them
+- which parts of the program you have used, so that a tip you do not need is not shown
+
+This folder is not encrypted. Whoever can use your account on this computer can read it. To remove it, quit Papershelf and delete the folder. Your own files are elsewhere and stay.
+
+## When it uses the internet
+
+Only for the things in this list, and only after you ask for them:
+
+| What you do | Who is contacted | What they receive |
+|---|---|---|
+| Look for a new version, or switch that on | GitHub | that someone asked, with your internet address |
+| Download the eyes (for photos) | the npm registry | the same |
+| Download the mind of the spirit | GitHub and Hugging Face | the same |
+| Complete the details of a paper | arXiv, Crossref | the number of the paper |
+| Share by mail or WhatsApp | your mail program, WhatsApp | the title of the file, and what you attach and send yourself |
+| Allow online voices | the maker of your browser | the words that are said aloud |
+| Use a language model of your own choice, or connect an assistant | the one you set up | your question and the passages it needs |
+| Open a link | that website | what every website receives |
+
+Their own privacy rules apply there.
+
+## Your phone
+
+Phone and computer talk over your home network, only while you have switched it on, and only with a phone that has scanned the code. This traffic is not encrypted: use it on a network that you trust, not in a café.
+
+## Problem reports
+
+A report is written only when you press the button. It holds versions and error messages, without the names or content of your files. You read it first, and you send it yourself.
+
+## Files about other people
+
+If your files hold details of other people, such as students or clients, you are the one who decides about them. The rules of your country, such as the GDPR in the European Union or the law on personal data in Tunisia, may ask something of you. Papershelf marks papers that look private and asks again before it shares them, but it cannot recognise all of them.
+
+Last changed: 27 December 2026

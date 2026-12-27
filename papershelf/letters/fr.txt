@@ -1,0 +1,314 @@
+=== demande | papers | mail | Demande administrative
+{{Nom et prénom}}
+{{Adresse?}}
+{{Téléphone?}}
+{{Email?}}
+>> {{Ville}}, le {{Date|date}}
+
+>> À {{Destinataire = Monsieur le Directeur}}
+>> {{Institution destinataire}}
+
+**Objet :** {{Objet de la demande}}
+
+Monsieur, Madame,
+
+J'ai l'honneur de vous adresser la présente demande afin de {{Ce que vous demandez|long}}.
+
+{{Vos raisons|long?}}
+
+Je reste à votre disposition pour tout document ou renseignement complémentaire.
+
+Dans l'attente d'une suite favorable, je vous prie d'agréer, Monsieur, Madame, l'expression de ma considération distinguée.
+
+>> Signature
+.
+.
+>> {{Nom et prénom}}
+
+=== conge | papers | sun | Demande de congé
+{{Nom et prénom}}
+{{Fonction}}
+{{Téléphone?}}
+>> {{Ville}}, le {{Date|date}}
+
+>> À {{Destinataire = Monsieur le Directeur}}
+>> {{Institution}}
+
+**Objet :** Demande de congé
+
+Monsieur, Madame,
+
+J'ai l'honneur de solliciter un congé de {{Nombre de jours}} jours, du {{Premier jour|date}} au {{Dernier jour|date}} inclus, pour la raison suivante : {{Raison = congé annuel}}.
+
+Pendant mon absence, {{Personne qui assure la suite?}} assurera la suite des dossiers en cours.
+
+Je vous prie d'agréer, Monsieur, Madame, l'expression de mes salutations distinguées.
+
+>> Signature
+.
+.
+>> {{Nom et prénom}}
+
+=== travail | papers | stamp | Attestation de travail
+**{{Institution}}**
+{{Adresse de l'établissement?}}
+
+|| # ATTESTATION DE TRAVAIL
+
+Je soussigné(e), {{Nom du signataire}}, {{Fonction du signataire}}, atteste que :
+
+{{Civilité = M.}} **{{Nom de l'employé}}**, titulaire de la carte d'identité n° {{N° CIN de l'employé}}, travaille dans notre établissement depuis le {{Date d'entrée|date}} en qualité de {{Poste occupé}}.
+
+La présente attestation est délivrée à l'intéressé(e), sur sa demande, pour servir et valoir ce que de droit.
+
+>> Fait à {{Ville}}, le {{Date|date}}
+>> Signature et cachet
+
+=== stage | papers | stamp | Attestation de stage
+**{{Institution}}**
+{{Adresse de l'établissement?}}
+
+|| # ATTESTATION DE STAGE
+
+Je soussigné(e), {{Nom du signataire}}, {{Fonction du signataire}}, atteste que **{{Nom du stagiaire}}**, étudiant(e) à {{Établissement d'études}}, a effectué un stage dans notre établissement du {{Premier jour|date}} au {{Dernier jour|date}}.
+
+Sujet du stage : {{Sujet du stage}}.
+
+{{Appréciation|long?}}
+
+La présente attestation est délivrée pour servir et valoir ce que de droit.
+
+>> Fait à {{Ville}}, le {{Date|date}}
+>> Signature et cachet
+
+=== presence | papers | stamp | Attestation de présence
+**{{Institution}}**
+
+|| # ATTESTATION DE PRÉSENCE
+
+Je soussigné(e), {{Nom du signataire}}, {{Fonction du signataire}}, atteste que **{{Nom de la personne}}** était présent(e) à {{Cours, réunion ou événement}}, le {{Jour|date}}, de {{Heure de début}} à {{Heure de fin}}.
+
+La présente attestation est délivrée pour servir et valoir ce que de droit.
+
+>> Fait à {{Ville}}, le {{Date|date}}
+>> Signature et cachet
+
+=== participation | papers | award | Certificat de participation
+.
+|| **{{Organisateur}}**
+.
+|| # CERTIFICAT DE PARTICIPATION
+
+|| est décerné à
+
+|| # {{Nom du participant}}
+
+|| pour sa participation à « {{Titre de l'événement}} »
+|| {{Rôle ou contribution?}}
+|| {{Lieu}}, le {{Date de l'événement|date}}
+.
+.
+|| {{Nom du signataire}}, {{Fonction du signataire}}
+
+=== recommandation | letters | star | Lettre de recommandation
+{{Nom et prénom}}
+{{Fonction}}
+{{Institution}}
+{{Email}}
+>> {{Ville}}, le {{Date|date}}
+
+**Objet :** Recommandation de {{Nom de la personne recommandée}}
+
+Madame, Monsieur,
+
+C'est avec plaisir que je recommande {{Nom de la personne recommandée}}, que je connais depuis {{Depuis quand}} en tant que {{Votre lien avec elle}}.
+
+{{Ce que la personne a fait, avec un exemple précis|long}}
+
+{{Ses qualités, montrées par des faits|long}}
+
+Je recommande donc sa candidature pour {{Poste, formation ou bourse}}, et je reste à votre disposition pour tout renseignement complémentaire.
+
+Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
+
+>> {{Nom et prénom}}
+
+=== motivation | letters | mail | Lettre de motivation
+{{Nom et prénom}}
+{{Adresse?}}
+{{Téléphone}}
+{{Email}}
+>> {{Ville}}, le {{Date|date}}
+
+>> {{Destinataire = Madame, Monsieur}}
+>> {{Entreprise ou établissement}}
+
+**Objet :** Candidature au poste de {{Poste visé}}
+
+Madame, Monsieur,
+
+{{Pourquoi cette offre vous intéresse|long}}
+
+{{Ce que vous avez déjà fait qui sert pour ce poste|long}}
+
+{{Ce que vous apporterez|long}}
+
+Je serais heureux(se) de vous rencontrer pour en parler.
+
+Je vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées.
+
+>> {{Nom et prénom}}
+
+=== reclamation | letters | bell | Lettre de réclamation
+{{Nom et prénom}}
+{{Adresse}}
+{{Téléphone?}}
+>> {{Ville}}, le {{Date|date}}
+
+>> {{Destinataire = Service clientèle}}
+>> {{Entreprise}}
+
+**Objet :** Réclamation, référence {{N° de contrat ou de commande}}
+
+Madame, Monsieur,
+
+Le {{Date des faits|date}}, {{Ce qui s'est passé|long}}.
+
+Je vous demande de {{Ce que vous attendez|long}} dans un délai de {{Délai = 15 jours}} à compter de la réception de cette lettre.
+
+Vous trouverez ci-joint : {{Pièces jointes?}}
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+>> {{Nom et prénom}}
+
+=== resiliation | letters | cut | Lettre de résiliation
+{{Nom et prénom}}
+{{Adresse}}
+>> {{Ville}}, le {{Date|date}}
+
+>> {{Entreprise}}
+>> {{Adresse de l'entreprise?}}
+
+**Objet :** Résiliation du contrat n° {{N° du contrat}}
+
+Madame, Monsieur,
+
+Je vous informe de ma décision de résilier le contrat {{Nature du contrat}} n° {{N° du contrat}}, souscrit le {{Date de souscription|date}}, avec effet au {{Date de fin souhaitée|date}}.
+
+Je vous remercie de me confirmer par écrit la prise en compte de cette demande et la date de fin du contrat.
+
+Je vous prie d'agréer, Madame, Monsieur, mes salutations distinguées.
+
+>> {{Nom et prénom}}
+
+=== procuration | papers | pen | Procuration simple
+|| # PROCURATION
+
+Je soussigné(e), **{{Nom et prénom}}**, né(e) le {{Date de naissance}} à {{Lieu de naissance}}, titulaire de la carte d'identité n° {{N° CIN}}, demeurant à {{Adresse}},
+
+donne pouvoir à **{{Nom du mandataire}}**, titulaire de la carte d'identité n° {{N° de carte du mandataire}},
+
+pour {{Ce que la personne peut faire à votre place|long}}.
+
+Cette procuration est valable du {{Premier jour|date}} au {{Dernier jour|date}}.
+
+>> Fait à {{Ville}}, le {{Date|date}}
+
+Le mandant
+.
+.
+>> Le mandataire
+
+=== facture | money | money | Facture
+**{{Votre nom ou société}}**
+{{Votre adresse}}
+{{Matricule fiscal?}}
+{{Votre téléphone?}}
+
+|| # FACTURE N° {{Numéro}}
+
+Date : {{Date|date}}
+Client : **{{Client}}**
+{{Adresse du client?}}
+{{Matricule fiscal du client?}}
+
+{{Lignes|rows}}
+
+Arrêtée la présente facture à la somme de : **{{=words}}**.
+
+Mode de paiement : {{Mode de paiement = virement}}
+{{Compte bancaire?}}
+>> Signature et cachet
+
+=== devis | money | money | Devis
+**{{Votre nom ou société}}**
+{{Votre adresse}}
+{{Matricule fiscal?}}
+{{Votre téléphone?}}
+
+|| # DEVIS N° {{Numéro}}
+
+Date : {{Date|date}}
+Client : **{{Client}}**
+{{Adresse du client?}}
+
+{{Lignes|rows}}
+
+Ce devis est valable jusqu'au {{Fin de validité|date}}.
+Délai de réalisation : {{Délai?}}
+
+>> Bon pour accord, date et signature du client
+
+=== recu | money | money | Reçu
+|| # REÇU N° {{Numéro}}
+
+Je soussigné(e), **{{Votre nom ou société}}**, reconnais avoir reçu de **{{Nom du payeur}}** la somme de **{{Montant}} {{Monnaie = DT}}** en règlement de {{Motif}}.
+
+Mode de paiement : {{Mode de paiement = espèces}}
+
+>> Fait à {{Ville}}, le {{Date|date}}
+>> Signature
+
+=== reunion | work | people | Compte rendu de réunion
+|| # Compte rendu de réunion
+
+**Sujet :** {{Sujet}}
+**Date et lieu :** {{Jour|date}}, {{Lieu}}
+**Présents :** {{Présents}}
+**Absents :** {{Absents?}}
+
+**Points discutés**
+
+{{Points discutés|long}}
+
+**Décisions**
+
+{{Décisions|long}}
+
+**À faire**
+
+{{Qui fait quoi, et pour quand|long}}
+
+Prochaine réunion : {{Prochaine réunion?}}
+
+Rédigé par {{Nom et prénom}}
+
+=== convocation | work | bell | Convocation à une réunion
+**{{Institution}}**
+>> {{Ville}}, le {{Date|date}}
+
+|| # CONVOCATION
+
+Madame, Monsieur,
+
+Vous êtes prié(e) d'assister à {{Réunion ou événement}}, qui se tiendra le {{Jour|date}} à {{Heure}}, à {{Lieu}}.
+
+**Ordre du jour**
+
+{{Ordre du jour|long}}
+
+Je vous remercie de votre présence.
+
+>> {{Nom du signataire}}
+>> {{Fonction du signataire}}

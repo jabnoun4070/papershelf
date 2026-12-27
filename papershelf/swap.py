@@ -3,6 +3,7 @@
 It runs from a copy outside the program, after the program asked for it and closed, so it uses nothing but Python itself.
     python swap.py plan.json        plan: root, pack, port, version, before, start (command), quiet
 """
+import http.client
 import json
 import os
 import shutil
@@ -20,7 +21,7 @@ def version(port):
     try:
         with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(f"http://127.0.0.1:{port}/api/where", timeout=3) as r:
             return str(json.load(r).get("version") or "")
-    except (OSError, ValueError):
+    except (OSError, ValueError, http.client.HTTPException):       # also an answer cut short, because the program is just closing
         return ""
 
 

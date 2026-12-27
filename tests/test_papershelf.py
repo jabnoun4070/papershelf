@@ -398,7 +398,7 @@ def test_shelves_are_complete(lib, tmp_path):
     for root in (lib, tmp_path / "site"):
         page = (root / "index.html").read_text(encoding="utf-8")
         names = [n.removeprefix("./") for n in re.findall(r'(?:src|href)="([^":#]+)"', page) + re.findall(r'"(\./vendor/[^"]+)"', page)]
-        assert "shelves.js" in names and "list.html" in names and len([n for n in names if n.startswith("vendor/")]) == 2
+        assert "shelves.js" in names and "list.html" in names and len([n for n in names if n.startswith("vendor/")]) == 1 and (root / "motion.js").exists()
         assert not [n for n in names if n != "data/user.js" and not (root / n).exists()]
         assert "https://" not in (root / "shelves.css").read_text(encoding="utf-8")
 

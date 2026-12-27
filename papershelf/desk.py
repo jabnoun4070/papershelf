@@ -154,6 +154,7 @@ class Desk:
     def __init__(self, url: str, secret: str | None = None):
         self.url, self.secret, self.key, self.app, self.last = url, secret, "", True, 0.0
         self.end, self.hwnd = threading.Event(), None
+        self.say, self.told = None, ""
 
     def state(self) -> dict:
         return {"key": self.key, "startup": startup(), "windows": WIN}
@@ -181,6 +182,22 @@ class Desk:
         """The small window with the quick tasks, with some files already on the tray."""
         from .gate import address
         window(address(self.url, self.secret, "quick.html") + ("#do=" + ",".join(files)), SMALL)
+
+    def reminders(self):
+        self.told = "reminders"
+        self.about()
+
+    def notify(self, r: dict):
+        """A few words from Windows beside the clock. A click opens what they are about."""
+        if self.say:
+            self.say(r)
+        else:
+            from .remind import shout
+            shout(r)
+
+    def about(self):
+        from .gate import address
+        window(address(self.url, self.secret, f"list.html#/{self.told}" if self.told else ""))
 
     def quit(self):
         self.end.set()
@@ -222,7 +239,7 @@ class Desk:
         def menu(h):
             m, at = user.CreatePopupMenu(), w.POINT()
             on = startup()
-            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (5, "Quick tasks"), (0, None), (3, "Start with Windows"), (0, None), (4, "Quit Papershelf")):
+            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (5, "Quick tasks"), (6, "Reminders"), (0, None), (3, "Start with Windows"), (0, None), (4, "Quit Papershelf")):
                 user.AppendMenuW(m, 0x800 if not n else 0x8 if n == 3 and on else 0, n, t)
             user.GetCursorPos(ctypes.byref(at))
             user.SetForegroundWindow(h)
@@ -231,7 +248,7 @@ class Desk:
             if n == 3:
                 startup(not on)
             elif n:
-                {1: self.open, 2: self.search, 4: self.quit, 5: self.tasks}[n]()
+                {1: self.open, 2: self.search, 4: self.quit, 5: self.tasks, 6: self.reminders}[n]()
 
         def proc(h, msg, a, b):
             if msg == 0x0312:
@@ -241,6 +258,8 @@ class Desk:
                     self.open()
                 elif b & 0xFFFF == 0x0205:
                     menu(h)
+                elif b & 0xFFFF == 0x0405:      # the reader pressed the words of a reminder
+                    self.about()
             elif msg == again:                  # the taskbar was started again
                 shell.Shell_NotifyIconW(0, ctypes.byref(note))
             elif msg == 0x0010:
@@ -266,6 +285,14 @@ class Desk:
         note.icon = user.LoadImageW(None, str(ICON), 1, 0, 0, 0x10 | 0x40)
         note.tip = "Papershelf" + (f", search with {self.key}" if self.key else "")
         shell.Shell_NotifyIconW(0, ctypes.byref(note))
+
+        def say(r):
+            words = Note.from_buffer_copy(note)
+            words.flags, words.title, words.info, words.iflags = 0x10, r["title"][:62], r["text"][:250], 0x4 | 0x80      # with the icon of the program, silent hours respected
+            words.big = note.icon
+            self.told = r.get("go", "")
+            shell.Shell_NotifyIconW(1, ctypes.byref(words))
+        self.say = say
         m = w.MSG()
         while not self.end.is_set() and user.GetMessageW(ctypes.byref(m), None, 0, 0) > 0:
             user.TranslateMessage(ctypes.byref(m))

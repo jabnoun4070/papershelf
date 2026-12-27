@@ -1,7 +1,7 @@
 /* Warqa, the spirit of the library. She sleeps on her pillow until she is called, and goes back to sleep by herself. */
 "use strict";
 (() => {
-if (!window.CAN_SAVE || window.DATA) return;
+if (!window.CAN_SAVE || window.DATA || window.Panels?.inside) return;
 const h = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) if (v != null && v !== false) n.startsWith("on") ? e.addEventListener(n.slice(2), v) : n === "value" ? e.value = v : e.setAttribute(n, v === true ? "" : v); e.append(...k.flat(4).filter(x => x != null && x !== false && x !== "")); return e; };
 const post = async (d, url = "api/spirit") => { let r; try { r = await fetch(url, {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(d)}); } catch { throw "The library server is not answering. Start it again."; } const v = await r.json().catch(() => ({})); if (!r.ok) throw v.error || "It could not be done."; return v; };
 const deep = !!document.getElementById("scene"), KEY = "papershelf-spirit", kept = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } }, keep = o => { try { localStorage.setItem(KEY, JSON.stringify({...kept(), ...o})); } catch { /* only for this page */ } };
@@ -30,19 +30,19 @@ const nap = () => { clearTimeout(doze); doze = setTimeout(() => { if (!busy) { p
 let small; const sub = t => { if (small) small.textContent = t; };
 function here() { const m = location.hash.match(/^#\/(?:paper|read|remake|family|form)\/([0-9a-f]{12})/); if (m) return m[1]; const b = deep && window.library?.held; return b?.b?.id || b?.id || ""; }
 const down = () => { log.scrollTop = log.scrollHeight; };
-function close() { stop?.abort(); box?.remove(); box = null; she.setAttribute("aria-label", "Wake the spirit of the library"); she.focus({preventScroll: true}); if (!busy) nap(); }
+function close() { stop?.abort(); Aide.hush(); box?.remove(); box = null; she.setAttribute("aria-label", "Wake the spirit of the library"); she.focus({preventScroll: true}); if (!busy) nap(); }
 async function open(say) {
   if (box) { if (say) ask(say); return; }
   try { await state(); } catch { return; }
   small = h("small", {}, S.ready ? S.state === "awake" ? "awake" : "half asleep" : "without a mind yet"); log = h("div", {class: "log", role: "log", "aria-live": "polite"}); input = h("textarea", {rows: 1, "aria-label": "What do you wish?", placeholder: "What do you wish?", dir: "auto"});
   const send = () => { const t = input.value.trim(); if (t && !busy) { input.value = ""; grow(); ask(t); } }, grow = () => { input.style.height = "auto"; input.style.height = Math.min(144, input.scrollHeight + 2) + "px"; }; input.addEventListener("input", grow); input.addEventListener("keydown", e => { e.stopPropagation(); if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); send(); } });
-  box = h("aside", {id: "wq", role: "dialog", "aria-label": S.name, class: high ? "high" : deep ? "room" : null, onkeydown: e => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}, h("header", {}, h("b", {}, S.name, small), h("button", {onclick: () => minds()}, "Mind"), h("button", {onclick: async () => { await post({do: "sleep"}).catch(() => 0); close(); pose("sleep"); }}, "Sleep"), h("button", {onclick: close}, "Close")), log, h("form", {onsubmit: e => { e.preventDefault(); send(); }}, input, h("button", {}, "Ask")));
+  box = h("aside", {id: "wq", role: "dialog", "aria-label": S.name, class: high ? "high" : deep ? "room" : null, onkeydown: e => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}, h("header", {}, h("b", {}, S.name, small), h("button", {onclick: e => { Aide.keepVoice({on: !Aide.voice.on}); if (!Aide.voice.on) Aide.hush(); else if (!Aide.speak(T("Yes?"))) sub("no voice installed"); e.currentTarget.replaceChildren(Icons.of(Aide.voice.on ? "voice" : "mute", 18)); }, title: "Her voice", "aria-label": "Her voice on or off"}, Icons.of(Aide.voice.on ? "voice" : "mute", 18)), h("button", {onclick: () => minds()}, "Mind"), h("button", {onclick: async () => { await post({do: "sleep"}).catch(() => 0); close(); pose("sleep"); }}, "Sleep"), h("button", {onclick: close}, "Close")), log, h("form", {onsubmit: e => { e.preventDefault(); send(); }}, input, h("button", {}, "Ask")));
   document.body.append(box); pose("up"); she.setAttribute("aria-label", "Close"); nap();
   if (say) return ask(say); greet(); if (matchMedia("(hover:hover)").matches) input.focus({preventScroll: true});
 }
 function greet() {
-  const id = here(), b = id && bookOf(id), can = b ? ["Sum up this book", "Suggest a name for this file"] : ["Find my last invoices", "How much did I pay this year?"], more = b ? [] : ["Make a shelf of exams"];
-  log.append(h("div", {class: "she"}, h("p", {}, b ? `You are holding “${b.title.slice(0, 70)}”. What shall I do with it?` : past.length ? "Yes?" : "Mm… you called me? I can find a book, answer from its pages, correct a text, translate, or make a shelf."), h("div", {class: "chips"}, [...can, ...more].map(t => h("button", {type: "button", onclick: () => ask(t)}, t)), h("button", {type: "button", onclick: () => { input.value = "Correct this text: "; input.focus(); }}, "Correct a text"))));
+  const id = here(), b = id && bookOf(id), can = b ? ["Sum up this book", "Suggest a name for this file"] : ["What do I have to do?", "I do not remember the name of a file", "What can you do?"], more = b ? ["Convert this to Word", "Send this to my phone"] : ["Find my last invoices", "Write a letter of recommendation"];
+  log.append(h("div", {class: "she"}, h("p", {}, b ? `You are holding “${b.title.slice(0, 70)}”. What shall I do with it?` : past.length ? "Yes?" : "Mm… you called me? I find files, answer from their pages, remind you, and write letters with your details."), h("div", {class: "chips"}, [...can, ...more].map(t => h("button", {type: "button", onclick: () => ask(t)}, t)), h("button", {type: "button", onclick: () => { input.value = "Correct this text: "; input.focus(); }}, "Correct a text"))));
 }
 const words = t => t.split(/(\s+)/);
 function diff(a, b) {                                  /* word by word, short texts only */
@@ -67,14 +67,18 @@ async function ask(t) {
         if (e.say) { said += e.say; pose("talk"); draw(); } if (e.books?.length) out.append(list(e.books));
         if (e.fixed != null) { p.replaceChildren(e.fixed === e.was ? "I see nothing to correct." : "Here it is, with what I changed:"); if (e.fixed !== e.was) out.append(h("div", {class: "fixed", dir: "auto"}, diff(e.was, e.fixed)), h("button", {class: "do", onclick: v => navigator.clipboard.writeText(e.fixed).then(() => { v.target.textContent = "Copied"; })}, "Copy the corrected text")); }
         if (e.file) { const f = e.file, i = h("input", {value: f.name, "aria-label": "New name", style: "width:100%"}), b = h("button", {class: "do main", onclick: async () => { b.disabled = true; try { await post({do: "rename", path: f.path, name: i.value.trim()}, "api/files"); b.replaceWith(h("p", {class: "soft"}, "Done. You can undo it in Files, History.")); } catch (x) { b.disabled = false; out.append(h("p", {class: "soft"}, why(x))); } }}, "Rename the file"); out.append(i, b, h("p", {class: "soft"}, `Now it is called ${f.was}.`)); }
+        if (e.cards?.length) out.append(h("div", {class: "cards"}, e.cards.map(c => Aide.card(c))));
+        if (e.reminder) out.append(h("div", {class: "kept"}, Icons.of("bell", 20), h("div", {}, h("b", {dir: "auto"}, e.reminder.say), h("p", {class: "soft"}, Aide.nice(e.reminder.at))), h("button", {class: "do", onclick: v => Aide.ask("api/reminders", {do: "drop", id: e.reminder.id}).then(() => v.target.closest(".kept").remove())}, "Undo"), h("button", {class: "do", onclick: () => Aide.remind(e.reminder)}, "Change")));
+        if (e.when) { p.after(h("button", {class: "do main", onclick: () => Aide.remind({say: e.when, book: e.book})}, "Choose the day and the hour")); }
+        if (e.share) Aide.share({books: [e.share]}, e.how);
         if (e.unsure) out.append(h("p", {class: "soft"}, "I am not sure of this. Look at the pages before you trust it."));
         if (e.cited && from.length) out.append(h("details", {open: !e.cited.length}, h("summary", {}, `The ${from.length} pages I read`), pages(from)));
         if (e.mind) out.append(h("button", {class: "do main", onclick: () => minds()}, "Give her a mind"));
-        if (e.open) { if (deep) visit(null, e.open); else location.hash = `/paper/${e.open}`; } if (e.go != null && !e.shelf) { const u = `list.html#/${e.go}`; setTimeout(() => { deep ? location.href = u : location.hash = "/" + e.go; }, 700); }
+        if (e.open) { if (deep) visit(null, e.open); else location.hash = `/paper/${e.open}`; } if (e.go != null && !e.shelf) setTimeout(() => /^templates\/sheet-/.test(e.go) ? Aide.ask("api/templates", {do: "sheet", id: e.go.slice(10)}).then(r => Aide.go("sheet/" + r.id)) : Aide.go(e.go), 700);
         if (e.shelf) document.dispatchEvent(new CustomEvent("magic", {detail: {type: "living"}})); if (e.error) p.replaceChildren(e.error); if (e.end) end = true; down(); }
     }
     if (/^\s*\[\d+\]/.test(said) && /[.!?؟](?:\s*\[\d+\])+\s*$/.test(said)) { said = said.replace(/(?:\s*\[\d+\])+\s*$/, ""); draw(); }      // a number that announces nothing
-    if (!said && !out.children[1] && p.contains(wait)) p.replaceChildren("I have no answer to this."); past.push({t}, {t: said.slice(0, 300), me: true});
+    if (!said && !out.children[1] && p.contains(wait)) p.replaceChildren("I have no answer to this."); Aide.speak(said); past.push({t}, {t: said.slice(0, 300), me: true});
   } catch (e) { if (e?.name !== "AbortError") p.replaceChildren(why(e)); } finally { busy = false; stop = null; if (box) { pose("up"); sub(S.ready ? "awake" : "without a mind yet"); down(); } nap(); }
 }
 
@@ -89,8 +93,18 @@ async function minds() {
     h("div", {class: "mind"}, h("b", {}, "Her name"), h("div", {}, name, " ", h("button", {class: "do", onclick: async () => { if (name.value.trim()) { S = await post({do: "name", name: name.value}); box.querySelector("header b").firstChild.textContent = S.name; } }}, "Keep"), h("button", {class: "do", onclick: () => { keep({away: true}); close(); she.remove(); }}, "Hide her"))), h("p", {class: "soft"}, "If you hide her, she comes back from Spells, “The spirit of the library”.")].flat(2).filter(Boolean));
   log.append(out); down(); out.scrollIntoView({block: "start"});
 }
-she.addEventListener("click", () => box ? close() : open());
+let bubble = null; const unsay = () => { bubble?.remove(); bubble = null; if (!box) pose("sleep"); };
+/* Once a day she wakes up by herself, stretches, and says the one thing that matters most. */
+async function wakeUp() {
+  if (document.querySelector("dialog[open]")) return void setTimeout(wakeUp, 8000);
+  if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } if (!b.set.speak || !b.rows.length || box) return;
+  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; she.classList.add("stretch"); pose("up"); setTimeout(() => she.classList.remove("stretch"), 1600);
+  bubble = h("div", {id: "wsay", class: high ? "high" : deep ? "room" : null, role: "status"}, h("p", {}, hi), Aide.card(c, () => setTimeout(unsay, 200)), h("div", {class: "wmore"}, b.rows.length > 1 && h("button", {class: "do", onclick: () => { unsay(); open("What do I have to do?"); }}, `${b.rows.length - 1} more`), h("button", {class: "do", onclick: () => { unsay(); }}, "Sleep again")));
+  bubble.addEventListener("click", e => { if (e.target.closest(".btn.main")) setTimeout(unsay, 100); }); document.body.append(bubble); pose("talk"); setTimeout(() => bubble && pose("up"), 2600); Aide.speak(`${window.T ? T(hi) : hi} ${window.T ? T(c.say) : c.say}`);
+}
+setTimeout(wakeUp, deep ? 6500 : 3500);
+she.addEventListener("click", () => { unsay(); box ? close() : open(); });
 const show = () => { keep({away: false}); if (!she.isConnected) document.body.append(she); };
 if (!kept().away) document.body.append(she);
-window.Spirit = {open: t => { show(); return open(t); }, minds: () => { show(); return minds(); }, fix: async text => { const s = await state(); if (!s.ready) { show(); await minds(); throw "Correcting needs a mind for the spirit of the library."; } show(); pose("think"); try { return (await post({do: "fix", text})).text; } finally { pose(box ? "up" : "sleep"); } }, diff};
+window.Spirit = {wakeUp, open: t => { show(); return open(t); }, minds: () => { show(); return minds(); }, fix: async text => { const s = await state(); if (!s.ready) { show(); await minds(); throw "Correcting needs a mind for the spirit of the library."; } show(); pose("think"); try { return (await post({do: "fix", text})).text; } finally { pose(box ? "up" : "sleep"); } }, diff};
 })();

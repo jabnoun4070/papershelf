@@ -1,5 +1,25 @@
 # What changed
 
+## 1.7.0
+
+**Already have 1.6?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.7.0-parts1.zip`. It also works from 1.5. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Warqa wakes up.** Once a day she says the one thing that matters most: a reminder, a date in your files, a folder in a mess, a book you left open, or something the library can do for you. She says why, and what you send away stays away. She can have a voice.
+- **Reminders** as you say them, in English, French or Arabic: "remind me on Friday at 10 to call the bank". Windows shows them also when the window is closed.
+- **Templates.** 31 letters, requests, certificates, invoices and minutes in three languages, and headers of exams and exercise series. Your own details are already in them. Any letter you wrote can become a template.
+- **Find it with me.** When you do not know the name, she asks a few questions and the books that fit remain.
+- **Panels.** On the shelves every tool opens in its own window beside the books. Move them, or put two side by side.
+- **Share** a file by mail, WhatsApp, the printer or your phone.
+- **Choose what a folder gives**, by kind and by size, before anything is read. Films, music and programs stay out at first.
+- **Clear terms.** What the program does with files, privacy, and the licences of every part, in the app and in this repository.
+- GSAP, whose licence is not open source, was replaced by our own small file. Every part here is now open source or in the public domain.
+
+### Good to know
+- Reminders need Papershelf to run: its icon is beside the clock.
+- Mail and WhatsApp take no file from another program by themselves. The file is copied, and you press `Ctrl+V` in the message.
+- Her voice is the one of Windows. For Arabic or French a voice may have to be added in the settings of Windows.
+
 ## 1.6.0
 
 **Already have 1.5?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.6.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

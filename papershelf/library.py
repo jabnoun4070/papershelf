@@ -90,16 +90,17 @@ PROGRAMS = (".exe", ".msi", ".dll", ".iso", ".apk", ".sys", ".bin", ".dat", ".lo
 
 def look_all(source: Path, more, out: Path, known=None, packs=None) -> dict:
     """The files of the main folder and of the other folders of the reader. An unplugged disk does not empty the library."""
-    from . import bundles
+    from . import bundles, choose
     rule, packs = bundles.rules(out), packs if packs is not None else []
-    found = bundles.look(source, out, rule, packs)
+    only = choose.all_rules(out)
+    found = choose.narrow(bundles.look(source, out, rule, packs), only.get(os.path.normcase(str(source))))
     extra: dict = {}
     for top in more or []:
         if not os.path.isdir(top):
             mark = Path(top).as_posix().rstrip("/") + "/"
             extra.update({str(Path(k)): (v["size"], v["time"]) for k, v in (known or {}).items() if k.startswith(mark)})
             continue
-        for p, s in bundles.look(Path(top), out, rule, packs).items():
+        for p, s in choose.narrow(bundles.look(Path(top), out, rule, packs), only.get(os.path.normcase(str(top)))).items():
             if p not in found and s[0] <= BIG and not p.lower().endswith(PROGRAMS):
                 extra[p] = s
     if len(extra) > MOST:
@@ -830,6 +831,7 @@ def write_script(path: Path, name: str, data) -> None:
 
 
 def copy_web(out: Path) -> None:
+    shutil.rmtree(out / "vendor" / "gsap", ignore_errors=True)      # until 1.6; nothing uses it any more
     for f in WEB.rglob("*"):
         if f.is_file():
             t = out / f.relative_to(WEB)

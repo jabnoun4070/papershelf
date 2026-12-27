@@ -1,0 +1,234 @@
+"""What the spirit of the library notices by herself: what is due, what lies around, and one thing the program can do that would help with these very files.
+
+Everything here is counted from the library on this computer; no model is asked and nothing is sent. She says why she speaks, she speaks seldom, and what the reader sends away stays away.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import re
+import threading
+import time
+from collections import Counter
+from pathlib import Path
+
+from . import disk, remind, vault
+
+LOCK = threading.Lock()
+PAPERS = ("Research paper",)
+
+
+def _load(out) -> dict:
+    d = vault.load(Path(out) / "aide.json", {})
+    return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
+
+
+def _save(out, d) -> None:
+    vault.save(Path(out) / "aide.json", d)
+
+
+def used(out, what: str) -> None:
+    """A part of the program that the reader knows needs no suggestion any more."""
+    if not re.fullmatch(r"[a-z][a-z-]{1,30}", what or ""):
+        return
+    with LOCK:
+        d = _load(out)
+        n, _ = d["used"].get(what, [0, ""])
+        d["used"][what] = [n + 1, dt.date.today().isoformat()]
+        _save(out, d)
+
+
+def away(out, key: str, days: int) -> None:
+    """Not now (some days), or never again (0)."""
+    with LOCK:
+        d = _load(out)
+        d["away"][str(key)[:90]] = (dt.date.today() + dt.timedelta(days)).isoformat() if days else "9999"
+        today = dt.date.today().isoformat()
+        d["away"] = {k: v for k, v in list(d["away"].items())[-800:] if v >= today}
+        _save(out, d)
+
+
+def settings(out, change: dict) -> dict:
+    with LOCK:
+        d = _load(out)
+        for k in ("speak", "tips"):
+            if isinstance(change.get(k), bool):
+                d["set"][k] = change[k]
+        if change.get("read") is True:          # the first page about files, privacy and warranty
+            d["set"]["read"] = dt.date.today().isoformat()
+        _save(out, d)
+    return d["set"]
+
+
+def forget(out) -> None:
+    """Everything she noticed about how the program is used."""
+    with LOCK:
+        _save(out, {**_load(out), "used": {}, "away": {}, "shown": {}})
+
+
+def _loose() -> tuple[str, int, int]:
+    """New files that lie directly in the Downloads or on the Desktop: (folder, how many, how many of this week)."""
+    best = ("", 0, 0)
+    for top in disk.personal():
+        if not re.search(r"download|t[ée]l[ée]charg|desktop|bureau|تنزيل|سطح", Path(top).name, re.I):
+            continue
+        try:
+            import os
+            n = new = 0
+            with os.scandir(top) as it:
+                for e in it:
+                    if e.is_file() and not e.name.startswith((".", "~$")) and not e.name.lower().endswith((".lnk", ".ini", ".url", ".tmp", ".crdownload")):
+                        n += 1
+                        new += time.time() - e.stat().st_mtime < 7 * 86400
+            if n > best[1]:
+                best = (str(top), n, new)
+        except OSError:
+            continue
+    return best
+
+
+def _count(out) -> dict:
+    lib = remind._script(out, "library.js")
+    papers = [p for p in lib.get("papers", []) if not p.get("edition_of")]
+    open_ = [p for p in papers if not p.get("private")]
+    facts = remind._script(out, "facts.js").get("of") or {}
+    user = vault.load(Path(out) / "user.json", {})
+    kinds = Counter(p["kind"] for p in open_)
+    bills = [p["id"] for p in open_ if any(m[2] == "total" for m in facts.get(p["id"], {}).get("money", []))]
+    pic = [p for p in open_ if p["kind"] == "Picture"]
+    return {"papers": open_, "n": len(papers), "kinds": kinds, "bills": bills, "pictures": pic, "facts": facts, "user": user,
+            "copies": sum(len(p.get("copies") or []) for p in papers), "waste": sum(len(p.get("copies") or []) * (p.get("stored") or 0) for p in papers),
+            "unsorted": sum((user.get(p["id"], {}).get("subject") or p.get("subject")) == "Unsorted" for p in papers), "problems": len(lib.get("problems") or []),
+            "data": [p for p in open_ if p["kind"] == "Data"], "research": [p for p in open_ if p["kind"] in PAPERS], "exams": [p for p in open_ if p["kind"] == "Exercises and exams"],
+            "long": [p for p in open_ if len(p.get("pages") or []) > 60], "langs": Counter(p.get("lang") for p in open_), "versions": sum(bool(p.get("editions")) for p in papers)}
+
+
+def _tips(c, out, s) -> list[dict]:
+    """The parts of the program that fit what is on the shelves, the most useful first. what: its name in the list of used parts."""
+    t, n = [], len
+    add = lambda what, icon, say, why, label, go: t.append({"key": f"tip-{what}", "what": what, "icon": icon, "say": say, "why": why, "act": [label, go], "kind": "tip"})
+    if n(c["bills"]) > 2:
+        add("total", "money", "I can add up your receipts and invoices.", f"{n(c['bills'])} of your papers hold a total.", "Add them up", "magic/total")
+    if n(c["exams"]) > 1:
+        add("sheet", "exam", "I can make versions A and B of an exam, with other numbers and the answers.", f"{n(c['exams'])} exams and exercise sheets are here.", "Open the sheets", "sheet")
+    if n(c["pictures"]) > 2:
+        add("remake", "camera", "A photo of a page can become a real page, with text you can change.", f"{n(c['pictures'])} pictures are on the shelves.", "Rebuild a scan", "quick?task=rebuild")
+    if n(c["research"]) > 2:
+        add("references", "book", "I can show which papers yours all cite and which one is missing here.", f"{n(c['research'])} research papers are here.", "See the references", "references")
+        add("quick", "convert", "A paper can become Word, LaTeX or slides, and I count what was kept.", f"{n(c['research'])} research papers are here.", "Open the quick tasks", "quick")
+    add("templates", "pen", "I can write a request, an attestation, a letter or an invoice with your details already in it.", "You give your name and address once.", "See the templates", "templates")
+    add("reminders", "bell", "I can remind you, even when the window is closed.", "Say “remind me tomorrow at 9 to send the report”.", "New reminder", "reminders")
+    if n(c["data"]) > 0:
+        add("data", "chart", "Your tables have their own books, with charts and what stands out.", f"{n(c['data'])} data files are here.", "See them", "?kind=Data")
+    if c["versions"]:
+        add("compare", "compare", "I can show what changed between two versions of a file.", f"{c['versions']} files have an older version.", "Compare two files", "quick?task=compare")
+    if c["langs"].get("ar") and (c["langs"].get("fr") or c["langs"].get("en")):
+        add("meaning", "search", "Ask in one language and I also find the files in the others.", "Your files speak more than one language.", "Try a search", "search?q=" + "contract")
+    add("phone", "phone", "Your phone can send photos here, and I can send files to it.", "Both on the same Wi-Fi, without any cable or account.", "Connect the phone", "phone")
+    add("living", "shelf", "A shelf can fill itself: say “invoices of 2026” once.", "New files that fit come by themselves.", "Make a shelf", "shelf")
+    if not s["disk"]:
+        add("names", "search", "I can find any file name of this computer while you type.", "Only names, sizes and dates are read, never the content.", "Switch it on", "files?see=find")
+    add("recall", "lamp", "When you do not remember what a file is called, I ask a few questions and find it with you.", "Nobody remembers file names.", "Try it", "recall")
+    add("palace", "palace", "Every folder can be a building with rooms, so you remember where a file lives.", f"{c['n']} books are here.", "Enter the palace", "palace")
+    if n(c["long"]):
+        add("cards", "cards", "A course can become question cards.", f"{n(c['long'])} long books are here.", "Learn from a book", "play")
+    add("share", "share", "Any file can go to a mail, WhatsApp, the printer or your phone from its page.", "Look for “Share”.", "See a book", "")
+    return t
+
+
+def _nice(at: str) -> str:
+    d = dt.datetime.fromisoformat(at)
+    return f"{d.day} {d:%B %Y, %H:%M}"
+
+
+def brief(out, on_disk=False) -> dict:
+    """What there is to say today: first what cannot wait, then what lies around, then one thing to try."""
+    d, c, today, rows = _load(out), _count(out), dt.date.today().isoformat(), []
+    gone = lambda k: d["away"].get(k, "") >= today
+    r = remind.state(out)
+    for x in r["list"]:
+        if x["id"] in r["due"]:
+            rows.append({"key": f"due-{x['id']}", "kind": "due", "icon": "bell", "say": x["say"], "why": "Your reminder of " + _nice(x["at"]), "act": ["Look", f"reminders/{x['id']}"], "rid": x["id"], "book": x["book"]})
+    for x in r["dates"]:
+        n = remind._away(x["day"], today)
+        if n <= 14:
+            rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
+    rows = rows[:8]
+    top, n, new = _loose()
+    if new >= 5 or n >= 25:
+        rows.append({"key": f"loose-{Path(top).name}-{n // 20}", "kind": "mess", "icon": "folder", "say": f"{n} files lie loose in “{Path(top).name}”.", "why": "I can propose a place for each one. Nothing moves before you agree.", "act": ["Put in order", f"files?path={_quote(top)}"]})
+    if c["waste"] > 50e6:
+        rows.append({"key": f"copies-{c['copies'] // 10}", "kind": "mess", "icon": "copy", "say": f"{c['copies']} identical copies take {c['waste'] / 1e6:.0f} MB.", "why": "Their content is the same, letter by letter.", "act": ["Look at them", "files?see=copies"]})
+    if c["problems"]:
+        rows.append({"key": f"problems-{c['problems']}", "kind": "mess", "icon": "warn", "say": f"{c['problems']} files could not be read completely.", "why": "The list says what was wrong with each.", "act": ["See the list", ""]})
+    reading = sorted((v.get("last", ""), k) for k, v in c["user"].items() if v.get("page") and v.get("last"))
+    by = {p["id"]: p for p in c["papers"]}
+    if reading and reading[-1][1] in by and c["user"][reading[-1][1]]["page"] < len(by[reading[-1][1]].get("pages") or []):
+        i = reading[-1][1]
+        page = c["user"][i]["page"]
+        rows.append({"key": f"read-{i}-{page}", "kind": "read", "icon": "book", "say": f"You stopped at page {page} of “{by[i]['title'][:80]}”.", "why": "It is still open at that page.", "act": ["Go on reading", f"read/{i}/{page}"], "book": i})
+    rows = [x for x in rows if not gone(x["key"])]
+    tips = [x for x in _tips(c, out, {"disk": on_disk}) if x["what"] not in d["used"] and not gone(x["key"])] if d["set"]["tips"] else []
+    if tips:                                    # one a day, and the same one all day
+        first = next((x for x in tips if d["shown"].get("tip") == [today, x["key"]]), None)
+        if not first:
+            first = tips[0]
+            with LOCK:
+                e = _load(out)
+                e["shown"]["tip"] = [today, first["key"]]
+                _save(out, e)
+        rows.append(first)
+    kinds = [f"{n} {k}" for k, n in c["kinds"].most_common(4)]
+    return {"rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+
+
+def _quote(t):
+    import urllib.parse
+    return urllib.parse.quote(t, safe="")
+
+
+# ---------- wishes that are done, not answered ----------
+KIND = {"fr": {"demande": "fr-demande", "conge": "fr-conge", "attestation de travail": "fr-travail", "attestation de stage": "fr-stage", "attestation de presence": "fr-presence", "attestation": "fr-travail", "certificat": "fr-participation", "recommandation": "fr-recommandation", "motivation": "fr-motivation", "reclamation": "fr-reclamation", "resiliation": "fr-resiliation", "procuration": "fr-procuration", "facture": "fr-facture", "devis": "fr-devis", "recu": "fr-recu", "compte rendu": "fr-reunion", "convocation": "fr-convocation", "examen": "sheet-examen", "devoir": "sheet-control", "serie": "sheet-serie"},
+        "en": {"recommendation": "en-recommendation", "cover letter for a paper": "en-submission", "response to reviewers": "en-reviewers", "cover letter": "en-cover", "certificate of employment": "en-employment", "certificate": "en-participation", "invoice": "en-invoice", "meeting notes": "en-minutes", "minutes": "en-minutes", "exam": "sheet-exam-en", "exercise series": "sheet-series-en", "request": "fr-demande"},
+        "ar": {"مطلب اجازه": "ar-ijaza", "مطلب": "ar-matlab", "شهاده عمل": "ar-amal", "شهاده حضور": "ar-hudhur", "شهاده مشاركه": "ar-musharaka", "توصيه": "ar-tawsiya", "فاتوره": "ar-fatura", "اختبار": "sheet-imtihan", "تمارين": "sheet-tamarin"}}
+MAKE = re.compile(r"^(?:please |can you |could you |i need |i want |peux tu |s il te plait |il me faut |je veux |j ai besoin d |j ai besoin de |اريد )?(?:to )?(?:write|make|prepare|create|draft|new|a new|fais|faire|ecris|ecrire|prepare[rz]?|redige[rz]?|cree[rz]?|nouvelle|nouveau|اكتب|حضر|اعمل|جديد)?(?: me| moi| لي)?\s*(?:an? |une? |some |des )?(?:lettre de |lettre d |letter of |modele de |template for )?")
+TO = {"word": "docx", "docx": "docx", "pdf": "pdf", "latex": "tex", "tex": "tex", "powerpoint": "pptx", "pptx": "pptx", "slides": "pptx", "diapositives": "pptx", "markdown": "md", "excel": "xlsx", "text": "txt", "texte": "txt", "html": "html", "epub": "epub", "json": "json"}
+
+
+FILLER = re.compile(r"\b(?:please|can|could|you|this|that|it|the|an?|my|me|to|by|on|in|into|as|with|via|from|for|file|book|document|page|here|s il te plait|ce|cet|cette|ca|le|la|les|l|un|une|mon|ma|mes|moi|au|aux|a|par|sur|en|vers|avec|dans|fichier|livre|son|send|share|print|convert|turn|change|envoie[rsz]?|envoyer|partage[rz]?|imprime[rz]?|transforme[rz]?|converti[rst]*|phone|telephone|whatsapp|e ?mail|mail|هذا|هذه|الى|على|عبر|في|من|الملف|الكتاب|ارسل|اطبع|حول|الهاتف|واتساب)\b")
+
+
+def _which(flat: str, drop="") -> str:
+    """The words of a wish that name the file: "send my electricity bill by mail" speaks of "electricity bill"."""
+    return " ".join(FILLER.sub(" ", re.sub(rf"\b{re.escape(drop)}\b", " ", flat) if drop else flat).split())
+
+
+def understand(text: str, flat: str, here: str) -> dict | None:
+    """A wish that is a thing to do. flat: without accents and capitals."""
+    r = remind.understand(text)
+    if r:
+        return {"act": "remind", **r}
+    if re.search(r"^(?:what (?:do i have|have i got|should i do|is due|must i do)|what s (?:new|due|up)|anything (?:new|due)|brief me|my day|quoi de neuf|qu est ce que j ai|que dois je faire|qu ai je a faire|ما الجديد|ماذا عندي|شنوه عندي|شنو عندي)", flat):
+        return {"act": "brief"}
+    if re.search(r"^(?:what can you do|what can (?:i|papershelf) do|help(?: me)?$|how do(?:es)? (?:this|it) work|que (?:peux|sais) tu faire|aide(?: moi)?$|comment ca marche|ماذا تستطيعين|ماذا يمكنك|مساعده$|ساعديني$)", flat):
+        return {"act": "tour"}
+    if re.search(r"(?:do not|don t|can t|cannot) (?:know|remember|recall) (?:what|the name|where|which)|^i forgot (?:the name|what|where)|(?:ne sais|me souviens|me rappelle) (?:plus|pas) (?:du nom|le nom|ou|quoi|comment|ce que)|j ai oublie (?:le nom|ou)|لا اتذكر|نسيت اسم", flat):
+        return {"act": "recall"}
+    m = re.search(r"^(?:do i (?:still )?have|have i got|is there|est ce que j ai|ai je|y a t il|هل عندي|هل لدي)\s+(?:an? |the |any |un |une |des |le |la |les )?(.+?)(?: on (?:my |this )?(?:pc|computer|disk)| sur (?:mon|cet|ce) (?:pc|ordi\w*|disque))?\s*\??$", flat)
+    if m and len(m[1].split()) < 8:
+        return {"act": "have", "text": m[1]}
+    m = re.search(r"^(?:please )?(?:convert|turn|change|transforme[rz]?|converti[rst]*|حول)\b.*?\b(?:to|into|in|en|vers|الى)\s+(?:an? |un )?(\w+)\b", flat)
+    if m and m[1] in TO:
+        return {"act": "convert", "to": TO[m[1]], "which": _which(flat, m[1])}
+    m = re.search(r"^(?:please )?(?:send|share|envoie[rsz]?|envoyer|partage[rz]?|ارسل)\b.*?\b(phone|telephone|whatsapp|mail|email|e mail|الهاتف|واتساب)", flat)
+    if m:
+        return {"act": "share", "how": "phone" if m[1] in ("phone", "telephone", "الهاتف") else "whatsapp" if m[1] in ("whatsapp", "واتساب") else "mail", "which": _which(flat)}
+    if re.match(r"^(?:print|imprime[rz]?|اطبع)\b", flat):
+        return {"act": "share", "how": "print", "which": _which(flat)}
+    m = MAKE.match(flat)
+    rest = flat[m.end():] if m else ""
+    if m and m[0].strip() and not re.match(r"(?:shelf|etagere)", rest):
+        for names in KIND.values():
+            for k in sorted(names, key=len, reverse=True):
+                if re.match(rf"{re.escape(k)}s?\b(?! (?:of|from|de|du|over|sur) (?:\d|20))", rest):
+                    return {"act": "template", "id": names[k]}
+    return None

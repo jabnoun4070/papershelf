@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, bundles, cutout, disk, eyes, fixes, formulas, geometry, keeper, living, meaning, moves, order, phone, power, report, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, meaning, moves, order, phone, power, remind, report, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -197,7 +197,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/journal":
             return self._json({"list": self.server.hands.journal()})
         if path == "/api/state":
-            return self._json({**self.watcher.state, "phone": self.server.phones.news} if self.watcher else {"version": 0, "busy": False})
+            return self._json({**self.watcher.state, "phone": self.server.phones.news, "bell": self.server.bell.fresh[-1:]} if self.watcher else {"version": 0, "busy": False})
         if path == "/api/search":
             q = urllib.parse.parse_qs(query).get("q", [""])[0][:300]
             with Index(self.out) as ix:
@@ -240,6 +240,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._file(p) if vault.NAME.match(name) and p.is_file() else self._send(404, b"{}")
         if path == "/api/phone":
             return self._json(self.server.phones.state())
+        if path == "/api/aide":
+            return self._json(aide.brief(self.out, self.server.disk.state["on"]))
+        if path == "/api/reminders":
+            return self._json(remind.state(self.out))
+        if path == "/api/templates":
+            return self._json(letters.everything(self.out))
         if path.startswith("/made/"):           # always a download, never a page inside the library
             p = self.out / "made" / Path(urllib.parse.unquote(path[6:])).name
             return self._file(p) if p.is_file() else self._send(404, b"{}")
@@ -514,6 +520,11 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(self._disk_state())
             elif do == "folders":
                 return self._more(d)
+            elif do == "survey":
+                p = Path(str(d["path"])).expanduser()
+                if not p.is_absolute() or not p.is_dir():
+                    raise moves.Refused(f"This folder was not found: {d['path']}")
+                return self._json({**choose.survey(p, self.out), "rule": choose.of(self.out, p.resolve()) or ({"skip": [], "ends": [], "most": 0} if self.watcher and p.resolve() == self.watcher.folder.resolve() else choose.first())})
             elif do == "packs":
                 return self._json({"rows": [{**p, "ends": [e for e, _ in p.get("ends", [])]} for p in read_json(self.out / "packs.json", [])], "opened": read_json(self.out / "folders.json", {}).get("opened", [])})
             elif do == "rule":                  # open a folder that was taken as one thing, or leave another one out
@@ -717,7 +728,12 @@ class Handler(SimpleHTTPRequestHandler):
                 raise moves.Refused("Choose a folder of your own files. A whole disk, Windows and programs are not read.")
             want.append(str(p))
         want = [p for p in dict.fromkeys(want) if not any(Path(o) in Path(p).parents for o in want)]
-        if want != now:
+        if isinstance(d.get("only"), dict):     # what the reader wants from each folder, said before it is read
+            for f, rule in d["only"].items():
+                f = str(Path(f).expanduser().resolve())
+                if f in want or f == str(self.watcher.folder):
+                    choose.keep(self.out, f, rule)
+        if want != now or d.get("only"):
             self.watcher.folders(want)
         return self._json({**self._disk_state(), "library": [str(self.watcher.folder), *want]})
 
@@ -874,6 +890,98 @@ class Handler(SimpleHTTPRequestHandler):
         except (ValueError, moves.Refused) as e:
             return self._json({"error": str(e)}, 400)
         return self._json({"error": "This request is unknown."}, 400)
+
+    def _aide(self, d):
+        do = d.get("do")
+        if do == "used":
+            aide.used(self.out, str(d.get("what")))
+        elif do == "away":
+            aide.away(self.out, str(d["key"]), int(d.get("days") or 0))
+        elif do == "set":
+            aide.settings(self.out, d.get("change") or {})
+        elif do == "forget":
+            aide.forget(self.out)
+        else:
+            raise ValueError("The request could not be read.")
+        return self._json(aide.brief(self.out, self.server.disk.state["on"]) if d.get("full") else {"ok": True})
+
+    def _remind(self, d):
+        do = d.get("do")
+        try:
+            if do == "add":
+                remind.add(self.out, d.get("say"), d.get("at"), d.get("book") or "", d.get("again") or "", d.get("id") or "")
+            elif do == "read":                  # a sentence, understood but not kept
+                return self._json(remind.understand("remind me " + str(d.get("text"))) if not remind.ASK.match(remind.fold(str(d.get("text")))) else remind.understand(str(d.get("text"))))
+            elif do == "done":
+                remind.done(self.out, str(d["id"]), str(d.get("later") or ""))
+            elif do == "drop":
+                remind.drop(self.out, str(d["id"]))
+            elif do == "never":
+                remind.never(self.out, str(d["key"]))
+            elif do == "set":
+                remind.settings(self.out, d.get("change") or {})
+            elif do == "test":
+                self.server.bell.tell({"title": "Papershelf", "text": "This is how a reminder looks.", "go": "reminders"})
+            else:
+                raise ValueError("The request could not be read.")
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(remind.state(self.out))
+
+    def _templates(self, d):
+        do = d.get("do")
+        try:
+            if do == "show":
+                return self._json(letters.show(self.out, d))
+            if do == "make":
+                if not self.watcher:
+                    raise ValueError("Start the library with its folder first.")
+                p = letters.make(spells.Room(self.out), d, str(d.get("to")))
+                self.watcher.wake.set()
+                return self._json({"name": p.name, "path": str(p)})
+            if do == "keep":
+                return self._json(letters.keep(self.out, d))
+            if do == "drop":
+                letters.drop(self.out, str(d["id"]))
+                return self._json(letters.everything(self.out))
+            if do == "from":
+                return self._json(letters.from_book(spells.Room(self.out), str(d["book"])))
+            if do == "sheet":
+                return self._json({"id": letters.new_sheet(self.out, str(d["id"]))})
+            if do == "keepsheet":
+                return self._json(letters.keep_sheet(self.out, str(d["id"]), str(d.get("title") or "")))
+            raise ValueError("The request could not be read.")
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+
+    def _share(self, d):
+        """The files of some books, or files the reader just made, handed to another program or to the reader's phone."""
+        try:
+            files, title = [], ""
+            for i in (d.get("books") or [])[:50]:
+                m = spells.Room(self.out).get(str(i))
+                if m.get("private") and not d.get("sure"):
+                    return self._json({"ask": m["private"] if isinstance(m["private"], str) else "It holds private details."}, 200)
+                p = original(self.out, str(i)) if d.get("as") != "pdf" else paper_file(self.out, str(i))
+                if not p:
+                    raise ValueError("The file of this book was not found.")
+                files.append(Path(p))
+                title = title or m["title"]
+            for f in (d.get("paths") or [])[:50]:
+                files.append(self.server.hands.check(str(f)))
+            for x in (d.get("results") or [])[:50]:
+                files.append(self.server.tray.result(str(x["job"]), x["item"], x["k"]))
+            title = str(d.get("title") or title or (files[0].stem if files else ""))
+            if d.get("how") == "phone":
+                name = self.server.phones.give(files, str(d.get("phone") or ""))
+                return self._json({"say": f"Open Papershelf on {name}: the file waits there until tomorrow.", "copied": True})
+            return self._json(share.give(files, str(d.get("how")), title))
+        except moves.Refused as e:
+            return self._json({"error": str(e)}, 400)
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
 
     def _look(self, d):
         """The language, the name and the colours of this library."""
@@ -1040,7 +1148,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1061,6 +1169,14 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._care(d)
             if self.path == "/api/quick":
                 return self._quick(d)
+            if self.path == "/api/aide":
+                return self._aide(d)
+            if self.path == "/api/reminders":
+                return self._remind(d)
+            if self.path == "/api/templates":
+                return self._templates(d)
+            if self.path == "/api/share":
+                return self._share(d)
             if self.path == "/api/look":
                 return self._look(d)
             if self.path == "/api/power":
@@ -1138,4 +1254,5 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
     srv.phones = phone.Phones(out, watcher, WORK)
     srv.tray = tray.Tray(out)
+    srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

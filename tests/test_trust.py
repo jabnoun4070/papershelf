@@ -352,3 +352,21 @@ def test_a_closed_window_is_not_a_fault(shut, capfd):
     time.sleep(.6)
     got = capfd.readouterr()
     assert "Traceback" not in got.err + got.out and ask(srv, "/api/where")[0] == 200
+
+
+def test_an_answer_cut_short_does_not_stop_the_update():
+    """The program that closes can break off in the middle of its last answer."""
+    import socket
+    from papershelf import swap
+    s = socket.create_server(("127.0.0.1", 0))
+
+    def cut():
+        c, _ = s.accept()
+        c.recv(2000)
+        c.sendall(b'HTTP/1.1 200 OK\r\nContent-Length: 400\r\n\r\n{"version": "1')
+        c.close()
+    t = threading.Thread(target=cut, daemon=True)
+    t.start()
+    assert swap.version(s.getsockname()[1]) == ""
+    t.join(5)
+    s.close()

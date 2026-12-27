@@ -17,6 +17,29 @@ Point it at a messy folder. Every file becomes a book on real shelves: documents
 - **Move a book.** Open it, choose another subject, and it goes to its new place.
 - **Shelves that fill themselves.** Write "invoices of 2026 over 500 DT". The shelf finds them now, and every new file that fits comes by itself.
 
+### Warqa, who looks after it
+
+![The shelves with two panels open, and Warqa, who says what is due](assets/warqa.jpg)
+
+- **She wakes up once a day** with the one thing that matters most, and says why: a reminder, the end of a contract, a folder in a mess, a book you left open, or one thing the library can do for files like yours. What you send away stays away, and she can be told to be quiet.
+- **Reminders as you say them,** in English, French or Arabic: "remind me on Friday at 10 to call the bank". Windows shows them also when the window is closed.
+- **Find it with me.** Nobody remembers file names. She asks what it was, when, in which language, and the books that fit remain.
+- **She does things, too:** "write a letter of recommendation", "send my electricity bill by mail", "convert this to Word". She opens the right tool, and you press the last button.
+- **Her voice** is the one of your computer, a little sleepy if you like.
+
+On the shelves every tool opens in its own panel beside the books. Move the panels, or put two of them side by side.
+
+### Templates: letters, certificates, invoices, exams
+
+![An invoice in French, filled in on the left, with the page on the right](assets/templates.png)
+
+31 templates in French, English and Arabic: requests, attestations, certificates, letters of recommendation and motivation, answers to reviewers, invoices with the total in words, minutes, and the headers of exams and exercise series. Your name and address are typed once. The result is a PDF or a Word file. A letter you already have can become a template of your own.
+
+### Share, and choose what goes in
+
+- **Share** any file by mail, WhatsApp, the printer, or to your phone over your own Wi-Fi. Papershelf sends nothing by itself.
+- **Choose what a folder gives:** documents, pictures, code, or single endings, and a largest size. Only names and sizes are counted before you decide. Films, music and programs stay out at first.
+
 ### Quick tasks: any file in, any format out
 
 ![Quick tasks: a paper on the tray, the tasks, and the new Word, LaTeX and PowerPoint files with what was kept in each](assets/quick.png)
@@ -422,6 +445,7 @@ A document gets a label when one of its words is in the title or summary, or oft
 
 ## Next
 
+- Tools for researchers: OpenAlex, DBLP, references from a DOI, and a check of every reference
 - Voice and video with a written transcript
 
 ## Demo papers
@@ -465,16 +489,17 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.6.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.7.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
-## Licence
+## Licence, terms and privacy
 
-The code of this project is MIT. Included parts keep their own licences:
+The code of this project is [MIT](LICENSE): use it, change it, share it, and keep the notice. It comes without any warranty. Read the [terms of use](TERMS.md), the page on [privacy](PRIVACY.md), the [list of the work of others](NOTICE.md), and how to report a [security problem](SECURITY.md).
+
+Included parts keep their own licences:
 
 - [Three.js](https://threejs.org): MIT, see `papershelf/web/vendor/LICENSE-three.txt`
-- [GSAP](https://gsap.com): GreenSock standard no-charge licence, which is not MIT; see `papershelf/web/vendor/gsap/NOTICE.txt`
 - Fonts DejaVu Sans and Mono: see `papershelf/fonts/LICENSE-DejaVu.txt`
 - Word lists made from [Open Multilingual Wordnet](https://omwn.org): CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF) and the Princeton licence, see `papershelf/words/LICENSE.txt`
 - [KaTeX](https://katex.org): MIT, see `papershelf/web/vendor/katex`

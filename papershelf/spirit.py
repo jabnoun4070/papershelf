@@ -293,6 +293,10 @@ def _cut(text: str, rule: str):
 
 def understand(text: str) -> dict | None:
     """A wish that needs no model."""
+    from . import aide
+    todo = aide.understand(text, _flat(text), "")
+    if todo:
+        return todo
     for act, rule in RULES:
         rest = _cut(text, rule)
         if rest is None:
@@ -319,11 +323,14 @@ def understand(text: str) -> dict | None:
 SHAPE = {"type": "object", "properties": {"act": {"type": "string", "enum": ["find", "open", "ask", "summary", "talk"]}, "words": {"type": "string", "maxLength": 80}}, "required": ["act", "words"]}
 
 
-def lang(t: str) -> str:
+def lang(t: str, tie="English") -> str:
+    """The language of a text. tie: the one to take when its words do not decide."""
     if re.search(r"[\u0600-\u06ff]", t):
         return "Arabic"
-    f = f" {_flat(t)} "
-    return "French" if len(re.findall(r" (?:le|la|les|des|du|de|un|une|est|que|qui|dans|pour|sur|mes|mon|ma|et|je|quand|comment|pourquoi|quel|quelle|avec) ", f.replace(" ", "  "))) > len(re.findall(r" (?:the|of|is|in|to|and|my|a|what|when|how|do|for|with|are|does|which) ", f.replace(" ", "  "))) else "English"
+    f = f" {_flat(t)} ".replace(" ", "  ")
+    a = len(re.findall(r" (?:le|la|les|des|du|de|d|l|un|une|est|que|qui|dans|pour|sur|mes|mon|ma|moi|et|je|j|quand|comment|pourquoi|quel|quelle|avec|au|aux|ce|cette|demain|rappelle|envoie|fais|ecris|trouve|imprime|convertis|cherche) ", f))
+    b = len(re.findall(r" (?:the|of|is|in|to|and|my|me|what|when|how|do|for|with|are|does|which|this|find|write|make|send|print|convert|remind|tomorrow) ", f))
+    return "French" if a > b else "English" if b > a else tie
 
 
 # ---------- doing it ----------
@@ -408,7 +415,8 @@ def respond(sp: Spirit, out: Path, ask: dict):
         return
     room = Room(out)
     here = here if here in room.of and not room.of[here].get("private") else ""
-    speak = lang(text)
+    from .remind import tongue
+    speak = lang(text, {"fr": "French", "ar": "Arabic"}.get(tongue(out), "English"))
     fr, ar = speak == "French", speak == "Arabic"
     T = lambda e, f, a=None: a if ar and a else f if fr else e
     wish, minded = understand(text), bool(sp.choice())
@@ -433,6 +441,8 @@ def respond(sp: Spirit, out: Path, ask: dict):
         yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
     elif act == "go":
         yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
+    elif act in ("remind", "brief", "tour", "recall", "have", "convert", "share", "template"):
+        yield from _do(out, room, wish, here, T)
     elif act == "order":
         yield {"go": "files", "say": T("Open the folder that is in a mess and press “Put in order”. I propose a place for each file, and you decide.", "Ouvre le dossier en désordre et choisis « Put in order ». Je propose une place pour chaque fichier, et tu décides.")}
     elif act == "shelf":
@@ -529,6 +539,51 @@ def respond(sp: Spirit, out: Path, ask: dict):
         elif re.search(r"^(?:when|quand)\b|what date|quelle date|متى|موعد", _flat(text)) and not re.search(r"\d{4}|\d{1,2}[/.\-:h]\d|(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", fold(said)):
             yield {"say": T("\n\nBut no date answers your question on these pages.", "\n\nMais aucune date ne répond à ta question dans ces pages.")}
         yield {"cited": sorted({int(n) for n in re.findall(r"\[(\d)\]", said) if int(n) <= len(got)})}
+
+
+def _do(out, room, wish, here, T):
+    """What she does herself, or opens where it is done. She changes and sends nothing without the reader's press."""
+    from . import aide, remind
+    act = wish["act"]
+    if act == "remind":
+        if not wish["at"]:
+            yield {"say": T("When shall I remind you?", "Quand dois-je te le rappeler ?", "متى أذكّرك؟"), "when": wish["say"], "book": here}
+            return
+        if not wish["say"]:
+            yield {"say": T("What shall I remind you of?", "De quoi dois-je te rappeler ?", "بماذا أذكّرك؟")}
+            return
+        r = remind.add(out, wish["say"], wish["at"], here, wish["again"])
+        yield {"say": T("I will remind you:", "Je te le rappellerai :", "سأذكّرك:"), "reminder": r}
+    elif act == "brief":
+        b = aide.brief(out)
+        rows = [x for x in b["rows"] if x["kind"] != "tip"]
+        yield {"say": T(f"You have {b['have']['n']} books here.", f"Tu as {b['have']['n']} livres ici.", f"عندك هنا {b['have']['n']} كتب.") + " " + (T("This needs you:", "Voici ce qui t’attend :", "هذا ما ينتظرك:") if rows else T("Nothing is due. You can rest, and so can I.", "Rien d’urgent. Tu peux te reposer, et moi aussi.", "لا شيء مستعجل. يمكنك أن ترتاح، وأنا أيضا.")), "cards": rows or b["rows"]}
+    elif act == "tour":
+        b = aide.brief(out)
+        yield {"say": T("I find files, answer from their pages, and do small jobs. For your shelves, I would start here:", "Je trouve des fichiers, je réponds avec leurs pages et je fais de petits travaux. Pour tes étagères, je commencerais ici :", "أجد الملفات وأجيب من صفحاتها وأقوم بأعمال صغيرة. لرفوفك أبدأ من هنا:"), "cards": b["tips"][:5]}
+    elif act == "recall":
+        yield {"go": "recall", "say": T("Nobody remembers names. I will ask you a few questions.", "Personne ne retient les noms. Je vais te poser quelques questions.", "لا أحد يتذكر الأسماء. سأطرح عليك بعض الأسئلة.")}
+    elif act == "have":
+        got = books(out, room, wish["text"])
+        if got:
+            yield {"say": T("Yes, I think so:", "Oui, je crois :", "نعم، أظن ذلك:"), "books": got}
+        else:
+            yield {"say": T("Not on the shelves. I will look among all the file names of this computer.", "Pas sur les étagères. Je regarde parmi tous les noms de fichiers de cet ordinateur.", "ليس على الرفوف. سأبحث في أسماء كل ملفات هذا الحاسوب."), "go": "files?see=find&q=" + aide._quote(wish["text"])}
+    elif act == "template":
+        yield {"go": f"templates/{wish['id']}", "say": T("I have a template for that. Your details are already in it.", "J’ai un modèle pour cela. Tes informations y sont déjà.", "عندي قالب لذلك، وبياناتك موجودة فيه.")}
+    if act not in ("convert", "share"):
+        return
+    got = books(out, room, wish["which"], 3) if wish.get("which") else []
+    if got:                                     # named in the wish; otherwise the open book is meant
+        here = got[0]["id"]
+        yield {"say": T(f"I take “{got[0]['title'][:80]}”. ", f"Je prends « {got[0]['title'][:80]} ». ", f"آخذ «{got[0]['title'][:80]}». "), "books": got[1:]}
+    if not here:
+        yield {"say": T("Open the book first, then ask me again.", "Ouvre d’abord le livre, puis redemande-moi.", "افتح الكتاب أولا ثم اطلب مني من جديد.")}
+    if act == "convert":
+        yield {"go": f"quick/{here}?to={wish['to']}", "say": T("It is on the tray. Press “Do it”.", "C’est sur le plateau. Appuie sur « Lancer ».", "وضعته على الصينية. اضغط «نفّذ».")}
+    else:
+        yield {"share": here, "how": "" if got else wish["how"],         # a book she guessed is only shown, the reader presses
+                "say": T("Here are the ways to give it.", "Voici comment le donner.", "هذه طرق إرساله.")}
 
 
 def extract(room, pid, most=5200) -> str:
