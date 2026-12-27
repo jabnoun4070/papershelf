@@ -1,5 +1,22 @@
 # What changed
 
+## 1.11.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.11.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Notebooks.** Python with tables, figures and formulas under each cell. `.ipynb` and `.py` files of your shelves open in them, and files they read are offered from your shelves. At the end: a notebook, a script, or a report in PDF or Word.
+- **The closed room.** Code you do not know runs inside the page, without internet, without your library, and only with the files you give it.
+- **Your own Python,** if you switch it on. What a cell would delete, start or send is shown before it runs.
+- **GitHub.** Look for programs, read them, open their notebooks here or in Colab, and bring them to your shelves. Warqa tells you about new versions of those you follow.
+- **Hugging Face.** Models with a word on whether they fit your computer, datasets with their rows, which you can bring as a table. A small model can become a mind for Warqa.
+- **The code of a paper,** from its page.
+- Warqa understands "run this code", "find code for image segmentation" and "find a dataset about bird songs", in three languages.
+
+### Good to know
+- The closed room is fetched once, about 24 MB, when you press **Bring it**. Heavy libraries such as PyTorch do not run there: use your own Python, or Colab.
+- The reading of a cell before it runs can miss things. When you do not trust a code, use the closed room.
+
 ## 1.10.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.10.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

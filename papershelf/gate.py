@@ -87,6 +87,16 @@ class Gate:
         """Whether this path, exactly as it was written, is one the pages use."""
         return path in self.web or bool(PAPER.fullmatch(path) or OTHER.fullmatch(path))
 
+    def here(self, h) -> bool:
+        """Only asked by the name of this very computer."""
+        return re.sub(r":\d+$", "", (h.get("Host") or "").lower()).strip("[]") in HERE
+
+    def closed(self, h) -> str:
+        """The rules of the closed room, where code of others runs: no origin, so no key and no library; no address but the public files of the room."""
+        room = "http://" + re.sub(r"[^\w.:\[\]-]", "", h.get("Host") or "") + "/room/"
+        rules = " ".join(_hashes((WEB / "room.html").read_bytes().decode("utf-8").replace("\r\n", "\n")))
+        return f"sandbox allow-scripts; default-src 'none'; script-src {rules} blob: {room} 'wasm-unsafe-eval' 'unsafe-eval'; worker-src blob:; connect-src {room}; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+
     def own(self, h, get: bool, port: int) -> bool:
         """A page of this very library asks, or no page at all. A website that points its own name at this computer is refused, and so is another program's page on this computer."""
         host, origin = (h.get("Host") or "").lower(), h.get("Origin")

@@ -336,6 +336,9 @@ class Bell:
         s = scholar.state(self.out)
         if s["weekly"] and s["follow"]:
             threading.Thread(target=scholar.ask, args=(self.out,), daemon=True).start()
+        from . import hubs
+        if hubs.state(self.out)["repos"]:       # programs whose new versions were asked for
+            threading.Thread(target=hubs.look, args=(self.out,), daemon=True).start()
 
     def _run(self):
         self.end.wait(8)                        # the start of the program comes first

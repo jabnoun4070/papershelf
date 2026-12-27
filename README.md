@@ -57,6 +57,19 @@ Write, paste, or open a text. Each mistake is marked, with the proposal and the 
 - **Citations** come from your shelves or from BibTeX, in IEEE, APA, Chicago or Vancouver.
 - **Help with words.** Warqa rewrites or translates what you mark, with her mind on this computer or a service with your own key. You see the difference before you take it.
 
+### Code: run it, find it, bring it
+
+![A notebook in the closed room: code, a table and a figure under it](assets/code.png)
+
+- **Notebooks.** Write Python and see tables, figures and formulas under each cell. Open the `.ipynb` and `.py` files of your shelves. At the end, make a notebook, a script, or a report in PDF or Word.
+- **The closed room.** Python inside the page, with NumPy, pandas and Matplotlib. Its code has no internet, no library, and only the files you give it. It is fetched once, about 24 MB. SciPy, scikit-learn and others come when a cell asks for them.
+- **Your own Python,** if you switch it on: quicker, with all you installed. Before a cell deletes files, uses the internet or starts a program, the line is shown and you decide. Code from elsewhere always asks.
+- **Colab** for heavy work. A notebook of GitHub opens there directly. Your own goes as a file, or in one step with a GitHub key.
+- **GitHub.** Look for programs, read their page, open their notebooks here, and bring one file or all of it to your shelves. Follow one, and Warqa tells you about new versions.
+- **Hugging Face.** Look for models and datasets, see whether a model fits your computer, read the rows of a dataset and bring them as a table. A small model can become a mind for Warqa.
+- **The code of a paper.** From the page of a paper: its programs, models and datasets, with those of the authors first.
+- Licences are shown, and it is said when none is named.
+
 ### Mail: what matters, and the files on the shelves
 
 ![The mail page: sorted messages with their kinds and counts](assets/mail.png)
@@ -523,7 +536,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.10.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.11.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

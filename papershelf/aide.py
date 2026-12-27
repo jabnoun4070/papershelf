@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import disk, post, remind, scholar, vault
+from . import hubs, disk, post, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -98,7 +98,7 @@ def _count(out) -> dict:
     return {"papers": open_, "n": len(papers), "kinds": kinds, "bills": bills, "pictures": pic, "facts": facts, "user": user,
             "copies": sum(len(p.get("copies") or []) for p in papers), "waste": sum(len(p.get("copies") or []) * (p.get("stored") or 0) for p in papers),
             "unsorted": sum((user.get(p["id"], {}).get("subject") or p.get("subject")) == "Unsorted" for p in papers), "problems": len(lib.get("problems") or []),
-            "data": [p for p in open_ if p["kind"] == "Data"], "research": [p for p in open_ if p["kind"] in PAPERS], "exams": [p for p in open_ if p["kind"] == "Exercises and exams"],
+            "data": [p for p in open_ if p["kind"] == "Data"], "code": sum(str(p.get("file")).lower().endswith((".py", ".ipynb")) for p in open_), "research": [p for p in open_ if p["kind"] in PAPERS], "exams": [p for p in open_ if p["kind"] == "Exercises and exams"],
             "long": [p for p in open_ if len(p.get("pages") or []) > 60], "langs": Counter(p.get("lang") for p in open_), "versions": sum(bool(p.get("editions")) for p in papers)}
 
 
@@ -124,6 +124,8 @@ def _tips(c, out, s) -> list[dict]:
     if c["langs"].get("ar") and (c["langs"].get("fr") or c["langs"].get("en")):
         add("meaning", "search", "Ask in one language and I also find the files in the others.", "Your files speak more than one language.", "Try a search", "search?q=" + "contract")
     add("writing", "writing", "I can find the mistakes in what you write, and show what is right.", "In English, French and Arabic. A Word file gets its corrections where Word shows them.", "Open the writing desk", "writing")
+    if c["code"]:
+        add("code", "code", "Your notebooks and scripts can run here, in a closed room.", "It has no internet and sees only the files you give it.", "Open the code page", "code")
     if not post.state(out)["accounts"]:
         add("mail", "mail", "I can read your mail and tell you what matters in it.", "Only on this computer, and only reading. Each account needs a key, which takes a minute.", "Connect the mail", "mail")
     add("phone", "phone", "Your phone can send photos here, and I can send files to it.", "Both on the same Wi-Fi, without any cable or account.", "Connect the phone", "phone")
@@ -179,6 +181,9 @@ def brief(out, on_disk=False) -> dict:
     if news:
         k = sum(f["news"] for f in news)
         rows.append({"key": f"papers-{news[0]['id']}-{news[0]['new'][0]['key'][:40]}", "kind": "news", "icon": "globe", "say": f"{k} new papers on “{news[0]['say'][:60]}”." if len(news) == 1 else f"{k} new papers on {len(news)} subjects you follow.", "why": news[0]["new"][0]["title"][:140], "act": ["See the papers", "research/follow"]})
+    for name, r in sorted(hubs.state(out)["repos"].items()):
+        if r.get("new"):
+            rows.append({"key": f"repo-{name}-{r['new']}"[:120], "kind": "news", "icon": "code", "say": f"There is a new version of {name}: {r['new']}.", "why": "You follow this program on GitHub.", "act": ["Look at it", f"code/github?repo={_quote(name)}"]})
     top, n, new = _loose()
     if new >= 5 or n >= 25:
         rows.append({"key": f"loose-{Path(top).name}-{n // 20}", "kind": "mess", "icon": "folder", "say": f"{n} files lie loose in “{Path(top).name}”.", "why": "I can propose a place for each one. Nothing moves before you agree.", "act": ["Put in order", f"files?path={_quote(top)}"]})
@@ -258,6 +263,20 @@ def understand(text: str, flat: str, here: str) -> dict | None:
         return {"act": "go", "to": f"research/check/{here}?go=1"}
     if re.match(r"(?:please )?(?:check|verify|verifie[rz]?|controle[rz]?|تحقق من)(?: the| my| these| les| mes| des)? (?:references?|citations?|bibliograph\w+|المراجع)", flat):
         return {"act": "go", "to": "research/check"}
+    if here and re.search(r"^(?:please )?(?:run|execute|open|try|lance[rz]?|execute[rz]?|شغل\w*|نفذ\w*) (?:(?:this|the|its|ce|cet|le|son|هذا|هذه) )?(?:code|notebook|script|program|programme|carnet|الكود|البرنامج|الدفتر|الشيفره)$", bare):
+        return {"act": "go", "to": f"code/open?book={here}"}
+    if here and re.search(r"^(?:please )?(?:find|show|get|cherche|trouve)(?:[rz]| me| moi)? (?:the |its |le |son |me the )?code (?:of|for|de|du|pour) (?:this|the|ce|cet|cette|le|la|l) ?(?:paper|article|book|one|papier|livre)?$|^(?:ابحث عن|اعثر على) (?:ال)?(?:كود|شيفره|برنامج) (?:هذا |هذه )?المقال\w*$", bare):
+        return {"act": "go", "to": f"code/paper?id={here}"}
+    if re.search(r"^(?:please )?(?:open |new |start |ouvre |nouveau |i want to |je veux )?(?:a |an |un |une |the |le |my )?(?:new |nouveau )?(?:(?:python )?notebook|carnet(?: python)?|code page|run (?:some )?(?:code|python)|(?:executer|lancer) du (?:code|python)|دفتر(?: (?:جديد|بايثون))?|تشغيل كود)$", bare):
+        return {"act": "go", "to": "code"}
+    m = re.search(r"^(?:please )?(?:find|search|look for|cherche|trouve)(?:[rz]| me| moi)?(?: for)? (?:an? |some |the |un |une |des |le |les )?(code|programs?|programmes?|repo(?:sitory|sitories|s)?|depots?|models?|modeles?|data ?sets?|jeux? de donnees|donnees) (?:about|on|for|of|to|that|sur|de|pour|qui) (.{2,100})$|^(?:ابحث عن|اعثر على) (كود|برنامج|نموذج|نماذج|بيانات|مجموعه بيانات) (?:حول|عن|ل|في) ?(.{2,100})$", bare)
+    if m and not re.search(r"\b(?:my|mes|mon|on my shelves|sur mes etageres|here|ici)\b", bare):
+        what, text = m[1] or m[3], _quote(re.sub(r"^(?:the|la|le|les|l) ", "", m[2] or m[4]))
+        if re.match(r"(?:model|نم)", what):
+            return {"act": "go", "to": f"code/hub?q={text}"}
+        if re.match(r"(?:data|jeu|donnees|بيانات|مجموعه)", what):
+            return {"act": "go", "to": f"code/hub?kind=datasets&q={text}"}
+        return {"act": "go", "to": f"code/github?q={text}"}
     m = re.search(r"^(?:do i (?:still )?have|have i got|is there|est ce que j ai|ai je|y a t il|هل عندي|هل لدي)\s+(?:an? |the |any |un |une |des |le |la |les )?(.+?)(?: on (?:my |this )?(?:pc|computer|disk)| sur (?:mon|cet|ce) (?:pc|ordi\w*|disque))?\s*\??$", flat)
     if m and len(m[1].split()) < 8:
         return {"act": "have", "text": m[1]}

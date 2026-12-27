@@ -22,6 +22,13 @@ The law of some countries does not let this be excluded completely, for example 
 - Reminders come only while Papershelf runs. Do not trust them alone for a medicine, a payment, a court date or anything else where a miss does harm.
 - The templates of letters, certificates and invoices are examples of form. They are not legal, tax, accounting or medical advice. What your office or your country asks for may differ.
 
+## Code that you run
+
+- Code from others can do harm. In the closed room it reaches neither the internet nor your files, as far as your browser keeps its promise. With a Python of your computer it can do everything that you can do.
+- What a cell would do is read from its text before it runs. Such a reading can miss things. When nothing is found, that is no proof that the code is safe.
+- Results of code, and code written by a language model, can be wrong.
+- Programs, models and datasets that you bring from GitHub or Hugging Face keep the licence of their makers. Papershelf shows it when it is named. When none is named, you have no permission to use the work beyond looking at it: ask its maker.
+
 ## What you do with it
 
 You are responsible for your own use. In particular:
@@ -41,6 +48,6 @@ Add-ons, topic packs and language files written by others are not checked by the
 
 ## The work of others
 
-Papershelf stands on many other projects. They keep their own licences, listed in [NOTICE.md](NOTICE.md). They are not responsible for Papershelf, and their names and marks belong to their owners. Papershelf is not connected to Microsoft, Google, WhatsApp, GitHub, arXiv, Crossref or any other company or service it names.
+Papershelf stands on many other projects. They keep their own licences, listed in [NOTICE.md](NOTICE.md). They are not responsible for Papershelf, and their names and marks belong to their owners. Papershelf is not connected to Microsoft, Google, WhatsApp, GitHub, Hugging Face, arXiv, Crossref or any other company or service it names.
 
 Last changed: 27 December 2026

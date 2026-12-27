@@ -16,6 +16,7 @@ Everything is kept in the folder `Papershelf` in your user folder:
 - the texts of your writing desk, with their earlier states
 - your notes, highlights, templates and reminders
 - your own details for forms and letters (such as name and address), if you type them
+- your notebooks, the copies of files you gave them, and the names of the programs you follow
 - the papers and subjects you follow, and keys you gave for other services, language models and mail accounts. Windows locks these keys for your account, and they are left out of every copy
 - the text of the mail of the accounts you connected, who wrote it and when, in the part `mail`. Codes to sign in are made unreadable before they are kept. This part is in no copy. “Disconnect and forget the mail” erases it
 - which parts of the program you have used, so that a tip you do not need is not shown
@@ -42,6 +43,14 @@ Only for the things in this list, and only after you ask for them:
 | Complete the details of a citation | Crossref, arXiv | the number of the paper |
 | Switch on LanguageTool | languagetool.org, or a server of your own | the text you write. It is off until you switch it on |
 | Connect a mind with a key, use a language model of your own choice, or connect an assistant | the one you set up | your question, the words you marked, and the passages they need. Never papers marked as private, and never your mail |
+| Bring the closed room for code, or a package for it | the npm registry and jsDelivr | that someone asked, with your internet address |
+| Look for programs, or bring one | GitHub | the words you typed, or the name of the program |
+| Follow a program | GitHub, once a week | the name of the program |
+| Look for models and datasets, or bring one | Hugging Face | the words you typed, or the name of the model or dataset |
+| Find the code of a paper | Hugging Face, GitHub | the title and the number of the paper |
+| Open a notebook in Colab with a GitHub key | GitHub, then Google when you open it | the notebook, as a secret gist: whoever has its address can read it |
+| Install a package in your own Python | the Python Package Index | the name of the package |
+| Run code with your own Python | whatever that code contacts | whatever that code sends |
 | Open a link | that website | what every website receives |
 
 Their own privacy rules apply there.

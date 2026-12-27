@@ -96,7 +96,7 @@ async function minds() {
 let bubble = null; const unsay = () => { bubble?.remove(); bubble = null; if (!box) pose("sleep"); };
 /* Once a day she wakes up by herself, stretches, and says the one thing that matters most. */
 async function wakeUp() {
-  if (document.querySelector("dialog[open]") || /^#\/writing\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
+  if (document.querySelector("dialog[open]") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
   if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } if (!b.set.speak || !b.rows.length || box) return;
   keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; she.classList.add("stretch"); pose("up"); setTimeout(() => she.classList.remove("stretch"), 1600);
   bubble = h("div", {id: "wsay", class: high ? "high" : deep ? "room" : null, role: "status"}, h("p", {}, hi), Aide.card(c, () => setTimeout(unsay, 200)), h("div", {class: "wmore"}, b.rows.length > 1 && h("button", {class: "do", onclick: () => { unsay(); open("What do I have to do?"); }}, `${b.rows.length - 1} more`), h("button", {class: "do", onclick: () => { unsay(); }}, "Sleep again")));

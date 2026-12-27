@@ -8,6 +8,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import traceback
@@ -19,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, drafts, minds, order, pen, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, order, pen, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -149,7 +150,9 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "max-age=86400" if path.endswith((".webp", ".woff2")) and not path.startswith("/preview/") else "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if path == "/" or path.endswith(".html"):
+        if path == "/room.html":
+            self.send_header("Content-Security-Policy", self.server.gate.closed(self.headers))
+        elif path == "/" or path.endswith(".html"):
             self.send_header("Content-Security-Policy", self.server.gate.rule)
         super().end_headers()
 
@@ -168,6 +171,12 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         path, _, query = self.path.partition("?")
+        m = re.fullmatch(r"/room/([A-Za-z0-9_][A-Za-z0-9._+-]{0,150}\.(?:mjs|wasm|zip|json|whl))", path)
+        if m:                                   # the closed room has no key and needs none: these are public programs of others, and nothing else is reached this way
+            p = lab.room() / m[1]
+            if not self.server.gate.here(self.headers) or not p.is_file():
+                return self._send(404, b"{}")
+            return self._send(200, p.read_bytes(), {".mjs": "text/javascript", ".wasm": "application/wasm", ".json": "application/json"}.get(p.suffix, "application/octet-stream"), {"Access-Control-Allow-Origin": "*", "Cross-Origin-Resource-Policy": "cross-origin"})
         if not self._own():
             return self._send(403, b"{}")
         gate = self.server.gate
@@ -253,6 +262,15 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/pen":
             m = self.server.spirit.about()
             return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
+        if path == "/api/code":
+            s = lab.state(self.out)
+            return self._json({**s, "room": lab.ready(), "wheels": lab.wheels(), "size": lab.SIZE, "books": lab.everything(self.out), "pythons": lab.pythons(self.out) if s["own"] else [], "github": "github" in locker.about(self.out), "repos": hubs.state(self.out)["repos"], "mind": bool(self.server.spirit.about()["ready"]), "work": self.server.study.state})
+        m = re.fullmatch(r"/api/code/([0-9a-f]{8})/(.{1,300})", path)
+        if m:                                   # a file that a cell made
+            try:
+                return self._file(self.server.lab.file(m[1], urllib.parse.unquote(m[2])))
+            except ValueError:
+                return self._send(404, b"{}")
         if re.fullmatch(r"/pen/en/[A-Za-z0-9_-]+\.(?:js|wasm)", path):          # the English checker runs in the page
             p = pen.home("en") / path[8:]
             return self._send(200, p.read_bytes(), "application/wasm" if path.endswith(".wasm") else "text/javascript; charset=utf-8") if p.is_file() else self._send(404, b"{}")
@@ -1104,6 +1122,151 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": str(e) if isinstance(e, ValueError) else "The file could not be written. It may be open in another program."}, 400)
         return self._json(pen.about(out))
 
+    def _code(self, d):
+        """Notebooks and the code that runs in them. A Python of the computer is only used when the reader switched it on."""
+        do, out, room = d.get("do"), self.out, self.server.lab
+        try:
+            if do == "save":
+                return self._json(lab.save(out, d))
+            if do == "load":
+                return self._json({**lab.load(out, str(d.get("id"))), "show": (Path(__file__).parent / "lab_show.py").read_text(encoding="utf-8")})
+            if do == "drop":
+                room.stop(str(d.get("id")))
+                lab.drop(out, str(d.get("id")))
+                return self._json({"books": lab.everything(out)})
+            if do == "begin":
+                p, name = self._paper(d)
+                return self._json(lab.save(out, {**lab.begin(p, name), "from": name, "strange": True}))
+            if do == "scan":
+                return self._json({"rows": [lab.scan(str(c)[:400_000]) for c in (d.get("codes") or [])[:1000]]})
+            if do == "words":
+                from . import parts, write
+                x = parts.Doc()
+                parts.from_markdown(x, str(d.get("text") or "")[:200_000])
+                return self._json({"page": write.html_body(x, lambda n: "")[0]})
+            if do == "set":
+                k = {}
+                if "own" in d:
+                    k["own"] = bool(d["own"])
+                    if not k["own"]:
+                        room.close()
+                if d.get("where") in ("room", "own"):
+                    k["where"] = d["where"]
+                if "exe" in d:
+                    if not any(p["exe"] == d["exe"] for p in lab.pythons(out)):
+                        raise ValueError("This Python was not found.")
+                    k["exe"] = str(d["exe"])
+                lab.keep(out, **k)
+                return self._json({**lab.state(out), "pythons": lab.pythons(out) if lab.state(out)["own"] else []})
+            if do == "pythons":
+                extra = str(d.get("path") or "").strip().strip('"')
+                rows = lab.pythons(out, True, extra)
+                if extra and not any(Path(p["exe"]).resolve() == Path(extra).resolve() for p in rows):
+                    raise ValueError("No Python answers there. Give the whole path of python.exe.")
+                return self._json({"pythons": rows})
+            if do == "bring":
+                self.server.study.start(lab.bring, [str(x) for x in d.get("names") or []])
+                return self._json({"work": self.server.study.state})
+            if do in ("run", "pip"):
+                s = lab.state(out)
+                rows = lab.pythons(out)
+                exe = s["exe"] if any(p["exe"] == s["exe"] for p in rows) else rows[0]["exe"] if rows else ""
+                if not s["own"] or not exe:
+                    raise ValueError("Running with a Python of this computer is switched off.")
+                if do == "pip":
+                    self.server.study.start(lab.install, exe, [lab.PIP.get(str(n), str(n)) for n in d.get("names") or []])
+                    return self._json({"work": self.server.study.state})
+                return self._json({"n": room.kernel(str(d["id"]), exe).run(str(d["code"])[:lab.MOST], int(d.get("n") or 1))})
+            if do == "news":
+                k = room.kernels.get(str(d.get("id")))
+                return self._json(k.news(int(d.get("after") or 0)) if k else {"rows": [{"done": True, "took": 0, "files": [], "gone": True}], "at": 0, "busy": False})
+            if do == "stop":
+                room.stop(str(d.get("id")))
+                return self._json({"ok": True})
+            if do == "give":                    # a copy of a file goes into the folder of the notebook
+                p, name = self._paper(d)
+                to = room.folder(str(d["id"])) / clean_file_name(name)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(p, to)
+                return self._json({"name": to.name})
+            if do == "keepfile":
+                p = room.file(str(d["id"]), str(d["name"]))
+                if not self.watcher or not self.watcher.folder.is_dir():
+                    raise ValueError("Your folder was not found, so the file has no place to go.")
+                to = spells.fresh(self.watcher.folder / "My code", p.name)
+                shutil.copyfile(p, to)
+                self.watcher.wake.set()
+                return self._json({"file": to.name})
+            if do == "make":
+                b = lab.load(out, str(d["id"]))
+                p = lab.make(spells.Room(out), b, d.get("outs") if isinstance(d.get("outs"), list) else [], str(d.get("to")), d.get("code") is not False, own=bool(d.get("take")))
+                if self.watcher and not d.get("take"):
+                    self.watcher.wake.set()
+                return self._json({"file": p.name})
+            if do == "colab":
+                b = lab.load(out, str(d["id"]))
+                return self._json({"go": hubs.gist(out, b["title"] or "Notebook", re.sub(r"[^\w-]+", "-", b["title"] or "notebook").strip("-")[:60] + ".ipynb", lab.ipynb(b, []))})
+            if do == "mind":
+                self.server.spirit.wake()
+                return self._json({"text": lab.help_with(self.server.spirit, str(d.get("how")), str(d.get("code") or ""), str(d.get("more") or ""), str(d.get("lang") or "en"))})
+            raise ValueError("The request could not be read.")
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except (ValueError, OSError) as e:
+            return self._json({"error": str(e) if isinstance(e, ValueError) else "The file could not be written. It may be open in another program."}, 400)
+
+    def _hub(self, d):
+        """GitHub and Hugging Face, asked when the reader asks."""
+        do, out, name = d.get("do"), self.out, str(d.get("name") or "")
+        folder = self.watcher.folder if self.watcher else None
+        try:
+            if do == "repos":
+                return self._json(hubs.repos(out, str(d.get("text") or ""), str(d.get("order") or ""), str(d.get("lang") or "")))
+            if do == "repo":
+                hubs.seen(out, name)
+                return self._json(hubs.repo(out, name))
+            if do == "peek":
+                return self._json({"text": hubs.peek(name, str(d.get("branch")), str(d.get("path")))})
+            if do == "open":                    # a notebook or a script of a repository, in a notebook here
+                path = str(d.get("path"))
+                with tempfile.TemporaryDirectory() as t:
+                    f = Path(t) / ("x" + Path(path).suffix.lower())
+                    f.write_text(hubs.peek(name, str(d.get("branch")), path), encoding="utf-8")
+                    return self._json(lab.save(out, {**lab.begin(f, Path(path).name), "from": f"github.com/{name}", "strange": True}))
+            if do == "hub":
+                return self._json(hubs.hub(out, str(d.get("kind")), str(d.get("text") or ""), str(d.get("order") or ""), str(d.get("lang") or "")))
+            if do == "card":
+                return self._json(hubs.card(out, str(d.get("kind")), name))
+            if do == "splits":
+                return self._json({"rows": hubs.splits(out, name)})
+            if do == "rows":
+                return self._json(hubs.rows(out, name, str(d.get("config")), str(d.get("split")), int(d.get("at") or 0), 25))
+            if do == "paper":
+                return self._json(hubs.of_paper(out, str(d.get("title") or ""), str(d.get("arxiv") or ""), _said(out, str(d.get("id") or ""))))
+            if do == "follow":
+                hubs.follow(out, name, d.get("on") is not False)
+                return self._json({"repos": hubs.state(out)["repos"]})
+            if do == "key":
+                return self._json({"who": hubs.key(out, str(d.get("key") or ""))})
+            if do in ("take", "takerows"):
+                if not folder:
+                    raise ValueError("Start the library with its folder first.")
+                if do == "take":
+                    self.server.study.start(_brought, self.watcher, hubs.take_repo, out, folder, name, str(d.get("branch") or "main"), str(d.get("path") or ""))
+                else:
+                    self.server.study.start(_brought, self.watcher, hubs.take_rows, out, folder, name, str(d.get("config")), str(d.get("split")), int(d.get("n") or 500))
+                return self._json({"work": self.server.study.state})
+            if do == "takemind":
+                self.server.study.start(hubs.take_mind, out, self.server.spirit, name, str(d.get("path")))
+                return self._json({"work": self.server.study.state})
+            raise ValueError("The request could not be read.")
+        except LookupError:
+            return self._json({"error": "Nothing was found there."}, 400)
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+
     def _mail(self, d):
         """The mail of the reader. It is only read: nothing here can send, move or delete a mail over there."""
         do, out, p = d.get("do"), self.out, self.server.post
@@ -1465,7 +1628,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1498,6 +1661,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._mail(d)
             if self.path == "/api/pen":
                 return self._pen(d)
+            if self.path == "/api/code":
+                return self._code(d)
+            if self.path == "/api/hub":
+                return self._hub(d)
             if self.path == "/api/research":
                 return self._research(d)
             if self.path == "/api/look":
@@ -1557,6 +1724,23 @@ class Server(ThreadingHTTPServer):
             traceback.print_exc()
 
 
+def _said(out, book: str) -> str:
+    """The text of a book, to look for addresses in it. A private one stays closed."""
+    try:
+        room = spells.Room(out)
+        room.open(book)
+        return room.text(book)
+    except (ValueError, OSError):
+        return ""
+
+
+def _brought(watcher, fn, *a):
+    """What was fetched goes on the shelves at once."""
+    say = fn(*a)
+    watcher.wake.set()
+    return say
+
+
 def _mail_files(out, folder, ids, step):
     """Attachments the reader asked for. A closed door becomes a sentence for the page."""
     try:
@@ -1588,6 +1772,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.phones = phone.Phones(out, watcher, WORK)
     srv.tray = tray.Tray(out)
     srv.post = post.Post(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))), lambda: watcher.folder if watcher else None)
+    srv.lab = lab.Lab(out)
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

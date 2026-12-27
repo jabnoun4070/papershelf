@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Closed room</title></head><body>
+<script type="text/plain" id="work">
+/* Python in WebAssembly. This page has no origin of its own: it cannot reach the library, other sites, or files of the computer. */
+let py, base, show, have; const say = d => self.postMessage(d);
+self.onmessage = async ({data: d}) => {
+  try {
+    if (d.do === "open") {
+      base = d.base; have = new Set(d.have); const {loadPyodide} = await import(base + "pyodide.mjs");
+      py = await loadPyodide({indexURL: base, stdout: t => say({out: t + "\n"}), stderr: t => say({err: t + "\n"}), env: {MPLBACKEND: "AGG", HOME: "/home/pyodide"}});
+      py.FS.writeFile("/home/lab_show.py", d.show); py.runPython("import sys\nsys.path.insert(0, '/home')\nimport lab_show, os\nos.makedirs('/home/work', exist_ok=True)\nos.chdir('/home/work')\nsys.path.insert(0, '')");
+      py.globals.set("_say", t => say(JSON.parse(t)));
+      py.runPython("import warnings\nwarnings.filterwarnings('ignore', category=DeprecationWarning)\nimport json as _json, builtins as _b, inspect as _in\ndef _emit(r): _say(_json.dumps(r))\nns = {'__name__': '__main__', 'display': lambda *v: [lab_show.value(x, _emit) for x in v] and None}\ndef _no(p=''): raise RuntimeError('input() cannot ask here. Write the value into the cell instead.')\n_b.input = _no\nasync def _run(code, n):\n    try:\n        body, last, asked = lab_show.cut(code, 'Cell %s' % n)\n        for a in asked: _emit({'asks': a})\n        v = eval(body, ns)\n        if _in.iscoroutine(v): await v\n        if last:\n            v = eval(last, ns)\n            if _in.iscoroutine(v): v = await v\n            ns['_'] = v\n            lab_show.value(v, _emit)\n        lab_show.figures(_emit)\n    except BaseException as e:\n        lab_show.wrong(e, _emit)\n");
+      say({ready: py.runPython("sys.version.split()[0]")});
+    } else if (d.do === "file") { const p = "/home/work/" + d.name; py.FS.mkdirTree(p.slice(0, p.lastIndexOf("/"))); py.FS.writeFile(p, new Uint8Array(d.data)); say({put: d.name}); }
+    else if (d.do === "take") { say({took: d.name, data: py.FS.readFile("/home/work/" + d.name)}); }
+    else if (d.do === "run") {
+      const t0 = performance.now(), lock = py.lockfile.packages, by = {}; for (const [k, p] of Object.entries(lock)) for (const i of p.imports || []) by[i] ||= k;
+      let names = []; try { py.globals.set("_c", d.code); names = py.runPython("import pyodide.code as _pc\n_pc.find_imports(lab_show.tidy(_c)[0])").toJs(); } catch { /* the error of the code is told when it runs */ }
+      if (/\.(?:to_|read_)excel\(/.test(d.code)) names.push("openpyxl");
+      const all = new Set(), add = k => { if (!lock[k] || all.has(k)) return; all.add(k); lock[k].depends.forEach(x => add(x.toLowerCase())); }; names.map(n => by[n]).filter(Boolean).forEach(add);
+      const lack = [...all].filter(k => !have.has(lock[k].file_name) && !py.loadedPackages[lock[k].name]); if (lack.length) { say({need: names.filter(n => by[n] && [by[n]].some(k => lack.includes(k) || lock[k].depends.some(x => lack.includes(x)))), files: lack}); return say({done: true, took: 0, files: [], held: true}); }
+      if (all.size) await py.loadPackage([...all], {messageCallback: () => {}, errorCallback: t => say({err: t + "\n"})});
+      const old = JSON.parse(py.runPython("_json.dumps(lab_show.listed())")); await py.globals.get("_run")(d.code, d.n); const now = JSON.parse(py.runPython("sys.stdout.flush()\n_json.dumps(lab_show.listed())"));
+      say({done: true, took: Math.round((performance.now() - t0) / 10) / 100, files: Object.entries(now).filter(([k, v]) => String(old[k]) !== String(v)).slice(0, 60).map(([k, v]) => ({name: k, size: v[0]}))});
+    }
+  } catch (e) { say({error: String(e.message || e).slice(-3000), name: "Room", fatal: d.do === "open"}); if (d.do === "run") say({done: true, took: 0, files: []}); }
+};
+</script>
+<script>
+const w = new Worker(URL.createObjectURL(new Blob([document.getElementById("work").textContent], {type: "text/javascript"})));
+w.onmessage = e => parent.postMessage({room: e.data}, "*"); w.onerror = e => parent.postMessage({room: {error: "The room could not be opened. " + (e.message || ""), fatal: true}}, "*");
+addEventListener("message", e => { if (e.source === parent) w.postMessage(e.data); });
+parent.postMessage({room: {here: true}}, "*");
+</script>
+</body></html>

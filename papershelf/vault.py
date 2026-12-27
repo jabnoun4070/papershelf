@@ -15,9 +15,9 @@ import zipfile
 from datetime import date, datetime
 from pathlib import Path
 
-FILES = ("words.txt", "user.json", "fixes.json", "shelves.json", "me.json", "folders.json", "said.json", "spells.json", "recipes.json", "look.json", "templates.json", "reminders.json", "aide.json", "scholar.json", "mail.json", "pen.json", "journal.jsonl")
-FOLDERS = {"sheets": "*.json", "topics": "*.txt", "plugins": "*.py", "remade": "*.json", "writing": "*.json"}
-NAMES = {"pen.json": "your own words", "writing": "a text of yours", "mail.json": "your mail accounts, without their keys", "scholar.json": "the papers and subjects you follow", "templates.json": "your templates", "reminders.json": "your reminders", "aide.json": "what the spirit noticed", "recipes.json": "your recipes", "look.json": "your settings", "user.json": "your notes and tags", "fixes.json": "your corrections", "shelves.json": "your shelves", "me.json": "your details for forms", "folders.json": "your choice of folders", "said.json": "what the eyes read", "spells.json": "the books you made", "updates.json": "the settings of updates", "sheets": "an exercise sheet", "remade": "a rebuilt page"}
+FILES = ("words.txt", "user.json", "fixes.json", "shelves.json", "me.json", "folders.json", "said.json", "spells.json", "recipes.json", "look.json", "templates.json", "reminders.json", "aide.json", "scholar.json", "mail.json", "pen.json", "code.json", "hubs.json", "journal.jsonl")
+FOLDERS = {"sheets": "*.json", "topics": "*.txt", "plugins": "*.py", "remade": "*.json", "writing": "*.json", "code": "*.json"}
+NAMES = {"code.json": "how code runs", "hubs.json": "the programs you follow", "code": "a notebook of yours", "pen.json": "your own words", "writing": "a text of yours", "mail.json": "your mail accounts, without their keys", "scholar.json": "the papers and subjects you follow", "templates.json": "your templates", "reminders.json": "your reminders", "aide.json": "what the spirit noticed", "recipes.json": "your recipes", "look.json": "your settings", "user.json": "your notes and tags", "fixes.json": "your corrections", "shelves.json": "your shelves", "me.json": "your details for forms", "folders.json": "your choice of folders", "said.json": "what the eyes read", "spells.json": "the books you made", "updates.json": "the settings of updates", "sheets": "an exercise sheet", "remade": "a rebuilt page"}
 PLACE, DAMAGED = "copies", "damaged"
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}(?: \d{2}\.\d{2}\.\d{2} (?:yours|before))?\.zip$")
 MOST = 200_000_000
@@ -235,7 +235,7 @@ def restore(out: Path, name: str) -> int:
         with zipfile.ZipFile(out / PLACE / name) as z:
             if z.testzip():
                 raise ValueError("This copy is damaged. Choose another one.")
-            names = [n for n in z.namelist() if n in FILES and n != "journal.jsonl" or re.fullmatch(r"(sheets|topics|plugins|remade|writing)/[^/\\:]+", n) and ".." not in n]
+            names = [n for n in z.namelist() if n in FILES and n != "journal.jsonl" or re.fullmatch(r"(sheets|topics|plugins|remade|writing|code)/[^/\\:]+", n) and ".." not in n]
             data = {n: z.read(n) for n in names}
         copy(out, "before")
         for n, b in data.items():

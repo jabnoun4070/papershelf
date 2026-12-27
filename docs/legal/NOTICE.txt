@@ -51,5 +51,9 @@ The licence texts are in the folder of the program, beside each package. `OTHER 
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
 | [Qwen3.5](https://huggingface.co/Qwen) | Apache 2.0 |
+| [Pyodide](https://pyodide.org), the closed room | MPL 2.0 |
+| [Python](https://www.python.org), inside it | Python Software Foundation licence |
+| [NumPy](https://numpy.org), [pandas](https://pandas.pydata.org) and other packages for it | BSD, MIT and others; each package holds its licence |
+| [Matplotlib](https://matplotlib.org), for it | Matplotlib licence, based on that of Python |
 
 If you find a part that is missing here, or a wrong licence, please open an issue. It will be corrected.
