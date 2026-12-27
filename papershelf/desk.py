@@ -129,6 +129,25 @@ def shortcut() -> bool:
         return False
 
 
+def menu(on: bool | None = None) -> bool:
+    """“Papershelf: do something” under Send to, in the menu of the right mouse button. Give a value to change it."""
+    place = Path(os.environ.get("APPDATA", "")) / "Microsoft" / "Windows" / "SendTo"
+    if not WIN or not place.is_dir():
+        return False
+    link = place / "Papershelf quick tasks.lnk"
+    if on:
+        exe, *args = command()
+        q = lambda s: "'" + str(s).replace("'", "''") + "'"
+        script = f"$l=(New-Object -ComObject WScript.Shell).CreateShortcut({q(link)});$l.TargetPath={q(exe)};$l.Arguments={q(subprocess.list2cmdline([*args[:-1], 'do']))};$l.IconLocation={q(str(ICON) + ',0')};$l.Description='Convert, extract, analyse';$l.Save()"
+        try:
+            subprocess.run(["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass", "-Command", script], capture_output=True, timeout=60, creationflags=0x08000000)
+        except (OSError, subprocess.SubprocessError):
+            pass
+    elif on is False:
+        link.unlink(missing_ok=True)
+    return link.exists()
+
+
 class Desk:
     """The icon beside the clock and the key. `run` keeps the program alive until the reader quits."""
 
@@ -154,6 +173,14 @@ class Desk:
             self.last = time.monotonic()
             from .gate import address
             window(address(self.url, self.secret, "quick.html"), SMALL)
+
+    def menu(self, on=None):
+        return menu(on) if WIN else None
+
+    def tasks(self, files=()):
+        """The small window with the quick tasks, with some files already on the tray."""
+        from .gate import address
+        window(address(self.url, self.secret, "quick.html") + ("#do=" + ",".join(files)), SMALL)
 
     def quit(self):
         self.end.set()
@@ -195,7 +222,7 @@ class Desk:
         def menu(h):
             m, at = user.CreatePopupMenu(), w.POINT()
             on = startup()
-            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (0, None), (3, "Start with Windows"), (0, None), (4, "Quit Papershelf")):
+            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (5, "Quick tasks"), (0, None), (3, "Start with Windows"), (0, None), (4, "Quit Papershelf")):
                 user.AppendMenuW(m, 0x800 if not n else 0x8 if n == 3 and on else 0, n, t)
             user.GetCursorPos(ctypes.byref(at))
             user.SetForegroundWindow(h)
@@ -204,7 +231,7 @@ class Desk:
             if n == 3:
                 startup(not on)
             elif n:
-                {1: self.open, 2: self.search, 4: self.quit}[n]()
+                {1: self.open, 2: self.search, 4: self.quit, 5: self.tasks}[n]()
 
         def proc(h, msg, a, b):
             if msg == 0x0312:

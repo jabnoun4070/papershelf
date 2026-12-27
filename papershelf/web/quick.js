@@ -19,6 +19,15 @@ async function run() {
   group("File names", (a?.rows || []).map(r => ({id: r.id, name: r.name, path: r.dir.replace(/[\\/]$/, "") + (r.dir.includes("\\") ? "\\" : "/") + r.name, note: r.dir}))); group("Inside files", inside);
   out.replaceChildren(...(box.length ? box : [make("h2", "Nothing found. Try fewer words.")])); rows = next; mark(0);
 }
-q.addEventListener("input", run); addEventListener("keydown", e => { if (e.key === "ArrowDown") { e.preventDefault(); mark(at + 1); } else if (e.key === "ArrowUp") { e.preventDefault(); mark(at - 1); } else if (e.key === "Enter" && rows[at]) { e.preventDefault(); go(rows[at], e); } else if (e.key === "Escape") { q.value ? (q.value = "", run()) : gone(); } });
-q.focus();
+/* The second side of the window: tasks for a file. */
+let side = "find", ready = false;
+async function turn(to, files) {
+  side = to; for (const k of ["find", "do"]) { $(k).hidden = k !== to; $("t" + k).setAttribute("aria-selected", k === to); }
+  if (to === "find") return q.focus(); if (!ready) { ready = true; await Quick.mount($("do"), files || []); } else if (files) Quick.put(files); $("do").querySelector("button")?.focus({preventScroll: true});
+}
+$("tfind").onclick = () => turn("find"); $("tdo").onclick = () => turn("do");
+async function withIt(r) { try { await turn("do", await Quick.point([r.path])); } catch (e) { $("foot").textContent = typeof e === "string" ? e : "It could not be done."; turn("find"); } }
+const m = /^#do=([0-9a-f,]*)$/.exec(location.hash); if (m) Quick.take(m[1].split(",").filter(Boolean)).then(f => turn("do", f), () => turn("do"));
+q.addEventListener("input", run); addEventListener("keydown", e => { if (side === "do") { if (e.key === "Escape" && !e.target.matches("input")) gone(); return; } if (e.key === "Tab" && !e.shiftKey && e.target === q && !q.value) { e.preventDefault(); return void turn("do"); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "d" && rows[at]) { e.preventDefault(); return void withIt(rows[at]); } if (e.key === "ArrowDown") { e.preventDefault(); mark(at + 1); } else if (e.key === "ArrowUp") { e.preventDefault(); mark(at - 1); } else if (e.key === "Enter" && rows[at]) { e.preventDefault(); go(rows[at], e); } else if (e.key === "Escape") { q.value ? (q.value = "", run()) : gone(); } });
+if (!m) q.focus();
 })();

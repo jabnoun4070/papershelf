@@ -1,0 +1,26 @@
+/* The look of this library: its wood, light, books and metal on the shelves, and the colour of the plain pages. */
+"use strict";
+window.Look = (() => {
+const saved = () => { try { return JSON.parse(localStorage.getItem("papershelf-look")) || {}; } catch { return {}; } }, L = window.LOOK || saved();
+const WOODS = {walnut: {name: "Walnut", a: "#5a3018", b: "#3a1e10", room: "#140c08"}, oak: {name: "Light oak", a: "#a87c48", b: "#7a5530", room: "#1f140b", soft: 1}, cherry: {name: "Cherry", a: "#7a2f1c", b: "#4e1c12", room: "#180a07"}, ebony: {name: "Ebony", a: "#2b2421", b: "#191413", room: "#090706"}, white: {name: "Painted white", a: "#e4dfd4", b: "#c9c2b4", room: "#6d675c", soft: .3, pale: 1}, green: {name: "Painted green", a: "#2e5244", b: "#203a30", room: "#0b1511", soft: .45}, blue: {name: "Painted blue", a: "#2c4a6b", b: "#1e344d", room: "#0a121c", soft: .45}};
+const LIGHTS = {clock: {name: "As the hour"}, evening: {name: "Lamps in the evening", day: 0}, day: {name: "Bright day", day: 1, warm: [1, .93, .84], lamp: "#fff0dc", more: 1.12}, moon: {name: "Moonlight", day: 0, warm: [.62, .76, 1], lamp: "#a9c4ff", more: .92}};
+const BOOKS = {leather: {name: "Old leather"}, cloth: {name: "Plain cloth", tones: ["#7c4a3f", "#4e6b62", "#46607f", "#8a7146", "#6b5673", "#3e5a4a", "#8d5b4c", "#566173", "#6f6a4c"]}, bright: {name: "Bright", tones: ["#b3372c", "#1f7a63", "#2458a6", "#c1851b", "#7a3c93", "#2f8a3e", "#c24a77", "#17808c", "#d0601e"]}, night: {name: "Black and grey", tones: ["#1f2226", "#2b2f35", "#17191c", "#363a40", "#24282d", "#2f3338"]}, sand: {name: "Sand and stone", tones: ["#a89878", "#96866a", "#8c8474", "#b0a084", "#7f7666", "#9c8c74"]}};
+const METALS = {gold: {name: "Gold", ink: "#e3b45c", rod: "#c9933f", plate: ["#f0cd86", "#c8953f", "#8f6324"], edge: "#5a3a12", word: "#2a1606", bar: ["#e9c37a", "#bf8d3c"], line: "#d9ab59"}, silver: {name: "Silver", ink: "#d3dae0", rod: "#aeb8c0", plate: ["#f1f4f6", "#b4bec6", "#7a858e"], edge: "#454f57", word: "#1a2025", bar: ["#e6ecf0", "#a9b5be"], line: "#c3ced6"}, copper: {name: "Copper", ink: "#e39a72", rod: "#b8653c", plate: ["#f0b596", "#bd6a41", "#823f22"], edge: "#4e2412", word: "#2a0f05", bar: ["#eaa885", "#b6653d"], line: "#d98f68"}};
+const COLOURS = {sea: {name: "Sea", deep: "#0b5563", night: "#8fd0dc", table: "#dde6e8", back: "#13232a", sheet: "#1d3139", line: "#3a525b"}, forest: {name: "Forest", deep: "#28603f", night: "#9ad4b0", table: "#dfe8e0", back: "#14231a", sheet: "#1e3226", line: "#3b5445"}, wine: {name: "Wine", deep: "#7c2239", night: "#f0a9ba", table: "#ece1e3", back: "#28161b", sheet: "#382128", line: "#5d3d46"}, violet: {name: "Violet", deep: "#4c3a8c", night: "#c0b2f2", table: "#e5e2ee", back: "#1c1930", sheet: "#292541", line: "#48426a"}, stone: {name: "Stone", deep: "#3d4650", night: "#c5d0da", table: "#e4e6e8", back: "#1a1e22", sheet: "#272c31", line: "#454c54"}};
+const START = {wood: "walnut", light: "clock", books: "leather", metal: "gold", colour: "sea", scheme: "", spirit: true, size: 1}, now = {...START, ...L};
+const one = (all, k, d) => all[k] || all[d];
+/* The plain pages take their colour from a few names of the style sheet. */
+function pages(l = now) {
+  const c = one(COLOURS, l.colour, "sea"), r = document.documentElement.style, dark = l.scheme ? l.scheme === "dark" : matchMedia("(prefers-color-scheme:dark)").matches, set = l.colour !== "sea" || l.scheme;
+  for (const [k, v] of Object.entries(set ? dark ? {table: c.back, sheet: c.sheet, line: c.line, deep: c.night, "on-deep": c.back, ink: "#e6ebee", soft: "#a9b6bc", warn: "#ffb38a"} : {table: c.table, sheet: "#fcfdfc", line: "color-mix(in srgb," + c.deep + " 26%,#ffffff)", deep: c.deep, "on-deep": "#f7fafa", ink: "#14232a", soft: "#4f5f67", warn: "#8a3b12"} : {table: "", sheet: "", line: "", deep: "", "on-deep": "", ink: "", soft: "", warn: ""})) v ? r.setProperty("--" + k, v) : r.removeProperty("--" + k);
+  r.colorScheme = l.scheme || ""; r.fontSize = l.size && l.size !== 1 ? `${100 * l.size}%` : "";
+}
+if (!document.getElementById("scene")) { pages(); matchMedia("(prefers-color-scheme:dark)").addEventListener("change", () => pages()); }
+else { const m = one(METALS, now.metal, "gold"), w = one(WOODS, now.wood, "walnut"), r = document.documentElement.style; r.setProperty("--dark", w.room); r.setProperty("--brass", m.line); r.setProperty("--bar1", m.bar[0]); r.setProperty("--bar2", m.bar[1]); if (w.pale) document.documentElement.classList.add("pale"); }
+if (now.spirit === false) document.documentElement.classList.add("nospirit");
+if (now.name && window.LIBRARY) LIBRARY.name = now.name;
+async function keep(change) {
+  Object.assign(now, change); if (window.CAN_SAVE) { const r = await fetch("api/look", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({change})}); if (!r.ok) throw (await r.json().catch(() => ({}))).error || "It could not be saved."; } else try { localStorage.setItem("papershelf-look", JSON.stringify(now)); } catch { /* storage is off */ }
+}
+return {now, START, WOODS, LIGHTS, BOOKS, METALS, COLOURS, wood: one(WOODS, now.wood, "walnut"), light: one(LIGHTS, now.light, "clock"), books: one(BOOKS, now.books, "leather"), metal: one(METALS, now.metal, "gold"), pages, keep};
+})();

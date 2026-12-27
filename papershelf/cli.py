@@ -26,6 +26,15 @@ def main(argv=None):
     d.add_argument("--port", type=int, default=8765)
     d.add_argument("--hidden", action="store_true", help="start without showing the window")
     d.add_argument("--search", action="store_true", help="show the small search window")
+    q = sub.add_parser("do", help="open the quick tasks with these files: convert, extract, analyse")
+    q.add_argument("files", type=Path, nargs="*")
+    q.add_argument("--out", type=Path, default=Path.home() / "Papershelf")
+    q.add_argument("--port", type=int, default=8765)
+    q.set_defaults(folder=None, hidden=False, search=False)
+    c = sub.add_parser("convert", help="write a file in another format, without a library")
+    c.add_argument("file", type=Path)
+    c.add_argument("--to", default="docx", help="pdf, docx, pptx, tex, md, html, epub, txt, xlsx, csv, json or bib; several with commas")
+    c.add_argument("--out", type=Path, default=None, help="folder for the new files (default: beside the file)")
     k = sub.add_parser("quit", help="close the library that is open, also one of an earlier version")
     k.add_argument("--port", type=int, default=8765)
     sub.add_parser("shortcut", help="Windows: put Papershelf on the desktop and in the Start menu")
@@ -72,8 +81,10 @@ def main(argv=None):
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(errors="replace")
     a = ap.parse_args(argv)
-    if a.cmd == "app":
+    if a.cmd in ("app", "do"):
         return _app(a)
+    if a.cmd == "convert":
+        return _convert(a)
     if a.cmd == "quit":
         return _quit(a.port)
     if a.cmd == "shortcut":
@@ -134,7 +145,10 @@ def _app(a):
         sys.stdout = sys.stderr = _log(out)
     try:
         known = read_json(out / "source.json", {}).get("folder")
-        if url := _running(out, a.port):
+        files = [str(p.expanduser().resolve()) for p in getattr(a, "files", [])]
+        if (url := _running(out, a.port)) and a.cmd == "do":
+            return desk.window(address(url, key(out), "quick.html") + "#do=" + ",".join(_point(url, out, files) if files else []), desk.SMALL)
+        if url:
             return a.hidden or desk.window(address(url, key(out), "quick.html" if a.search else ""), desk.SMALL if a.search else None)
         folder = a.folder or (Path(known) if known else _choose())
         if not folder:
@@ -150,7 +164,9 @@ def _app(a):
         d = srv.desk = desk.Desk(f"http://127.0.0.1:{srv.server_address[1]}/", srv.gate.key)
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         print(f"Library open at {d.url}", flush=True)
-        if not a.hidden:
+        if a.cmd == "do":
+            d.tasks([f["file"] for f in srv.tray.point(files)])
+        elif not a.hidden:
             d.search() if a.search else d.open()
         d.run()
         srv.shutdown()
@@ -159,6 +175,40 @@ def _app(a):
     except (Exception, SystemExit) as e:
         traceback.print_exc()
         desk.tell(f"Papershelf could not start: {e}\n\nDetails are in {out / 'papershelf.log'}")
+
+
+def _point(url, out, files) -> list[str]:
+    """Tell the open library which files are meant. Only their places are sent."""
+    import json
+    import urllib.request
+    ask = urllib.request.Request(url + "api/quick", json.dumps({"do": "point", "paths": files}).encode(), {"Content-Type": "application/json", **_known(out)})
+    with urllib.request.urlopen(ask, timeout=60) as r:
+        return [f["file"] for f in json.load(r)["files"]]
+
+
+def _convert(a):
+    from . import parts, receipt, write
+    from .spells import safe
+    d = parts.read(a.file)
+    folder = a.out or a.file.resolve().parent
+    folder.mkdir(parents=True, exist_ok=True)
+    for to in a.to.split(","):
+        if to not in write.FORMATS:
+            sys.exit(f"Unknown format: {to}. Known: {', '.join(write.FORMATS)}.")
+        end = write.ending(d, to)
+        p = folder / f"{safe(a.file.stem)}{f' ({write.FORMATS[to][1]})' if end == '.zip' else ''}{end}"
+        if p.exists():
+            sys.exit(f"{p} exists already. Nothing is replaced.")
+        try:
+            notes = write.FORMATS[to][2](d, p, source=a.file)
+        except ValueError as e:
+            print(f"{to}: {e}")
+            continue
+        r = receipt.check(d, p, to)
+        kept = f"{100 * r['words'][0] / max(1, r['words'][1]):.1f}% of the words" if r.get("words") else ""
+        print(f"{p}\n  kept: " + ", ".join(x for x in [kept, *(f"{r[k][0]} of {r[k][1]} {k}" for k in ("tables", "figures", "equations", "references", "links") if r.get(k))] if x))
+        for n in [*notes, *r["notes"]]:
+            print(f"  {n}")
 
 
 def _after(seconds, fn):

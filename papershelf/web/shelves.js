@@ -36,7 +36,7 @@ function readLibrary() {
     b.a = b.by.length > 2 ? `${b.by[0]} and others` : b.by.join(" and "); const n = (b.by[0] || "").split(/\s+/); b.sort = /^(Ibn|Al-|El-)/i.test(b.by[0] || "") ? b.by[0] : n[n.length - 1];
     b.paper = b.k === "Research paper" && !b.cover && r() < .3;  // some papers in pale vellum, the others in the colour of their subject
      b.h = b.paper ? 2.5 + r() * .15 : 2.05 + r() * .72; b.d = b.h * Math.min(.85, Math.max(.62, b.size[0] / b.size[1])); b.w = .25 + Math.min(b.p, 900) / 1650;
-    b.tone = b.cover || (b.paper ? ["#c9b58c", "#bfa979", "#d3c29c"][Math.floor(r() * 3)] : LEATHER[names.indexOf(b.s) % LEATHER.length][Math.floor(r() * 3)]);
+    const own = Look.books.tones; b.tone = own && !b.paper ? "#" + new THREE.Color(own[Math.max(0, names.indexOf(b.s)) % own.length]).offsetHSL(0, 0, (r() - .5) * .07).getHexString() : b.cover || (b.paper ? ["#c9b58c", "#bfa979", "#d3c29c"][Math.floor(r() * 3)] : LEATHER[names.indexOf(b.s) % LEATHER.length][Math.floor(r() * 3)]);
     const sp = b.sealed ? "sealed" : SPECIAL[b.k]; if (sp) { b.special = sp; b.tone = SKIN[sp][Math.floor(r() * SKIN[sp].length)]; }
     b.dark = light(b.tone) > .5; b.style = sp ? 4 : b.paper ? 3 : Math.floor(r() * 3);
     b.bag = words([b.t, b.t, b.by.join(" "), b.s, b.k, b.y || "", b.tags.join(" "), (p.keywords || []).join(" "), (p.suggested || []).join(" "), p.abstract].join(" ")).map(stem); return b;
@@ -50,7 +50,7 @@ readLibrary();
 const COLS = 16, ROWS = 4, CW = 128, CH = 512, SHEET = 62;
 let P, M, sheets = [];
 function gold(draw) {
-  P.fillStyle = P.strokeStyle = "#e3b45c"; draw(P);
+  P.fillStyle = P.strokeStyle = Look.metal.ink; draw(P);
   M.fillStyle = M.strokeStyle = "rgb(0,84,255)"; draw(M);
 }
 function fit(ctx, text, max, size, font, min = 11) {
@@ -188,7 +188,7 @@ const keeps = grade === 3, renderer = new THREE.WebGLRenderer({ canvas: $("scene
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.08;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = grade ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap; renderer.shadowMap.autoUpdate = false;
-let reflection = null; const scene = new THREE.Scene(); scene.background = new THREE.Color("#140c08"); scene.fog = new THREE.Fog("#140c08", 15, 30);
+let reflection = null; const scene = new THREE.Scene(); scene.background = new THREE.Color(Look.wood.room); scene.fog = new THREE.Fog(Look.wood.room, 15, 30);
 const FOV = 32, camera = new THREE.PerspectiveCamera(FOV, 1, .1, 60), TAN = Math.tan(FOV * Math.PI / 360);
 
 { // what the gold reflects: a dark room with a few warm lamps and a window
@@ -199,17 +199,17 @@ const FOV = 32, camera = new THREE.PerspectiveCamera(FOV, 1, .1, 60), TAN = Math
 function woodTexture(w, h, base, seed) {
   const c = canvas(w, h), g = c.getContext("2d"), r = rng(seed); g.fillStyle = base; g.fillRect(0, 0, w, h);
   for (let i = 0; i < 170; i++) {
-    const y = r() * h, a = r() * 9, f = 1 + r() * 3, p = r() * 6; g.strokeStyle = r() < .6 ? `rgba(18,7,2,${.08 + r() * .3})` : `rgba(210,130,70,${r() * .13})`; g.lineWidth = .5 + r() * 2.4;
+    const y = r() * h, a = r() * 9, f = 1 + r() * 3, p = r() * 6; g.strokeStyle = r() < .6 ? `rgba(18,7,2,${(.08 + r() * .3) * (Look.wood.soft || 1)})` : `rgba(210,130,70,${r() * .13 * (Look.wood.soft || 1)})`; g.lineWidth = .5 + r() * 2.4;
     g.beginPath(); for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x / w * f * 6.283 + p) * a); g.stroke();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; return near(t);
 }
-const woodA = woodTexture(1024, 256, "#5a3018", "shelf"), woodB = woodTexture(1024, 512, "#3a1e10", "back");
+const woodA = woodTexture(1024, 256, Look.wood.a, "shelf"), woodB = woodTexture(1024, 512, Look.wood.b, "back");
 const wood = new THREE.MeshStandardMaterial({ map: woodA, roughness: .5, bumpMap: woodA, bumpScale: 1.2 });
 const dark = new THREE.MeshStandardMaterial({ map: woodB, roughness: .72 });
-const brass = new THREE.MeshStandardMaterial({ color: "#c9933f", metalness: 1, roughness: .3 });
+const brass = new THREE.MeshStandardMaterial({ color: Look.metal.rod, metalness: 1, roughness: .3 });
 const hall = new THREE.Group(); scene.add(hall);
-const lamp = new THREE.SpotLight("#ffd29a", 330, 30, .82, .75, 1.7); lamp.castShadow = true; lamp.shadow.mapSize.setScalar(innerWidth < 700 ? 1024 : 1536); lamp.shadow.bias = -.0006; lamp.shadow.normalBias = .02; lamp.shadow.radius = 5;
+const lamp = new THREE.SpotLight(Look.light.lamp || "#ffd29a", 330, 30, .82, .75, 1.7); lamp.castShadow = true; lamp.shadow.mapSize.setScalar(innerWidth < 700 ? 1024 : 1536); lamp.shadow.bias = -.0006; lamp.shadow.normalBias = .02; lamp.shadow.radius = 5;
 const moon = new THREE.DirectionalLight("#86a8e0", .55), glow = new THREE.HemisphereLight("#ffdcae", "#2a140a", .75);
 scene.add(lamp, lamp.target, moon, moon.target, glow);
 
@@ -286,9 +286,9 @@ function buildRoom() {
   box(W + .8, STEP - .3, .3, 0, rowY(rowsN) + STEP / 2 - .1 - STEP, 0, wood, [W / 7, 1]).visible = false;
 }
 function plateTexture(text, w) {
-  const n = Math.round(w / 1.75 * 512), c = canvas(n, 96), g = c.getContext("2d"), k = g.createLinearGradient(0, 0, 0, 96); k.addColorStop(0, "#f0cd86"); k.addColorStop(.5, "#c8953f"); k.addColorStop(1, "#8f6324");
-  g.fillStyle = k; g.fillRect(0, 0, n, 96); g.strokeStyle = "#5a3a12"; g.lineWidth = 3; g.strokeRect(8, 8, n - 16, 80);
-  g.fillStyle = "#2a1606"; g.textAlign = "center"; g.textBaseline = "middle"; fit(g, text, n - 72, 54, 700); g.fillText(text, n / 2, 51);
+  const n = Math.round(w / 1.75 * 512), c = canvas(n, 96), g = c.getContext("2d"), k = g.createLinearGradient(0, 0, 0, 96); k.addColorStop(0, Look.metal.plate[0]); k.addColorStop(.5, Look.metal.plate[1]); k.addColorStop(1, Look.metal.plate[2]); text = T(text);
+  g.fillStyle = k; g.fillRect(0, 0, n, 96); g.strokeStyle = Look.metal.edge; g.lineWidth = 3; g.strokeRect(8, 8, n - 16, 80);
+  g.fillStyle = Look.metal.word; g.textAlign = "center"; g.textBaseline = "middle"; fit(g, text, n - 72, 54, 700); g.fillText(text, n / 2, 51);
   for (const x of [22, n - 22]) { g.beginPath(); g.arc(x, 48, 5, 0, 7); g.fill(); }
   return tex(c, true);
 }
@@ -717,7 +717,7 @@ function lightWicks() {
 }
 /* Daylight follows the clock of the computer. */
 function daylight(hour = new Date().getHours() + new Date().getMinutes() / 60) {
-  const d = Math.max(0, Math.sin((hour - 6.5) / 13 * Math.PI)) * (hour > 6.5 && hour < 19.5 ? 1 : 0); glow.color.set("#ffdcae").lerp(new THREE.Color("#fff4e2"), d); glow.intensity = (grade === 2 ? 1.9 : .75) * (1 + .4 * d); moon.color.set("#86a8e0").lerp(new THREE.Color("#fff0d6"), d); moon.intensity = .55 + .9 * d; near3.day.value = d; renderer.toneMappingExposure = 1.04 + .16 * d; dirty();
+  let d = Math.max(0, Math.sin((hour - 6.5) / 13 * Math.PI)) * (hour > 6.5 && hour < 19.5 ? 1 : 0); if (Look.light.day != null) d = Look.light.day; near3.warm.value.set(...(Look.light.warm || [1, .79, .58])); near3.more.value = (Look.light.more || 1) * (Look.wood.pale ? .86 : 1); glow.color.set("#ffdcae").lerp(new THREE.Color("#fff4e2"), d); glow.intensity = (grade === 2 ? 1.9 : .75) * (1 + .4 * d); moon.color.set("#86a8e0").lerp(new THREE.Color("#fff0d6"), d); moon.intensity = .55 + .9 * d; near3.day.value = d; renderer.toneMappingExposure = 1.04 + .16 * d; if (Look.wood.pale) renderer.toneMappingExposure *= .8; if (Look.light.warm && Look.light.day === 0) glow.color.set("#9db6e6"); dirty();
 }
 setInterval(() => daylight(), 6e5);
 
@@ -790,15 +790,15 @@ let moving = false, stopped = 0, drawn = 0, clock = 0, frames = 0, slow = [];
 const ratio = () => Math.min(devicePixelRatio, innerWidth < 700 ? 2 : GRADES[grade].sharp) * pinch;      // the same when books move and when they stand, so nothing blurs
 let pinch = learned.pinch || 1; const plain3d = new WeakMap();
 /* Light for the lightest shelves: worked out for each corner, with the dark of the shelf above and behind. */
-const near3 = { lampAt: { value: V(0, 0, 0) }, day: { value: 0 }, step: { value: STEP } };
+const near3 = { lampAt: { value: V(0, 0, 0) }, day: { value: 0 }, warm: { value: V(1, .79, .58) }, more: { value: 1 }, step: { value: STEP } };
 function plainly(s) {
   Object.assign(s.uniforms, near3);
-  s.vertexShader = `varying vec2 vP; varying vec3 vLit; uniform mat3 mapTransform; uniform vec3 lampAt; uniform float day, step;
+  s.vertexShader = `varying vec2 vP; varying vec3 vLit; uniform mat3 mapTransform; uniform vec3 lampAt, warm; uniform float day, step, more;
 void main() {
   vec4 w = modelMatrix * vec4(position, 1.); vec3 n = normalize(mat3(modelMatrix) * normal), l = lampAt - w.xyz; float far = length(l); l /= far;
   float cone = smoothstep(.62, .97, dot(l, normalize(lampAt - vec3(.4, lampAt.y - 4.7, -.6)))), out1 = smoothstep(.05, .9, w.z), up = fract(w.y / step + .002);
   float shade = mix(mix(.2, 1., smoothstep(-2.3, .05, w.z)) * (1. - .42 * smoothstep(.45, .95, up)), 1., out1);
-  vLit = (mix(vec3(.17, .1, .07), vec3(.62, .5, .38), n.y * .5 + .5) * (.8 + .5 * day) + vec3(1., .79, .58) * 2.25 * max(dot(n, l), 0.) * cone * min(1.15, pow(9.5 / far, 1.7)) * mix(1., .55, smoothstep(1.5, 5., w.z))) * shade;
+  vLit = (mix(vec3(.17, .1, .07), vec3(.62, .5, .38), n.y * .5 + .5) * (.8 + .5 * day) + warm * 2.25 * max(dot(n, l), 0.) * cone * min(1.15, pow(9.5 / far, 1.7)) * mix(1., .55, smoothstep(1.5, 5., w.z))) * shade * more;
   vP = vec2(0.);
 #ifdef USE_MAP
   vP = (mapTransform * vec3(uv, 1.)).xy;

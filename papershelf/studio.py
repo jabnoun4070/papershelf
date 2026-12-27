@@ -211,14 +211,22 @@ def print_key(out, sid) -> Path:
 # ---------- from the page of the program to a PDF ----------
 def to_pdf(out: Path, data: dict, target: Path, title="") -> None:
     """The browser of this computer prints the same page the reader edits, so both look alike."""
-    from .desk import browser
-    exe = browser()
-    if not exe:
-        raise ValueError("No Edge, Chrome or Brave was found to make the PDF. Use “Print” and choose “Save as PDF”.")
     page = out / f"print-{target.stat().st_ino if target.exists() else int(time.time() * 1000):x}.html"
     base = (out / "paper.html").read_text(encoding="utf-8")
     raw = json.dumps({**data, "title": title}, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", " ").replace("\u2029", " ")
     page.write_text(base.replace("<!--data-->", f"<script>window.DATA={raw}</script>"), encoding="utf-8")
+    try:
+        print_page(page, target)
+    finally:
+        page.unlink(missing_ok=True)
+
+
+def print_page(page: Path, target: Path) -> None:
+    """A page of this computer printed by its own browser, without showing a window."""
+    from .desk import browser
+    exe = browser()
+    if not exe:
+        raise ValueError("No Edge, Chrome or Brave was found to make the PDF. Use “Print” and choose “Save as PDF”.")
     own = tempfile.mkdtemp(prefix="papershelf-print-")
     pdf = Path(own) / "page.pdf"
     ask = [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--allow-file-access-from-files", f"--user-data-dir={Path(own) / 'browser'}", "--no-pdf-header-footer", "--virtual-time-budget=15000", f"--print-to-pdf={pdf}", page.resolve().as_uri()]
@@ -241,7 +249,6 @@ def to_pdf(out: Path, data: dict, target: Path, title="") -> None:
     except subprocess.TimeoutExpired as e:
         raise ValueError("The browser took too long to make the PDF. Try again.") from e
     finally:
-        page.unlink(missing_ok=True)
         shutil.rmtree(own, ignore_errors=True)
 
 

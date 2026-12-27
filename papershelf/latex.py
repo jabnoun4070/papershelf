@@ -108,8 +108,8 @@ def _runs(line):
     return out
 
 
-def rich(lines, lost: Counter) -> str:
-    """LaTeX for some printed lines."""
+def marked(lines) -> tuple[list, list]:
+    """The words of some printed lines with their look, and which of them are formulas."""
     toks = []
     for n, a in enumerate(lines):
         r = _runs(a)
@@ -141,29 +141,40 @@ def rich(lines, lost: Counter) -> str:
         t = toks[k]
         if not flags[k] and t[1] != "c" and flags[k - 1] and not re.search(r"^\[\d|\d\][.,;]?$", t[0]) and re.fullmatch(r"[=+<>/()\[\]\d.,|:−\-]+", t[0]) and (flags[k + 1] or re.fullmatch(r"[=+<>/]+|[()\[\]|]+", t[0]) and not t[3]):
             flags[k] = True
+    return toks, flags
+
+
+def formula(toks, flags, k, lost) -> tuple[str, int]:
+    """LaTeX for the formula that starts at word k, and where it ends."""
+    f, first, used = "", True, set()     # used: what the current letter already carries
+    while k < len(toks) and flags[k]:
+        t, look, level, sp, _ = toks[k]
+        part = _math(t, lost)
+        if look != "m" and re.fullmatch(r"[A-Za-z]{2,}", t):
+            part = r"\mathrm{" + part + "}"
+        if level != "=":
+            if first or level in used:
+                f, used = f + "{}", set()
+            used.add(level)
+            part = f"{level}{{{part.strip()}}}"
+        elif part.strip():
+            used = {"^"} if t.endswith(("′", "'", "’")) else set()
+        f += (" " if sp and not first else "") + part
+        first = False
+        k += 1
+    return re.sub(r"\s+", " ", f).strip(), k
+
+
+def rich(lines, lost: Counter) -> str:
+    """LaTeX for some printed lines."""
+    toks, flags = marked(lines)
     out, k = "", 0
     while k < len(toks):
         t, look, level, space, bold = toks[k]
         if space:
             out += " "
         if flags[k]:
-            f, first, used = "", True, set()     # used: what the current letter already carries
-            while k < len(toks) and flags[k]:
-                t, look, level, sp, _ = toks[k]
-                part = _math(t, lost)
-                if look != "m" and re.fullmatch(r"[A-Za-z]{2,}", t):
-                    part = r"\mathrm{" + part + "}"
-                if level != "=":
-                    if first or level in used:
-                        f, used = f + "{}", set()
-                    used.add(level)
-                    part = f"{level}{{{part.strip()}}}"
-                elif part.strip():
-                    used = {"^"} if t.endswith(("′", "'", "’")) else set()
-                f += (" " if sp and not first else "") + part
-                first = False
-                k += 1
-            f = re.sub(r"\s+", " ", f).strip()
+            f, k = formula(toks, flags, k, lost)
             tail = re.search(r"[.,;:]+$", f)
             if tail and not f.endswith("\\" + tail[0]):
                 f = f[:tail.start()].strip()
@@ -721,9 +732,12 @@ class Exporter:
         note = "" if sure else f"% The cells were also read: replace the next line by {cells} after checking them.\n"
         return f"{head}\\caption{{{cap}}}\n{note}" + (f"\\iftablepictures\n{pic}\n\\else\n{cells}\n\\fi\n" if sure else pic + "\n") + end
 
+    def _cell(self, t):
+        return esc(t, self.lost)
+
     def _tabular(self, rows, spans=(), head=1):
         n = max(len(r) for r in rows)
-        rows = [[esc(c, self.lost) for c in r] + [""] * (n - len(r)) for r in rows]
+        rows = [[self._cell(c) for c in r] + [""] * (n - len(r)) for r in rows]
         num = [sum(bool(re.fullmatch(r"[\d.,%±\-–$\\ ]*\d[\d.,%±\-–$\\ ]*", r[k])) for r in rows[head:]) > .6 * max(1, len(rows) - head) for k in range(n)]
         first = {(s[0], s[1]): s for s in spans if s[2] * s[3] > 1}
         under = {(r, c): s for s in first.values() for r in range(s[0], s[0] + s[2]) for c in range(s[1], s[1] + s[3]) if (r, c) != (s[0], s[1])}

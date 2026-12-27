@@ -143,6 +143,7 @@ def process(args) -> dict:
     path, folder, pid, lang, use_ocr, *more = args
     path, folder = Path(path), Path(folder)
     name, kind = (more[0], Kind(*more[1])) if more else (path.name, identify(path))
+    free = len(more) > 2 and bool(more[2])      # the reader gave this very file to the quick panel, so nothing is sealed
     work = folder.with_name(folder.name + ".tmp")
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
@@ -185,7 +186,7 @@ def process(args) -> dict:
         if (work / "readable.pdf").exists():
             (work / "source.pdf").unlink(missing_ok=True)
         words = " ".join(x[4] for t in data["passages"] for x in t["l"])
-        why = guard.private(f"{info.get('seen', '')} {body or words}"[:400_000], kind.family == "picture", kind.family in ("code", "notebook", "settings", "table", "json", "sheet"))
+        why = "" if free else guard.private(f"{info.get('seen', '')} {body or words}"[:400_000], kind.family == "picture", kind.family in ("code", "notebook", "settings", "table", "json", "sheet"))
         if why:
             _seal(meta, data, why, work)
             body = ""

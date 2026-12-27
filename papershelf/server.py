@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, bundles, cutout, disk, eyes, fixes, formulas, geometry, keeper, living, meaning, moves, order, phone, power, report, sheet, sheets, spells, spirit, stage, studio, update, vault
+from . import __version__, bundles, cutout, disk, eyes, fixes, formulas, geometry, keeper, living, meaning, moves, order, phone, power, report, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -120,6 +120,19 @@ def save_file(watcher, name: str, size: int, stream) -> str:
     return target.name
 
 
+LOOKS = {"wood": ("walnut", "oak", "cherry", "ebony", "white", "green", "blue"), "light": ("clock", "evening", "day", "moon"), "books": ("leather", "cloth", "bright", "night", "sand"), "metal": ("gold", "silver", "copper"), "colour": ("sea", "forest", "wine", "violet", "stone"), "scheme": ("", "light", "dark")}
+
+
+def _languages(out: Path) -> dict:
+    """The languages the reader added."""
+    got = {}
+    for f in sorted((out / "languages").glob("*.json")) if (out / "languages").is_dir() else []:
+        d = read_json(f, {})
+        if isinstance(d.get("of"), dict):
+            got[f.stem] = {"name": str(d.get("name") or f.stem)[:40], "dir": "rtl" if d.get("dir") == "rtl" else "ltr", "of": d["of"]}
+    return got
+
+
 class Handler(SimpleHTTPRequestHandler):
     def __init__(self, *a, out: Path, user: Path, watcher=None, exports=None, **k):
         self.out, self.user, self.watcher, self.exports = out, user, watcher, exports
@@ -209,6 +222,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(power.about())
         if path == "/api/care":
             return self._json(self._care_state())
+        if path == "/api/quick":
+            return self._json(self._quick_state())
+        if m := re.fullmatch(r"/api/quick/([0-9a-f]{10})", path):
+            try:
+                return self._json(self.server.tray.job(m[1]))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
+        if m := re.fullmatch(r"/quick/([0-9a-f]{10})/(?:all|(\d{1,4})/(\d{1,5}))", path):
+            try:
+                return self._file(self.server.tray.result(m[1], m[2], m[3]) if m[2] else self.server.tray.all(m[1]))
+            except ValueError:
+                return self._send(404, b"{}")
         if path.startswith("/copies/"):
             name = urllib.parse.unquote(path[8:])
             p = self.out / vault.PLACE / name
@@ -231,7 +256,10 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/data/user.js":
             data = json.dumps(read_json(self.user, {}), ensure_ascii=False).replace("<", "\\u003c")
             mine = json.dumps(fixes.everything(self.out), ensure_ascii=False).replace("<", "\\u003c")
-            return self._send(200, f"window.USER={data};window.FIXED={mine};window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
+            look = json.dumps(vault.load(self.out / "look.json", {}), ensure_ascii=False).replace("<", "\\u003c")
+            own = _languages(self.out)
+            langs = f"window.OWNLANGS={json.dumps(own, ensure_ascii=False)};".replace("<", "\\u003c") if own else ""
+            return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
         m = PAGE.match(path)
         if m:
             with LOCK:
@@ -784,6 +812,99 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": str(e)}, 400)
         return self._json(WORK.state)
 
+    # ------------------------------------------------------------ the quick panel
+
+    def _quick_state(self):
+        from .write import FORMATS
+        t = self.server.tray
+        return {"jobs": t.jobs(), "recipes": t.recipes(), "ready": tray.READY, "eyes": eyes.ready(), "formats": {k: v[1] for k, v in FORMATS.items()}, "menu": self.server.desk.menu() if self.server.desk else None, "key": self.server.desk.key if self.server.desk else ""}
+
+    def _quick_take(self):
+        """A file for the panel only. It does not enter the library."""
+        name, size = clean_file_name(urllib.parse.unquote(self.headers.get("X-Name") or ""))[-150:], int(self.headers.get("Content-Length") or 0)
+        if not name or not 0 < size <= MAX_FILE:
+            self.close_connection = True
+            return self._json({"error": f"{name or 'This file'} is empty or too large."}, 400)
+        try:
+            return self._json(self.server.tray.take(name, size, self.rfile))
+        except OSError:
+            self.close_connection = True
+            return self._json({"error": f"{name} could not be taken."}, 500)
+
+    def _quick(self, d):
+        t, do = self.server.tray, d.get("do")
+        try:
+            if do == "start":
+                return self._json(t.start(d.get("inputs"), d.get("steps"), d.get("name") or ""))
+            if do == "about":
+                return self._json({"files": [t.about({"file": str(i)}) for i in list(d.get("files") or [])[:tray.MOST]]})
+            if do == "point":
+                return self._json({"files": t.point(moves._list(d.get("paths")))})
+            if do in ("stop", "drop"):
+                getattr(t, do)(str(d.get("id")))
+                return self._json({"jobs": t.jobs()})
+            if do in ("keep", "forget"):
+                return self._json({"recipes": t.keep(d.get("name"), d.get("steps")) if do == "keep" else t.forget(str(d.get("id")))})
+            if do == "menu":
+                if not self.server.desk:
+                    raise ValueError("The right-click menu needs the Papershelf program on Windows.")
+                return self._json({"menu": self.server.desk.menu(bool(d.get("on")))})
+            p = t.result(str(d.get("id")), d.get("item"), d.get("k")) if do != "folder" else None
+            if do == "open":
+                moves.open_file(p)
+                return self._json({"ok": True})
+            if do == "show":
+                return self._reveal(p)
+            if do == "folder":
+                t.job(str(d.get("id")))
+                return self._reveal(t.root / "jobs" / str(d["id"]) / "files")
+            if do == "text":
+                if p.stat().st_size > 3_000_000 or p.suffix.lower() not in (".txt", ".md", ".json", ".bib", ".ris", ".csv", ".tex", ".html", ".jsonl"):
+                    raise ValueError("This file is too large to copy as text.")
+                return self._json({"text": p.read_text(encoding="utf-8-sig")})
+            if do == "again":                   # a result becomes the next file on the tray
+                return self._json({"files": t.point([str(p)])})
+            if do == "shelve":
+                if not self.watcher or not self.watcher.folder.is_dir():
+                    raise ValueError("Your folder was not found, so the file has no place to go.")
+                to = spells.fresh(self.watcher.folder / "Made with Papershelf", p.name)
+                shutil.copyfile(p, to)
+                self.watcher.wake.set()
+                return self._json({"say": f"{to.name} is in your folder, in “Made with Papershelf”. It comes on the shelves in a moment."})
+        except (ValueError, moves.Refused) as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json({"error": "This request is unknown."}, 400)
+
+    def _look(self, d):
+        """The language, the name and the colours of this library."""
+        if isinstance(d.get("language"), dict):
+            v = d["language"]
+            code, of = str(v.get("code") or "").lower(), v.get("of")
+            if not re.fullmatch(r"[a-z]{2,3}(?:-[a-z]{2,4})?", code) or code in ("en", "fr", "ar") or not isinstance(of, dict) or not any(isinstance(x, str) and x for x in of.values()):
+                return self._json({"error": "This is not a language file. It needs a code such as es, a name, and texts with their translation."}, 400)
+            (self.out / "languages").mkdir(exist_ok=True)
+            write_json(self.out / "languages" / f"{code}.json", {"name": str(v.get("name") or code)[:40], "dir": "rtl" if v.get("dir") == "rtl" else "ltr", "of": {str(a)[:900]: str(b)[:1500] for a, b in list(of.items())[:6000] if isinstance(b, str) and b}})
+            return self._json({"code": code})
+        if d.get("forget"):
+            code = str(d["forget"])
+            if re.fullmatch(r"[a-z-]{2,8}", code):
+                (self.out / "languages" / f"{code}.json").unlink(missing_ok=True)
+            return self._json({"ok": True})
+        c = d.get("change")
+        if not isinstance(c, dict):
+            raise ValueError
+        with LOCK:
+            now = vault.load(self.out / "look.json", {})
+            for k, v in c.items():
+                if k in LOOKS and v in LOOKS[k] or k == "spirit" and isinstance(v, bool) or k == "size" and str(v) in ("1", "1.12", "1.25"):
+                    now[k] = float(v) if k == "size" else v
+                elif k == "name":
+                    now[k] = " ".join(str(v).split())[:60]
+                elif k == "lang" and (not v or re.fullmatch(r"[a-z]{2,3}(?:-[a-z]{2,4})?", str(v))):
+                    now[k] = v
+            vault.save(self.out / "look.json", now)
+        return self._json(now)
+
     def _power(self, d):
         """How hard each part may work."""
         try:
@@ -914,10 +1035,12 @@ class Handler(SimpleHTTPRequestHandler):
         # Browsers do not let another website send these types without asking first.
         if self.path == "/api/add" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._add()
+        if self.path == "/api/quick/take" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
+            return self._quick_take()
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -936,6 +1059,10 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._phone(d)
             if self.path == "/api/care":
                 return self._care(d)
+            if self.path == "/api/quick":
+                return self._quick(d)
+            if self.path == "/api/look":
+                return self._look(d)
             if self.path == "/api/power":
                 return self._power(d)
             if self.path == "/api/show":
@@ -1010,4 +1137,5 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.hands = moves.Hands(out, allowed)
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
     srv.phones = phone.Phones(out, watcher, WORK)
+    srv.tray = tray.Tray(out)
     return srv

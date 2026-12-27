@@ -30,7 +30,7 @@
 <main>
   <h1></h1>
   <div id="sort" role="group" aria-label="Arrange the shelves"></div>
-  <div id="side"><select id="room" aria-label="Room" hidden></select><button id="add" hidden>Add files</button><button id="bind">Bindery</button><button id="spells">Spells</button><a href="list.html#/today" id="report">Today</a><button id="listbtn" aria-expanded="false" aria-controls="list">Books</button><a href="list.html">Plain list</a></div>
+  <div id="side"><select id="room" aria-label="Room" hidden></select><button id="add" hidden>Add files</button><button id="bind">Bindery</button><button id="spells">Spells</button><a href="list.html#/today" id="report">Today</a><button id="listbtn" aria-expanded="false" aria-controls="list">Books</button><a href="list.html#/quick" id="quicktasks">Quick tasks</a><a href="list.html">Plain list</a></div>
   <section id="list" hidden aria-label="All books"></section>
   <div id="picks"></div>
   <form id="ask">
@@ -48,7 +48,7 @@
     <label>Or a new one <input id="newsubject" maxlength="60" autocomplete="off"></label><div><button id="domove">Move</button><button type="button" id="nomove">Cancel</button></div>
   </form>
 </main>
-<div id="gfxbox"><select id="gfx" aria-label="Graphics"><option value="auto">Graphics: automatic</option><option value="0">Rich</option><option value="1">Balanced</option><option value="2">Light</option><option value="3">Lightest</option></select></div>
+<div id="gfxbox"><a href="list.html#/settings" id="tolook">Settings</a><select id="gfx" aria-label="Graphics"><option value="auto">Graphics: automatic</option><option value="0">Rich</option><option value="1">Balanced</option><option value="2">Light</option><option value="3">Lightest</option></select></div>
 <p id="work" role="status" hidden></p>
 <input type="file" id="file" multiple hidden>
 <p id="wait">Lighting the lamps</p>
@@ -57,6 +57,8 @@
 <script src="work.js"></script>
 <script src="data/library.js"></script>
 <script src="data/user.js"></script>
+<script src="look.js"></script>
+<script src="lang.js"></script>
 <script src="data/topics.js"></script>
 <script src="data/exercises.js"></script>
 <script src="bench.js"></script>

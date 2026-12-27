@@ -1046,12 +1046,9 @@ def hidden(p: Path) -> list:
     return out
 
 
-def scrub(room: Room, d) -> dict:
-    """The same file without its hidden details."""
-    m = room.get(d["id"])
-    p = original(room.out, m["id"])
+def cleaned(p: Path, t: Path) -> None:
+    """Write p to t without the details nobody sees: names, programs, dates and places."""
     low = p.suffix.lower()
-    t = room.take(safe(p.stem) + f" (clean){p.suffix}")
     if low == ".pdf":
         with pikepdf.open(p) as pdf:
             for k in list(pdf.docinfo.keys()):
@@ -1079,6 +1076,14 @@ def scrub(room: Room, d) -> dict:
             new.save(t, **({"quality": 95, "icc_profile": im.info.get("icc_profile")} if low in (".jpg", ".jpeg") else {}))
     else:
         raise ValueError("Only PDF, Office files and pictures keep such details.")
+
+
+def scrub(room: Room, d) -> dict:
+    """The same file without its hidden details."""
+    m = room.get(d["id"])
+    p = original(room.out, m["id"])
+    t = room.take(safe(p.stem) + f" (clean){p.suffix}")
+    cleaned(p, t)
     left = [x for x in hidden(t) if x[0] in ("Author", "Last changed by", "Company", "Place where it was taken", "Camera", "Model")]
     return room.away(t, "The hidden details are gone." if not left else f"Some details could not be removed: {', '.join(x[0] for x in left)}.")
 

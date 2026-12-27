@@ -41,7 +41,7 @@ function updates() {
 }
 
 function page() {
-  const c = document.createElement("canvas"), g = c.getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); let set = ""; try { set = `${localStorage.getItem("papershelf-graphics") || "auto"}, grade ${localStorage.getItem("papershelf-grade") || 0}`; } catch { /* storage is off */ }
+  const c = document.createElement("canvas"), g = c.getContext("webgl2"), i = g?.getExtension("WEBGL_debug_renderer_info"); let set = ""; try { const w = localStorage.getItem("papershelf-graphics") || "auto", l = JSON.parse(localStorage.getItem("papershelf-grade") || "null"), D = ["rich", "balanced", "light", "lightest"]; set = w === "auto" ? `automatic: ${l ? D[l.grade] || l.grade : "not opened yet"}${l?.pinch < 1 ? `, at ${Math.round(l.pinch * 100)}% size` : ""}` : `chosen: ${D[+w] || w}`; } catch { /* storage is off */ }
   const r = {gpu: g ? g.getParameter(i ? i.UNMASKED_RENDERER_WEBGL : g.RENDERER) : "no 3D graphics", screen: `${screen.width} x ${screen.height}, ${devicePixelRatio} pixels for one`, agent: navigator.userAgent, drawn: set, errors: window.Faults?.list() || []}; g?.getExtension("WEBGL_lose_context")?.loseContext(); return r;
 }
 function problem() {

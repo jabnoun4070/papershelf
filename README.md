@@ -17,6 +17,27 @@ Point it at a messy folder. Every file becomes a book on real shelves: documents
 - **Move a book.** Open it, choose another subject, and it goes to its new place.
 - **Shelves that fill themselves.** Write "invoices of 2026 over 500 DT". The shelf finds them now, and every new file that fits comes by itself.
 
+### Quick tasks: any file in, any format out
+
+![Quick tasks: a paper on the tray, the tasks, and the new Word, LaTeX and PowerPoint files with what was kept in each](assets/quick.png)
+
+Drop files, or take a book of the library, and choose what to do. The files are only read, and they do not enter the library unless you say so.
+
+- **Convert** between PDF, Word, PowerPoint, LaTeX, Markdown, web pages, e-books, text, Excel, CSV, JSON and BibTeX. Formulas stay formulas: in Word they can be edited.
+- **A receipt for every conversion.** The new file is read again, and you see how many words, tables, figures, equations, references and links arrived, and which words did not.
+- **Take out** tables (Excel, CSV, LaTeX, Word, picture), figures, equations, references (BibTeX, RIS, CSL), code and links.
+- **Analyse:** counts, the balance of the sections, and facts to check, such as a reference that is never cited or a number of the abstract that is nowhere in the text.
+- **Summarise** with the document's own sentences and their pages. **To JSON** with the fields you choose, one line per file for a dataset. **Compare** two versions, also in different formats.
+- **PDF work:** join, split, choose pages, make smaller, lock, remove hidden details, make a scan searchable or draw it again.
+- **Recipes** keep a set of choices for the next time.
+- **Quick to reach:** `Ctrl+Alt+P`, then `Tab`, from any program. `papershelf convert paper.pdf --to docx,tex` does it from a command line.
+
+### English, French, Arabic, and your own language
+
+![The shelves in Arabic, from right to left, in light oak](assets/arabic.jpg)
+
+The whole interface speaks English, French and Arabic, with the page turned around for Arabic. In **Settings** you can take the list of texts, translate it into another language and bring it back. The same page changes the name of the library, the wood, the light, the books, the metal, the colours and the size of the letters.
+
 ### Your real files, faster than a file explorer
 
 ![Loose files of a download folder, each with a suggested place and the reason](assets/files.png)
@@ -271,6 +292,7 @@ Open the notebook, choose your Drive folder and run the cells. The library is sa
 | `papershelf app [FOLDER]` | Opens the library in its own window. Asks for the folder the first time |
 | `papershelf start [FOLDER]` | The same in the browser, with a console |
 | `papershelf build FOLDER` | Reads every file in a folder and its subfolders |
+| `papershelf convert FILE --to docx,tex` | Converts files and prints what was kept. `papershelf do FILE` opens the quick tasks with the file on the tray |
 | `papershelf build FOLDER --online` | Also completes titles, authors and abstracts from arXiv and Crossref. Only the arXiv number or DOI is sent |
 | `papershelf quit` | Closes the library that is open on this computer |
 | `papershelf serve` | Opens the library, watches the folder, lets you add files and bind new books. The address it prints opens one window; `--no-key` lets every program of the computer in |
@@ -443,7 +465,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.5.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.6.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

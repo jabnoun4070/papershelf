@@ -1,5 +1,20 @@
 # What changed
 
+## 1.6.0
+
+**Already have 1.5?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.6.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Quick tasks.** Drop files or take a book, then convert, take things out, analyse, summarise, turn into JSON, compare, or work on a PDF. After each conversion the new file is read again and you see what was kept. Choices can be kept as recipes. `Ctrl+Alt+P`, then `Tab`, opens it over any program.
+- **French and Arabic.** The whole interface, the page for the phone too. Arabic pages run from right to left. Other languages can be added with a file.
+- **Your library, your look.** Its name, seven woods, four lights, five kinds of bindings, three metals, five colours, larger letters.
+- **From a command line:** `papershelf convert` and `papershelf do`.
+
+### Good to know
+- Books that Papershelf writes itself, such as the report on a table, are still in English.
+- Formulas of a PDF have no source in the file. They travel as pictures until you read them in the workbench.
+- Arabic LaTeX needs XeLaTeX.
+
 ## 1.5.0
 
 The first public version of Papershelf: any folder of files becomes a library with 3D shelves, a plain list and one search in English, French and Arabic.

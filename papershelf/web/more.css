@@ -13,4 +13,4 @@
 #theatre i{position:absolute;top:0;bottom:0;width:51%;z-index:2;background:repeating-linear-gradient(90deg,#5e1013 0 14px,#8c1a1d 26px,#a92326 34px,#7a1518 48px,#5e1013 60px);transition:transform 1.5s cubic-bezier(.7,0,.25,1)}#theatre i.a{left:0}#theatre i.b{right:0}#theatre.open i.a{transform:translateX(-96%)}#theatre.open i.b{transform:translateX(96%)}
 @media(prefers-reduced-motion:reduce){#theatre i{transition:none}}
 @media(max-width:700px){.tree{grid-template-columns:1fr}.tree .l a::after,.tree .r a::before{display:none}.factrow{grid-template-columns:1fr}}
-nav button.magic{padding:.45rem 0 .5rem;text-decoration:none;color:var(--deep);font-weight:650;white-space:nowrap}
+nav button.magic{border:0;border-bottom:4px solid transparent;line-height:inherit;padding:.45rem 0 .5rem;text-decoration:none;color:var(--deep);font-weight:650;white-space:nowrap}

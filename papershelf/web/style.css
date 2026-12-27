@@ -150,3 +150,12 @@ h1,h2,h3,p,li,td,th,figcaption,.quote,.hit a,option{unicode-bidi:plaintext}.hit 
 
 .why{color:var(--soft);font-size:.95rem;margin-top:.35rem}.why b{font-weight:600;color:var(--ink)}
 .fnames summary{cursor:pointer;font-weight:600}.fnames li{border-top:1px solid var(--line);padding:.45rem 0;overflow-wrap:anywhere}.fnames ul{margin:.5rem 0}
+/* A page from right to left: names of files, titles and paths keep their own direction. */
+[dir=rtl] :is(.flist .n a,.fdirs b,.crumbs a,.fplaces a,.fnames a,.name a,.lgrid b,.lstrip a,.titled,.file){unicode-bidi:plaintext}
+[dir=rtl] :is(.flist .n a,.fnames a,.crumbs a){display:inline-block}
+[dir=rtl] .flist .n p{text-align:right}
+/* A page of a book and a table keep the direction of what is printed. */
+[dir=rtl] :is(.wscroll,.rd-pages,.wgrid,.wtex,.cmd,.katex,svg){direction:ltr}
+@media (min-width:900px){[dir=rtl] .paper .text h2,[dir=rtl] .paper .text .by{padding-left:0}}
+[dir=rtl] :is(h1,h2,h3,.by,.where,figcaption){text-align:right}
+html[lang=fr] #top nav{gap:1.02rem}
