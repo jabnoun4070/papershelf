@@ -1,16 +1,28 @@
 # What changed
 
-## 2.0.1
+## 2.1.0
 
-**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.0.1-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **A calendar.** Your own dates, your reminders and the dates found in files, by month or as a list. A file for the calendar of your phone. Warqa tells you the evening before, and again in the morning.
+- **Calendars in files.** A school year or an exam plan, also a scanned one, in English, French or Arabic: Warqa offers to mark its dates. You choose which ones, for one class or only the lines that carry your name. A slip in the year is noticed.
+- **Ask her** when your exams are, or what you have next week.
+- **Ways to see files.** Icons in three sizes, a list, details or contents, in Documents and in Files. Ctrl and the wheel change the size.
+- **A look inside.** Rest the mouse on a file to see its first page, its first words or its first rows. Or keep the preview open at the side and turn its pages.
+- **The papers of a person.** A name typed in Research gives what this person wrote, from OpenAlex, Crossref, arXiv and DBLP.
+- **A folder that was moved** is noticed and looked for, and one press puts the library back on it. When most files are gone at once, their books wait for your word.
 
 ### Mended
+- The same mailbox can be connected only once. Double connections of earlier versions are removed by themselves.
+- The same attachment comes only once.
+- The same notice sent again and again takes one line in the mail. Notices that a build, a backup or a test failed are under **Alerts**.
 - Warqa is no longer hidden behind her own panel when the window was opened small and made bigger afterwards.
-- The words at the top of the shelves use all the room between the name and the buttons. Nothing is cut while there is place.
-- The same notice sent again and again, or the same mail in two mailboxes, takes one line in the mail. The others open under it.
-- Notices that a build, a backup or a test failed are now under **Alerts**, not under **Subscriptions**.
-- What a notebook cell prints on Windows ends its lines as everywhere else.
-- On Windows, a refused request always gets its answer.
+- The words at the top of the shelves use all the room between the name and the buttons. The line of pages has no scroll bar any more, and fits narrower windows.
+- Photos of exercise sheets and files named by a printer get a title from what is in them. Signs that are no words are not shown as an introduction.
+- Two folders of the same name, as with OneDrive, say where they are.
+- Sources whose certificate Windows does not know yet can be asked, and a source that does not answer says why.
+- What a notebook cell prints on Windows ends its lines as everywhere else, and a refused request always gets its answer.
 
 ## 2.0.0
 

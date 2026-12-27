@@ -14,7 +14,7 @@ Everything is kept in the folder `Papershelf` in your user folder:
 
 - the library: text, pictures of pages, and details of your files
 - the texts of your writing desk, with their earlier states
-- your notes, highlights, templates and reminders
+- your notes, highlights, templates, reminders and calendar
 - your own details for forms and letters (such as name and address), if you type them
 - what you chose in the first steps, and whether each key worked the last time it was tried
 - your notebooks, the copies of files you gave them, and the names of the programs you follow
@@ -34,7 +34,7 @@ Only for the things in this list, and only after you ask for them:
 | Download the eyes (for photos) | the npm registry | the same |
 | Download the mind of the spirit | GitHub and Hugging Face | the same |
 | Complete the details of a paper | arXiv, Crossref | the number of the paper |
-| Look for papers, or follow a subject | Crossref, arXiv, DBLP, OpenAlex: the ones you tick | the words you typed |
+| Look for papers, or follow a subject | Crossref, arXiv, DBLP, OpenAlex: the ones you tick | the words you typed, or the name of the person |
 | Check references | Crossref, DataCite, arXiv, OpenAlex | the text of each reference, its title and number |
 | Get a free PDF | the website that offers it | what every website receives |
 | Connect a mail account | the mail service of that account, every few minutes | your address and the key you made for Papershelf |

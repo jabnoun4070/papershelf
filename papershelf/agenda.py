@@ -1,0 +1,423 @@
+"""The reader's own calendar, and the dates that a file such as a school calendar or an exam plan holds.
+
+A file is only read. Its dates enter the calendar when the reader says which ones.
+"""
+from __future__ import annotations
+
+import datetime as dt
+import json
+import re
+import secrets
+import threading
+from pathlib import Path
+
+from . import vault
+from .metadata import fold
+
+LOCK = threading.RLock()
+MOST = 5000
+MONTH = {m: n for n, names in enumerate((("janvier", "january", "janv", "jan", "جانفي", "يناير"), ("fevrier", "february", "fevr", "fev", "feb", "فيفري", "فبراير"), ("mars", "march", "mar", "مارس"), ("avril", "april", "avr", "apr", "افريل", "ابريل"),
+         ("mai", "may", "ماي", "مايو"), ("juin", "june", "jun", "جوان", "يونيو"), ("juillet", "july", "juil", "jul", "جويليه", "يوليو"), ("aout", "august", "aug", "اوت", "اغسطس"), ("septembre", "september", "sept", "sep", "سبتمبر"),
+         ("octobre", "october", "oct", "اكتوبر"), ("novembre", "november", "nov", "نوفمبر"), ("decembre", "december", "dec", "ديسمبر")), 1) for m in names}
+DAY = {d: n for n, names in enumerate((("lundi", "monday", "lun", "mon", "الاثنين", "الاثنان"), ("mardi", "tuesday", "tue", "الثلاثاء"), ("mercredi", "wednesday", "mer", "wed", "الاربعاء"), ("jeudi", "thursday", "jeu", "thu", "الخميس"),
+       ("vendredi", "friday", "ven", "fri", "الجمعه"), ("samedi", "saturday", "sam", "sat", "السبت"), ("dimanche", "sunday", "dim", "sun", "الاحد"))) for d in names}
+_M = "|".join(sorted(map(re.escape, MONTH), key=len, reverse=True))
+_D = "|".join(sorted(map(re.escape, DAY), key=len, reverse=True))
+FULL = re.compile(rf"(?<![\d/.-])(?:(20\d\d)\s?[-/.]\s?(\d{{1,2}})\s?[-/.]\s?(\d{{1,2}})|(\d{{1,2}})\s?[-/.]\s?(\d{{1,2}})\s?[-/.]\s?(20\d\d)|(\d{{1,2}})(?:er|st|nd|rd|th)?\.? (?:of )?({_M})\b\.?,?(?: (20\d\d))?|({_M})\.? (\d{{1,2}})(?:st|nd|rd|th)?\b,?(?: (20\d\d))?)(?![\d/])")
+TIME = re.compile(r"(?<![\d/:.,])([01]?\d|2[0-3])\s?(?:[:h]\s?([0-5]\d)|h)(?![\d/])")
+ALONE = re.compile(r"(?<![\d/:.-])(\d{1,2})(?=\s*(?:,|و|et|and|&|-|au|to|الي)\s*(?:\d{1,2}\s*(?:,|و|et|and|&|-|au|to|الي)\s*)*(?:20\d\d|\d{1,2}\s?[/ ]))")
+YEARS = re.compile(r"(?<!\d)(20\d\d)\s?[-/–]\s?(20\d\d)(?!\d)")
+WORDS = re.compile(r"\b(calendrier|planning|emploi du temps|dates importantes|calendar|schedule|timetable|important dates|programme des)\b|روزنامه|رزنامه|جدول (?:الاوقات|الامتحانات|الاختبارات)|مواعيد")
+WHAT = re.compile(r"^(module|matiere|objet|sujet|epreuve|evenement|activite|intitule|designation|subject|event|course|title|activity|topic|description|موضوع|الموضوع|الماده|المقياس|الحدث|النشاط|البيان)s?\b")
+WHO = re.compile(r"^(responsable|enseignant|surveillant|professeur|prof|intervenant|teacher|speaker|supervisor|lecturer|الاستاذ|المسؤول|المراقب|المدرس)s?\b")
+WHERE = re.compile(r"^(salle|lieu|local|amphi|room|place|location|venue|القاعه|المكان)s?\b")
+NATURE = re.compile(r"^(nature|type|kind|session|النوع|الصنف)s?\b")
+MONEY = re.compile(r"\b(debit|credit|solde|montant|balance|amount|prix|price|total|ttc)\b|المبلغ|الرصيد")
+
+
+# ---------- the days in a few words ----------
+def _date(y, m, d) -> dt.date | None:
+    try:
+        return dt.date(int(y), int(m), int(d))
+    except (ValueError, TypeError):
+        return None
+
+
+def _full(m, years, weekday) -> dt.date | None:
+    g = m.groups()
+    if g[0]:
+        return _date(g[0], g[1], g[2])
+    if g[3]:
+        return _date(g[5], g[4], g[3])
+    d, mo, y = (g[6], MONTH[g[7]], g[8]) if g[6] else (g[10], MONTH[g[9]], g[11])
+    if y:
+        return _date(y, mo, d)
+    if not years:
+        return None
+    first = _date(years[0] if mo >= 8 or len(years) == 1 else years[-1], mo, d)
+    if weekday is not None and first and first.weekday() != weekday:        # the name of the day decides between the years
+        return next((x for y in sorted({*years}) if (x := _date(y, mo, d)) and x.weekday() == weekday), first)
+    return first
+
+
+def days(text: str, years=()) -> tuple[list[dt.date], bool]:
+    """(days, is it a stretch from the first to the last?)."""
+    t = " ".join(fold(text).replace("—", "-").replace("–", "-").replace("ـ", "").split())
+    w = re.search(rf"(?<!\w)({_D})\b", t)
+    got, spots = [], []
+    for m in FULL.finditer(t):
+        d = _full(m, years, DAY[w[1]] if w else None)
+        if d:
+            got.append(d)
+            spots.append(m)
+    if not got:
+        return [], False
+    if len(got) == 1:                           # 15 و 2027/01/16: the days before it are in the same month
+        m, last = spots[0], got[0]
+        head = t[:m.start()]
+        before = re.search(r"((?:\d{1,2}\s*(?:,|و|et|and|&|-|au|to|الي)\s*)+)$", head)
+        if before:
+            span = bool(re.search(r"-|au|to|الي", before[1]))
+            more = [x for n in re.findall(r"\d{1,2}", before[1]) if (x := _date(last.year, last.month, n)) and x < last]
+            return sorted({*more, last}), span and len(more) == 1
+        return got, False
+    between = t[spots[0].end():spots[1].start()]
+    span = len(got) == 2 and bool(re.fullmatch(r"[\s:]*(?:-+|au|to|until|till|jusqu.?au|الي|حتي|->|→)[\s:]*(?:le )?", between) or re.search(r"\b(du|from)\b|(?<!\w)من(?!\w)", t[:spots[0].start()]))
+    return got if span else sorted(set(got)), span
+
+
+def hours(text: str) -> tuple[str, str]:
+    l = [f"{int(a):02d}:{b or '00'}" for a, b in TIME.findall(fold(text))]
+    return (l[0], l[1]) if len(l) > 1 and l[1] > l[0] else (l[0], "") if l else ("", "")
+
+
+# ---------- the dates of one file ----------
+# Words that school calendars are made of. A word read from a scan that is one letter away from exactly one of them is that word.
+KNOWN = """انتهاء انطلاق بداية نهاية اختتام افتتاح الدروس دروس درس الدرس السداسي السداسية الأول الأولى الثاني الثانية الثالث الثالثة امتحانات الامتحانات امتحان الاختبارات اختبارات فروض الفروض فرض المراقبة مراقبة التدارك دورة الدورة الرئيسية فترة الفترة المراجعة مراجعة
+المداولات مداولات التصريح والتصريح التصريحات النتائج بالنتائج بنتائج نتائج الأقسام للأقسام أقسام النهائية نهائية النهائي السنوات للسنوات سنوات السنة سنة للسداسي للسداسية لامتحانات للامتحانات لدورة مناقشة المناقشة مناقشات مشاريع المشاريع مشروع ختم الختم الجامعية الجامعي عطلة العطلة الشتاء الربيع الصيف
+الخريف المراحل للمراحل التحضيرية المندمجة وتكوين تكوين المهندسين إجازة وماجستير ماجستير الترسيم التسجيل إيداع آخر أجل ملفات الملفات المترشحين اجتماع مجلس""".split()
+_flat = lambda w: re.sub("[أإآ]", "ا", w).replace("ى", "ي").replace("ـ", "")
+
+
+def _near(a: str, b: str) -> bool:
+    """One letter changed, missing or too many."""
+    if abs(len(a) - len(b)) > 1 or a == b:
+        return False
+    n = next((i for i, (x, y) in enumerate(zip(a, b)) if x != y), min(len(a), len(b)))
+    return a[n + 1:] == b[n + 1:] or a[n:] == b[n + 1:] or a[n + 1:] == b[n:]
+
+
+def mended(text: str) -> str:
+    flat = {_flat(w): w for w in KNOWN}
+
+    def one(m):
+        w = _flat(m[0])
+        if len(w) < 4 or w in flat:
+            return flat.get(w, m[0])
+        near = [k for k in flat if len(k) > 3 and _near(w, k)]
+        return flat[near[0]] if len(near) == 1 else m[0]
+    return re.sub(r"[\u0621-\u064a]+", one, text)
+
+
+def _years(text: str, day=None) -> list[int]:
+    m = YEARS.search(text or "")
+    if m:
+        a, b = sorted((int(m[1]), int(m[2])))
+        if b - a <= 1:
+            return [a, b]
+    one = re.findall(r"(?<![\d/.-])(20\d\d)(?![\d/.-])", text or "")
+    return [int(one[0])] if one else [day.year] if day else []
+
+
+def _group(lines: list[str]) -> str:
+    """What stands between the title of a page and its table, such as a class."""
+    short = [x for x in lines if 2 <= len(x) <= 40 and not FULL.search(fold(x)) and re.search(r"\w", x)]
+    return next((x for x in reversed(short) if re.fullmatch(r"[A-Z0-9][A-Z0-9 _.\-/]{1,24}", x)), "")
+
+
+def _heads(row) -> dict:
+    out = {}
+    for n, c in enumerate(row):
+        t = fold(c or "").strip(" :")
+        for k, p in (("what", WHAT), ("who", WHO), ("where", WHERE), ("nature", NATURE)):
+            if p.search(t):
+                out.setdefault(k, n)
+    return out
+
+
+def read(meta: dict, passages: list, raw=None) -> dict | None:
+    """The dates of a file, when it is a calendar. passages: text.json of the book. raw(page): its lines as they stand in the PDF, for pages whose heading was left out as a repetition."""
+    if meta.get("private") or meta.get("kind") in ("Research paper", "Book", "Code", "Notebook"):
+        return None
+    tables = [t for t in meta.get("items") or [] if t.get("kind") == "table" and t.get("rows")]
+    by_page: dict = {}
+    for p in passages:
+        by_page.setdefault(p.get("p", 1), []).extend(x[4] for x in p.get("l") or [])
+    everything = " ".join([meta.get("title") or "", *(x for l in by_page.values() for x in l[:12])])
+    named = bool(WORDS.search(fold(f"{meta.get('title')} {meta.get('file')} {' '.join(by_page.get(1, [])[:10])}")))
+    years, out, seen, heads = _years(everything, dt.date.today()), [], set(), {}
+
+    def keep(text, when, clock, page, who="", where="", nature="", group=""):
+        ds, span = days(when, years)
+        if not ds or not re.search(r"\w{2}", text or ""):
+            return
+        a, b, odd = ds[0], ds[-1], ""
+        if span and b < a or span and (b - a).days > 200:            # the first year of a stretch is often the slip of a hand
+            x = _date(b.year, a.month, a.day)
+            if x and x <= b and (b - x).days <= 200:
+                a, odd = x, "The file says another year. The dates around it say this one."
+            else:
+                span, a = False, min(a, b)
+                b = a
+        t, e = hours(clock)
+        text = " ".join(text.split())[:200]
+        if meta.get("scanned"):
+            text = mended(text)
+        runs = [(a, b)]
+        if not span and not odd:                # 15 and 16 January are one stretch, 3 and 9 January are two days
+            runs = []
+            for d in ds:
+                if runs and (d - runs[-1][1]).days == 1:
+                    runs[-1] = (runs[-1][0], d)
+                else:
+                    runs.append((d, d))
+        for d in runs:
+            k = (d[0], d[1], fold(text), t, group)
+            if k not in seen:
+                seen.add(k)
+                out.append({"say": text, "from": d[0].isoformat(), "to": d[1].isoformat(), "time": t, "end": e, **{n: v for n, v in (("who", who), ("where", where), ("nature", nature), ("group", group), ("odd", odd)) if v}, "page": page})
+    for t in tables:
+        rows, group = t["rows"], _group(by_page.get(t.get("page")) or (raw(t.get("page", 1)) if raw and by_page else []))
+        first = _heads(rows[0])
+        head = first or (heads.get(len(rows[0])) or {})
+        if first:
+            heads[len(rows[0])] = first
+            if MONEY.search(fold(" ".join(c or "" for c in rows[0]))):
+                continue
+        last = ""
+        for r in rows[1:] if first else rows:
+            r = [c or "" for c in r]
+            when = [n for n, c in enumerate(r) if days(c, years)[0] and len(re.sub(r"[\d\W]", "", c)) < 40]
+            clock = next((c for n, c in enumerate(r) if hours(c)[0]), "")
+            if not when and last and clock:     # a merged cell: the day stands in the row above
+                when, day = [], last
+            elif when:
+                day = last = r[when[0]]
+            else:
+                continue
+            get = lambda k: " ".join(r[head[k]].split()) if head.get(k, 99) < len(r) and head[k] not in when else ""
+            rest = [c for n, c in enumerate(r) if n not in when and c != clock and n not in (head.get("who"), head.get("where"), head.get("nature")) and re.search(r"[^\W\d]{2}", c)]
+            keep(get("what") or max(rest, key=len, default=""), day, clock, t.get("page", 1), get("who"), get("where"), get("nature"), group)
+    if len(out) < 4:                            # a list without a table: one day and its words on a line
+        for page, lines in by_page.items():
+            for x in lines:
+                f = fold(x)
+                m = FULL.search(f)
+                if m and len(x) < 200:
+                    words = re.sub(r"\s+", " ", FULL.sub(" ", TIME.sub(" ", f)))
+                    if len(re.sub(r"[\W\d]", "", words)) > 5:
+                        a, b = m.span()
+                        keep(re.sub(rf"^\W*(?:{_D})?\W+|\W+$", "", (x[:a] if a > len(x) - b else x[b:]) if len(f) == len(x) else words, flags=re.I) or words, x, x, page)
+    if len(out) < 4 or not named and len(out) < 6:
+        return None
+    later = sum(e["to"] >= (dt.date.fromtimestamp(meta["changed"]) if meta.get("changed") else dt.date.today()).isoformat() for e in out)
+    if not named and later < .6 * len(out):     # a list of days that are over is a record, not a calendar
+        return None
+    out.sort(key=lambda e: (e["from"], e["time"], e.get("group", "")))
+    return {"events": out[:3000], "groups": sorted({e["group"] for e in out if e.get("group")}), "from": out[0]["from"], "to": max(e["to"] for e in out)}
+
+
+def short(meta: dict, passages: list, file=None) -> dict | None:
+    """What the pages need to know without reading the file again."""
+    a = read(meta, passages, _lines(file) if file else None)
+    return {"n": len(a["events"]), "from": a["from"], "to": a["to"]} if a else None
+
+
+# ---------- whose lines are these ----------
+def of(events: list[dict], name: str) -> list[int]:
+    """The lines that carry this name, in any order and with or without accents."""
+    want = [w for w in re.findall(r"\w+", fold(name or "")) if len(w) > 1]
+    return [n for n, e in enumerate(events) if want and all(w in re.findall(r"\w+", fold(f"{e.get('who', '')} {e['say']}")) for w in want)]
+
+
+# ---------- the calendar of the reader ----------
+def load(out) -> dict:
+    d = vault.load(Path(out) / "calendar.json", {})
+    return {"events": [e for e in d.get("events", []) if isinstance(e, dict) and e.get("from")], "said": d.get("said", {})}
+
+
+def _save(out, d) -> None:
+    vault.save(Path(out) / "calendar.json", d)
+
+
+def _clean(e: dict) -> dict:
+    a, b = _iso(e.get("from")), _iso(e.get("to") or e.get("from"))
+    say = " ".join(str(e.get("say") or "").split())[:200]
+    if not a or not say:
+        raise ValueError("Write what it is, and on which day.")
+    b = b if b and b >= a else a
+    t = lambda v: v if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", str(v or "")) else ""
+    more = {k: " ".join(str(e[k]).split())[:120] for k in ("who", "where", "nature", "group", "set") if e.get(k)}
+    if re.fullmatch(r"[0-9a-f]{12}", str(e.get("book") or "")):
+        more["book"] = e["book"]
+    if e.get("page"):
+        more["page"] = int(e["page"])
+    return {"say": say, "from": a, "to": b, "time": t(e.get("time")), "end": t(e.get("end")) if t(e.get("time")) else "", **more}
+
+
+def _iso(v) -> str:
+    try:
+        return dt.date.fromisoformat(str(v)).isoformat()
+    except ValueError:
+        return ""
+
+
+def _key(e) -> tuple:
+    return e["from"], e["to"], e.get("time", ""), fold(e["say"]), e.get("group", "")
+
+
+def add(out, events: list[dict]) -> int:
+    """Puts events in the calendar. What is there already is not put twice. Returns how many are new."""
+    new = [_clean(e) for e in events[:3000]]
+    with LOCK:
+        d = load(out)
+        have = {_key(e) for e in d["events"]}
+        fresh = []
+        for e in new:
+            if _key(e) not in have:
+                have.add(_key(e))
+                fresh.append({"id": secrets.token_hex(5), **e})
+        if len(d["events"]) + len(fresh) > MOST:
+            raise ValueError("The calendar is full. Take old dates out first.")
+        d["events"] += fresh
+        _save(out, d)
+    return len(fresh)
+
+
+def change(out, i: str, e: dict) -> None:
+    e = _clean(e)
+    with LOCK:
+        d = load(out)
+        if not any(x["id"] == i for x in d["events"]):
+            raise ValueError("This date is no longer in the calendar.")
+        d["events"] = [{"id": i, **{k: v for k, v in x.items() if k in ("book", "page", "set", "group", "who", "nature")}, **e} if x["id"] == i else x for x in d["events"]]
+        _save(out, d)
+
+
+def drop(out, ids=(), book="") -> list[dict]:
+    """Takes events out, and gives them back so that this can be undone."""
+    with LOCK:
+        d = load(out)
+        gone = [e for e in d["events"] if e["id"] in ids or book and e.get("book") == book]
+        d["events"] = [e for e in d["events"] if e not in gone]
+        _save(out, d)
+    return gone
+
+
+def back(out, events: list[dict]) -> None:
+    with LOCK:
+        d = load(out)
+        have = {e["id"] for e in d["events"]}
+        d["events"] += [{"id": str(e["id"])[:20], **_clean(e)} for e in events[:3000] if e.get("id") and e["id"] not in have]
+        _save(out, d)
+
+
+def answer(out, book: str, say: str) -> None:
+    """The reader looked at the dates of this file, or does not want them."""
+    with LOCK:
+        d = load(out)
+        d["said"][book] = say
+        _save(out, d)
+
+
+# ---------- the dates of a book, for the page where they are chosen ----------
+def _lines(file: Path | None):
+    """The lines of one page of the PDF of a book."""
+    import pypdfium2 as pdfium
+    memo: dict = {}
+
+    def get(n):
+        if n not in memo:
+            memo[n] = []
+            try:
+                with pdfium.PdfDocument(str(file)) as pdf:
+                    memo.update({k + 1: [x.strip() for x in pdf[k].get_textpage().get_text_range().splitlines()][:14] for k in range(min(len(pdf), 200))})
+            except Exception:                   # without them the class is not named, nothing else is lost
+                pass
+        return memo.get(n, [])
+    return get
+
+
+def of_book(out, pid: str, name="", file: Path | None = None) -> dict:
+    folder = Path(out) / "papers" / pid
+    try:
+        m = json.loads((folder / "meta.json").read_text(encoding="utf-8"))["meta"]
+        a = read(m, json.loads((folder / "text.json").read_text(encoding="utf-8")), _lines(file))
+    except (OSError, ValueError, KeyError):
+        a = None
+    if not a:
+        raise ValueError("No list of dates was found in this file.")
+    have = {_key(e) for e in load(out)["events"]}
+    for e in a["events"]:
+        if _key(_clean(e)) in have:
+            e["in"] = True
+    return {**a, "mine": of(a["events"], name), "name": name, "title": m["title"], "book": pid}
+
+
+def waiting(out, facts: dict, papers: dict) -> list[dict]:
+    """Calendars among the files whose dates were neither marked nor refused, and that still have days to come."""
+    d, today = load(out), dt.date.today().isoformat()
+    used = {e.get("book") for e in d["events"]}
+    rows = [{"book": i, "title": papers[i]["title"], "added": papers[i].get("added") or "", **f["agenda"]} for i, f in facts.items() if f.get("agenda") and i in papers and i not in d["said"] and i not in used and f["agenda"]["to"] >= today and not papers[i].get("private")]
+    return sorted(rows, key=lambda r: str(r["added"]), reverse=True)
+
+
+SAME = [{"exam", "exams", "examen", "examens", "test", "tests", "devoir", "epreuve", "epreuves", "امتحان", "امتحانات", "اختبار", "فرض", "فروض"}, {"holiday", "holidays", "vacation", "break", "vacances", "conge", "عطله"}, {"winter", "hiver", "الشتاء"},
+        {"class", "classes", "course", "courses", "cours", "lesson", "lessons", "دروس", "الدروس"}, {"meeting", "reunion", "اجتماع"}, {"defense", "defence", "soutenance", "soutenances", "مناقشه"}, {"spring", "printemps", "الربيع"}]
+IDLE = set("when is are s was quand est sont a c ce que qu متى متي the a an of in on for my our your next le la les l des du de d mon ma mes nos prochain prochaine prochains في من ال my start starts end begin begins finish commence finit".split())
+
+
+def find(out, text: str) -> list[dict]:
+    """The dates of the calendar that these words speak of, those to come first."""
+    cut = lambda t: {w[2:] if re.match(r"ال[\u0600-\u06ff]{3}", w) else w for w in re.findall(r"[\w+#]+", fold(t))}
+    want = [next(({x[2:] if x.startswith("ال") else x for x in s} for s in SAME if w in {x[2:] if x.startswith("ال") else x for x in s}), {w}) for w in cut(text) - IDLE]
+    if not want:
+        return []
+    today, rows = dt.date.today().isoformat(), []
+    for e in load(out)["events"]:
+        have = cut(" ".join(str(e.get(k, "")) for k in ("say", "nature", "group", "who", "set", "where")))
+        hit = sum(any(x in have or len(x) > 4 and any(y.startswith(x) or x.startswith(y) and len(y) > 4 for y in have) for x in s) for s in want)
+        if hit == len(want) or hit >= 2 and hit >= .67 * len(want):
+            rows.append((-hit, e["to"] < today, e["from"], e.get("time", ""), e))
+    return [r[4] for r in sorted(rows, key=lambda r: r[:4])][:12]
+
+
+def between(out, a: str, b: str) -> list[dict]:
+    return sorted((e for e in load(out)["events"] if e["from"] <= b and e["to"] >= a), key=lambda e: (e["from"], e.get("time") or ""))
+
+
+# ---------- for the calendar of a phone ----------
+def ics(events: list[dict]) -> bytes:
+    esc = lambda t: re.sub(r"([,;\\])", r"\\\1", str(t)).replace("\n", " ")
+    now, out = f"{dt.datetime.now():%Y%m%dT%H%M%S}", ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Papershelf//EN"]
+    for e in events:
+        a, b = e["from"].replace("-", ""), dt.date.fromisoformat(e["to"])
+        out += ["BEGIN:VEVENT", f"UID:{e['id']}@papershelf", f"DTSTAMP:{now}"]
+        if e.get("time"):
+            end = e.get("end") or f"{min(23, int(e['time'][:2]) + 1):02d}:{e['time'][3:]}"
+            out += [f"DTSTART:{a}T{e['time'].replace(':', '')}00", f"DTEND:{b:%Y%m%d}T{end.replace(':', '')}00"]
+        else:
+            out += [f"DTSTART;VALUE=DATE:{a}", f"DTEND;VALUE=DATE:{b + dt.timedelta(1):%Y%m%d}"]
+        more = ". ".join(str(e[k]) for k in ("nature", "group", "who") if e.get(k))
+        out += [f"SUMMARY:{esc(e['say'])}", *([f"LOCATION:{esc(e['where'])}"] if e.get("where") else []), *([f"DESCRIPTION:{esc(more)}"] if more else []), "END:VEVENT"]
+    lines = []
+    for x in [*out, "END:VCALENDAR"]:           # the format allows 75 bytes a line
+        b = x.encode()
+        while len(b) > 73:
+            k = 73
+            while b[k] & 0xC0 == 0x80:
+                k -= 1
+            lines.append(b[:k])
+            b = b" " + b[k:]
+        lines.append(b)
+    return b"\r\n".join(lines) + b"\r\n"

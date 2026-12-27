@@ -12,6 +12,7 @@ The code of Papershelf is under the [MIT licence](LICENSE), copyright 2026 Jihed
 | Fonts Newsreader, Tinos, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat | SIL Open Font License 1.1 | `papershelf/web/types` |
 | Fonts DejaVu Sans and Mono | Bitstream Vera and Arev licence | `papershelf/fonts/LICENSE-DejaVu.txt` |
 | Word lists from [Open Multilingual Wordnet](https://omwn.org) | CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF), Princeton WordNet licence | `papershelf/words/LICENSE.txt` |
+| Root certificates of Mozilla, from [certifi](https://github.com/certifi/python-certifi) | MPL 2.0 | `papershelf/certs/LICENSE.txt` |
 | Country shapes from [Natural Earth](https://www.naturalearthdata.com/) through world-atlas | public domain | |
 | City names from [GeoNames](https://www.geonames.org/) | CC BY 4.0 | |
 | [Harper](https://writewithharper.com), in `packs` (used in the page, fetched on request) | Apache 2.0 | inside the package |

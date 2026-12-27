@@ -434,6 +434,13 @@ def respond(sp: Spirit, out: Path, ask: dict):
         except (ValueError, KeyError, TypeError):
             wish = {"act": "ask", "text": text}
     wish = wish or {"act": "find", "text": text}
+    if wish["act"] == "when":                   # her calendar knows it, or the books are asked
+        from . import agenda
+        days = agenda.find(out, wish["text"])
+        if days:
+            yield {"say": T("From your calendar:", "D’après ton calendrier :", "من تقويمك:"), "days": days}
+            return
+        wish = {"act": "ask", "text": text}
     act, body = wish["act"], wish.get("text", "")
     if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
         if act == "ask":
@@ -447,7 +454,7 @@ def respond(sp: Spirit, out: Path, ask: dict):
         yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
     elif act == "go":
         yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
-    elif act in ("remind", "brief", "tour", "recall", "have", "convert", "share", "template"):
+    elif act in ("remind", "days", "brief", "tour", "recall", "have", "convert", "share", "template"):
         yield from _do(out, room, wish, here, T)
     elif act == "order":
         yield {"go": "files", "say": T("Open the folder that is in a mess and press “Put in order”. I propose a place for each file, and you decide.", "Ouvre le dossier en désordre et choisis « Put in order ». Je propose une place pour chaque fichier, et tu décides.")}
@@ -560,6 +567,16 @@ def _do(out, room, wish, here, T):
             return
         r = remind.add(out, wish["say"], wish["at"], here, wish["again"])
         yield {"say": T("I will remind you:", "Je te le rappellerai :", "سأذكّرك:"), "reminder": r}
+    elif act == "days":
+        from . import agenda
+        l = agenda.between(out, wish["from"], wish["to"])
+        due = [r for r in remind.load(out)["list"] if wish["from"] <= r["at"][:10] <= wish["to"]]
+        if not l and not due:
+            yield {"say": T("Nothing is in your calendar for these days.", "Il n’y a rien dans ton calendrier pour ces jours.", "لا شيء في تقويمك لهذه الأيام.")}
+        else:
+            yield {"say": T("This is in your calendar:", "Voici ce qu’il y a dans ton calendrier :", "هذا ما في تقويمك:"), "days": l[:20]}
+            for r in due[:6]:
+                yield {"reminder": r}
     elif act == "brief":
         b = aide.brief(out)
         rows = [x for x in b["rows"] if x["kind"] != "tip"]

@@ -383,7 +383,13 @@ def test_new_files_are_noticed_and_added(tmp_path):
         assert len({r["id"] for r in ix.find("rivers")}) == 2
     assert send("rivers.pdf", pdf)[0] == 200 and (src / "rivers (2).pdf").exists()     # never overwritten
     # A folder that disappears (unplugged disk) must not empty the library.
-    src.rename(tmp_path / "away")
+    for _ in range(100):                        # Windows does not rename a folder while a file in it is being read
+        try:
+            src.rename(tmp_path / "away")
+            break
+        except PermissionError:
+            time.sleep(.2)
+    assert not src.exists()
     v = w.state["version"]
     assert not wait_idle(w, v + 5, 1.5)
     assert len(json.loads((out / "source.json").read_text())["files"]) >= 2

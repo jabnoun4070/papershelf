@@ -17,7 +17,6 @@ import quopri
 import re
 import secrets
 import sqlite3
-import ssl
 import subprocess
 import sys
 import threading
@@ -26,7 +25,7 @@ import urllib.parse
 from contextlib import contextmanager
 from pathlib import Path
 
-from . import locker, sorter, vault
+from . import locker, net, sorter, vault
 
 imaplib._MAXLINE = max(imaplib._MAXLINE, 20_000_000)       # a long list of messages comes as one line
 LOCK = threading.RLock()
@@ -208,7 +207,7 @@ def _box_name(b: bytes) -> str:
 
 
 def _connect(host: str, port: int):
-    return imaplib.IMAP4_SSL(host, port, ssl_context=ssl.create_default_context(), timeout=40)
+    return imaplib.IMAP4_SSL(host, port, ssl_context=net.context(), timeout=40)
 
 
 @contextmanager
@@ -295,14 +294,38 @@ def clean_key(host: str, key: str) -> str:
 SAY = {"key": "The mail service does not accept this key. Copy it again, and check that it was made for this address.", "app": "This was a normal password. The mail service asks for an app password.", "web": "Google wants you to confirm this in your browser first. Open Gmail, then try again.", "imap": "Reading by programs (IMAP) is switched off in this mail account."}
 
 
+def same_box(address: str) -> str:
+    """One mailbox, one name: capitals do not count, and for Gmail neither do dots nor what follows a plus."""
+    a, _, d = str(address or "").strip().lower().partition("@")
+    return f"{a.split('+')[0].replace('.', '')}@gmail.com" if d in ("gmail.com", "googlemail.com") else f"{a}@{d}"
+
+
+def single(out) -> int:
+    """An address that was connected several times is kept once, with the mail that was read furthest. Returns how many went."""
+    with LOCK:
+        l, by = state(out)["accounts"], {}
+        for a in l:
+            by.setdefault(same_box(a["address"]), []).append(a)
+        gone = []
+        for same in by.values():
+            if len(same) > 1:
+                best = max(same, key=lambda a: (a.get("state") == "ok", bool(a.get("full")), counted(out, a["id"]), a.get("ok") or 0))
+                if any(not a.get("paused") for a in same) and best.get("paused"):
+                    change(out, best["id"], paused=False)
+                gone += [a["id"] for a in same if a is not best]
+    for i in gone:
+        remove(out, i, True)
+    return len(gone)
+
+
 def add(out, address: str, key: str, host="", port=0) -> dict:
     """A new account, or a new key for one that is there. It is tried before anything is kept."""
     address = str(address or "").strip()
     if not re.fullmatch(r"[^@\s<>\"]{1,64}@(?:[\w-]+\.)+[\w-]{2,}", address):
         raise ValueError("This is not an e-mail address.")
     dom = address.rpartition("@")[2].lower()
-    old = next((a for a in state(out)["accounts"] if a["address"].lower() == address.lower()), None)
-    old = old or next((a for a in state(out)["past"] if a["address"].lower() == address.lower()), None)      # its mail is still here
+    old = next((a for a in state(out)["accounts"] if same_box(a["address"]) == same_box(address)), None)
+    old = old or next((a for a in state(out)["past"] if same_box(a["address"]) == same_box(address)), None)      # its mail is still here
     host = str(host or "").strip().lower() or (old or {}).get("host") or HOSTS.get(dom, "")
     if not host and dom in CLOSED:
         raise ValueError("Outlook and Hotmail only let programs in through a page of Microsoft, which Papershelf does not have. In their settings you can forward the mail to a Gmail account.")
@@ -319,9 +342,12 @@ def add(out, address: str, key: str, host="", port=0) -> dict:
         raise ValueError(SAY[str(e)] + (" An account of a school or a company often forbids app passwords; only its administrator can allow them." if dom not in HOSTS and host == "imap.gmail.com" else "")) from None
     except Later as e:
         raise ValueError("The mail service asks to wait. Try again in an hour." if str(e) == "limit" else "The mail service could not be reached. Is this computer connected to the internet?") from None
-    locker.put(out, "mail-" + acc["id"], key)
     with LOCK:
         d = state(out)
+        twin = next((a for a in d["accounts"] if same_box(a["address"]) == same_box(address)), None)
+        if twin:                                # it was connected while this key was tried
+            acc = {**twin, "address": address, "host": host, "port": acc["port"]}
+        locker.put(out, "mail-" + acc["id"], key)
         acc.update(state="ok", paused=False, said="", ok=int(time.time()))
         d["accounts"] = [acc if a["id"] == acc["id"] else a for a in d["accounts"]] if any(a["id"] == acc["id"] for a in d["accounts"]) else [*d["accounts"], acc]
         d["past"] = [a for a in d["past"] if a["id"] != acc["id"]]
@@ -706,10 +732,25 @@ def stamp(p: Path) -> None:
             pass
 
 
+def _twin(place: Path, f: Path) -> Path | None:
+    """A file with the same content that came by mail before."""
+    import hashlib
+    size, own = f.stat().st_size, None
+    for q in place.rglob("*") if size and place.is_dir() else ():
+        try:
+            if q.is_file() and q.stat().st_size == size:
+                own = own or hashlib.sha256(f.read_bytes()).digest()
+                if hashlib.sha256(q.read_bytes()).digest() == own:
+                    return q
+        except OSError:
+            continue
+    return None
+
+
 def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
     """Take attachments into the folder “From mail”. own: the reader pressed the button for these."""
     from .spells import fresh, safe
-    out, folder, n, bad = Path(out), Path(folder), 0, 0
+    out, folder, n, bad, old = Path(out), Path(folder), 0, 0, 0
     with store(out) as db:
         rows = [dict(r) for r in db.execute(f"SELECT a.*, m.acc, m.box, m.uid, m.name AS who, m.addr, m.at FROM att a JOIN msg m ON m.id=a.msg WHERE a.id IN ({','.join('?' * len(ids))}) AND a.state IN ('auto','ask','late')", ids)]
     if not folder.is_dir():
@@ -747,6 +788,11 @@ def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
                         mark(r["id"], "bad", why)
                         bad += 1
                         continue
+                    twin = _twin(folder / "From mail", tmp)
+                    if twin:                    # the same file came before, from this mail or another one
+                        mark(r["id"], "here", "", twin.relative_to(folder).as_posix())
+                        old += 1
+                        continue
                     place.mkdir(parents=True, exist_ok=True)
                     p = Path(clean)
                     q = fresh(place, (safe(p.stem)[:100] or "file") + p.suffix.lower())
@@ -760,6 +806,8 @@ def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
                     bad += 1
                 finally:
                     tmp.unlink(missing_ok=True)
+    if old and not n:
+        return "It is already in your folder “From mail”." if old == 1 else f"All {old} are already in your folder “From mail”."
     return f"{n} files are in your folder “From mail”." if n != 1 else "1 file is in your folder “From mail”."
 
 
@@ -1012,6 +1060,12 @@ class Post:
         self.wake.set()
 
     def _run(self):
+        try:
+            n = single(self.out)
+            if n:
+                print(f"{n} double connections of a mailbox were removed", flush=True)
+        except Exception as e:
+            print(f"The mail accounts could not be looked at: {type(e).__name__}", flush=True)
         self.wake.wait(12)
         while not self.end.is_set():
             try:

@@ -9,9 +9,19 @@ import traceback
 from pathlib import Path
 
 from . import facts, power, vault
-from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of
+from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_json
 from .ocr import languages
 from .reader import VERSION
+
+
+def there(folder: Path) -> bool:
+    """Whether a folder can be looked into. One that Windows is just deleting still has a name, but nothing more."""
+    import os
+    try:
+        with os.scandir(folder):
+            return True
+    except OSError:
+        return False
 
 
 class Notice:
@@ -84,20 +94,56 @@ class Watcher:
         self.folder, self.settings = Path(src["folder"]), src.get("settings", {})
         self.state = {"version": 1, "busy": False, "done": 0, "total": 0, "file": "", "error": ""}
         self.wake, self.stop = threading.Event(), threading.Event()
-        self.seen, self.moved = None, False
+        self.seen, self.moved, self.agreed = None, False, False
 
     def folders(self, more: list) -> None:
         """Read these folders too."""
         vault.save(self.out / "folders.json", {**vault.load(self.out / "folders.json", {}), "more": more})
-        self.moved = True
+        self.moved = self.agreed = True
         self.wake.set()
+
+    def home(self, folder: Path) -> None:
+        """The folder of the library stands somewhere else now. The files are the same, so nothing is read again."""
+        with vault.LOCK:
+            src = read_json(self.out / "source.json", {})
+            write_json(self.out / "source.json", {**src, "folder": str(folder)})
+        self.folder, self.moved, self.agreed = Path(folder), True, True
+        self.state["lost"] = ""
+        self.state["version"] += 1
+        self.wake.set()
+
+    def _fewer(self, now) -> bool:
+        """More than half of the files are gone at once. That is seldom meant, so the shelves wait for a word."""
+        if self.agreed:
+            self.state["fewer"] = None
+            return False
+        with opened(self.out) as db:
+            known = db.files()
+        here = {rel_of(k, self.folder) for k in now}
+        n = sum(k not in here for k in known)
+        many = n >= 10 and n > .5 * len(known)
+        if many:                                # the same files under other names or in other folders are not gone
+            sizes = [v[0] for v in now.values()]
+            for k, v in known.items():
+                if k not in here and v["size"] in sizes:
+                    sizes.remove(v["size"])
+                    n -= 1
+            many = n >= 10 and n > .5 * len(known)
+        old, self.state["fewer"] = self.state.get("fewer"), [n, len(known)] if many else None
+        if old != self.state["fewer"]:
+            self.state["version"] += 1
+        return many
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
         return self
 
     def _look(self):
-        if not self.folder.is_dir():            # an unplugged disk must not empty the library
+        gone = not there(self.folder)           # an unplugged disk must not empty the library
+        if gone != bool(self.state.get("lost")):
+            self.state["lost"] = str(self.folder) if gone else ""
+            self.state["version"] += 1
+        if gone:
             return None
         more, known = other_folders(self.out), None
         if any(not Path(m).is_dir() for m in more):
@@ -148,13 +194,18 @@ class Watcher:
         return False
 
     def _run(self):
-        before, notice, last, cost = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0
+        before, notice, last, cost, near = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0, 0.0
         while not self.stop.is_set():
             if self.moved:                      # the reader chose other folders
                 self.moved = False
                 notice, before = Notices([self.folder, *other_folders(self.out)], self.out), None
             if self.seen is not None and before == self.seen and not self.wake.is_set():
                 # Nothing new: wait for a sign, and look by yourself only now and then. A folder that takes long to look through is looked at less often.
+                if time.monotonic() - near > 5:     # Windows does not tell when the folder itself is moved or renamed
+                    near = time.monotonic()
+                    if there(self.folder) == bool(self.state.get("lost")):
+                        self.wake.set()
+                        continue
                 quiet = time.monotonic() - last < (900 if notice.alive else max(self.every, 25 * cost))
                 if quiet and not notice.changed():
                     self.wake.wait(.5)
@@ -166,6 +217,11 @@ class Watcher:
             # Wait until a file stops growing: it may still be downloading.
             if now is not None and now == before and now != self.seen:
                 if self._changed(now):
+                    if self._fewer(now):
+                        before = now
+                        self.wake.wait(20)
+                        self.wake.clear()
+                        continue
                     if self._wait(now):
                         before = now
                         self.wake.wait(20)
@@ -173,7 +229,7 @@ class Watcher:
                         continue
                     self._build()
                     power.now = False
-                self.seen = now
+                self.seen, self.state["fewer"], self.agreed = now, None, False
             before = now
             self.wake.wait(min(self.every, 1.5) if not self.wake.is_set() else .4)
             self.wake.clear()
@@ -209,6 +265,45 @@ class Watcher:
         s.update(took=round(time.monotonic() - start, 1), read=read[0])
         s["version"] += 1
         s["busy"] = False
+
+
+def find_again(old: Path, known: dict, roots: list, most=6.0) -> list[dict]:
+    """Where a folder went: places under these roots that hold the same files, the best first. Only names and sizes are looked at."""
+    import os
+    keys = sorted((k for k in known if not Path(k).is_absolute()), key=lambda k: (k.count("/"), k))
+    some = keys[:: max(1, len(keys) // 24)][:24]
+    if not some:
+        return []
+    end, rows, seen, queue = time.monotonic() + most, [], set(), [(Path(r), 0) for r in dict.fromkeys(str(x) for x in roots) if Path(r).is_dir()]
+    heads = {k.split("/")[0] for k in some}
+    while queue and time.monotonic() < end:
+        d, deep = queue.pop(0)
+        if str(d) in seen:
+            continue
+        seen.add(str(d))
+        try:
+            inside = list(os.scandir(d))
+        except OSError:
+            continue
+        if d.name.lower() == old.name.lower() or heads & {e.name for e in inside}:
+            n = 0
+            for k in some:
+                try:
+                    n += (d / k).stat().st_size == known[k]["size"]
+                except OSError:
+                    pass
+            if n >= max(1, .6 * len(some)):
+                rows.append({"path": str(d), "n": n, "of": len(some)})
+        if deep < 6:
+            queue += [(Path(e.path), deep + 1) for e in inside if not e.name.startswith((".", "$")) and e.name.lower() not in ("windows", "appdata", "node_modules", "program files", "program files (x86)", "programdata") and _is_dir(e)]
+    return sorted(rows, key=lambda r: (-r["n"], len(r["path"])))[:5]
+
+
+def _is_dir(e) -> bool:
+    try:
+        return e.is_dir(follow_symlinks=False)
+    except OSError:
+        return False
 
 
 def wait_idle(w: Watcher, version: int, timeout=60) -> bool:

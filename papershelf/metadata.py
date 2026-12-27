@@ -60,7 +60,9 @@ def _general(pages, info, filename, kind) -> dict:
     near = pages[:4]
     text = " ".join(a.text for p in near for a in p.lines)
     seen, stem = set(re.findall(r"\w+", fold(text))), "".join(re.findall(r"\w+", fold(re.sub(r"\.\w+$", "", filename))))
-    meta = re.sub(r"\s+", " ", info.get("Title") or "").strip()
+    meta = re.sub(r"\s+", " ", re.sub(r"\\([0-3][0-7]{2})", lambda m: chr(int(m[1], 8)), info.get("Title") or "")).strip()
+    if re.match(r"\(?microsoft (word|powerpoint|excel) ?- ?", meta, re.I):        # a printer wrote the name of the file there
+        meta = ""
     meta = re.sub(r"^(microsoft (word|powerpoint|excel) ?- ?)|\.(docx?|pptx?|odt|odp|tex|indd|xlsx?|pdf)$", "", meta, flags=re.I)
     title = ""
     if 3 < len(meta) < 240 and not GENERIC.match(meta) and sum(c.isalpha() for c in meta) > .5 * len(meta) and "/" not in meta:

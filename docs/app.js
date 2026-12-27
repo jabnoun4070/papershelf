@@ -24,7 +24,7 @@ const shown = i => i.kind === "figure" || i.kind === "table";
 const equations = Work.equations;
 const files = p => `papers/${p.id}/`;
 let toastTimer;
-function toast(t) { $("#toast").textContent = t; clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").textContent = "", 2600); }
+function toast(t) { $("#toast").replaceChildren(t); clearTimeout(toastTimer); toastTimer = setTimeout(() => $("#toast").replaceChildren(), t.nodeType ? 9000 : 2600); }
 async function copy(text, done) {
   try { await navigator.clipboard.writeText(text); toast(done); }
   catch {
@@ -209,7 +209,7 @@ function card(p) {
     h("a", {href: route("paper/" + p.id), tabindex: -1, "aria-hidden": "true", class: "cover"}, h("img", {src: files(p) + "cover.webp", alt: "", loading: "lazy", width: p.pages[0][0], height: p.pages[0][1], style: {height: "auto", width: "100%"}})),
     h("div", {class: "text"}, h("h2", {}, h("a", {href: route("paper/" + p.id)}, p.title)), h("p", {class: "by"}, by(p)),
       p.status && h("p", {class: "by"}, STATUS[p.status])),
-    p.abstract ? h("p", {class: "abs"}, p.abstract) : h("p", {class: "abs note"}, p.private ? "Its content is not shown here and is not in the search." : p.kind === "Administrative" ? "" : "No introduction found in this file."),
+    said(p) ? h("p", {class: "abs"}, p.abstract) : h("p", {class: "abs note"}, p.private ? "Its content is not shown here and is not in the search." : p.kind === "Administrative" ? "" : "No introduction found in this file."),
     keys(p),
     f && h("a", {class: "lead", href: item(p, f)}, h("img", {src: files(p) + f.file, alt: `${label(f)}: ${f.caption.slice(0, 120)}`, loading: "lazy"})),
     star(p));
@@ -246,8 +246,11 @@ function header(where, q) {
     h("button", {class: "btn bindery", onclick: () => Bench.open()}, "Bindery"),
     ADD && h("button", {class: "btn main add", onclick: () => $("#file").click()}, "Add files")));
   for (const on of document.querySelectorAll("#top nav [aria-current]")) { const n = on.parentElement, d = on.getBoundingClientRect(), b = n.getBoundingClientRect(); if (d.left < b.left || d.right > b.right) n.scrollLeft += d.left - b.left - 40; }
-  progress();
+  fitNav(); progress();
 }
+/* On a narrower window the signs go first, then the words come closer. Only then does the line move sideways. */
+function fitNav() { const n = $("#top nav"); if (!n) return; n.classList.remove("tight", "tighter"); if (innerWidth < 704) return; for (const c of ["tight", "tighter"]) if (n.scrollWidth > n.clientWidth + 1) n.classList.add(c); }
+let navWidth = 0; new ResizeObserver(() => { const w = $("#top").clientWidth; if (w !== navWidth) { navWidth = w; fitNav(); } }).observe($("#top")); document.fonts?.ready.then(() => fitNav());
 function empty(title, text) { return h("div", {class: "empty"}, h("h1", {}, title), h("p", {}, text)); }
 
 function papersView(o) {
@@ -261,11 +264,12 @@ function papersView(o) {
     && (!o.show || (o.show === "star" ? p.star : p.status === o.show)));
   const values = k => { const n = new Map(); LIB.papers.forEach(p => n.set(p[k], (n.get(p[k]) || 0) + 1)); return [...n].sort((a, b) => (a[0] === "Unsorted") - (b[0] === "Unsorted") || (a[0] < b[0] ? -1 : 1)).map(([v, c]) => [v, `${v} (${c})`]); };
   const sorts = {added: (a, b) => a.added < b.added ? 1 : -1, title: (a, b) => fold(a.title) < fold(b.title) ? -1 : 1, new: (a, b) => (b.year || 0) - (a.year || 0), old: (a, b) => (a.year || 9999) - (b.year || 9999),
-    author: (a, b) => fold((a.authors[0] || "~").split(" ").pop()) < fold((b.authors[0] || "~").split(" ").pop()) ? -1 : 1};
+    author: (a, b) => fold((a.authors[0] || "~").split(" ").pop()) < fold((b.authors[0] || "~").split(" ").pop()) ? -1 : 1, titler: (a, b) => fold(a.title) < fold(b.title) ? 1 : -1, kind: (a, b) => a.kind === b.kind ? (fold(a.title) < fold(b.title) ? -1 : 1) : a.kind < b.kind ? -1 : 1, big: (a, b) => (b.stored || 0) - (a.stored || 0), changed: (a, b) => (b.changed || 0) - (a.changed || 0)};
   list.sort(sorts[o.sort] || sorts.title);
-  const holder = h("div"), more = paged(list, card, holder, 40);
+  const seen = window.Looks ? Looks.way("books", "cards") : "cards", [holder, more] = shelf(list, seen, o, go);
+  const redraw = () => { const y = scrollY; papersView(o); scrollTo(0, y); }; if (window.Looks) Looks.zoom(holder, "books", "cards", redraw);
   main.replaceChildren(problems(), !Object.keys(o).length && window.Living?.strip() || "", h("div", {class: "tools"},
-    select("Sort", o.sort, [["", "Title A to Z"], ["new", "Newest first"], ["old", "Oldest first"], ["author", "First author"], ["added", "Last added"]], v => go({sort: v})),
+    select("Sort", o.sort, [["", "Title A to Z"], ["new", "Newest first"], ["old", "Oldest first"], ["author", "First author"], ["kind", "By kind"], ["big", "Largest first"], ["changed", "Last changed"], ["added", "Last added"]], v => go({sort: v})),
     select("Subject", o.subject, [["", "All subjects"], ...values("subject")], v => go({subject: v})),
     select("Kind", o.kind, [["", "All kinds"], ...values("kind")], v => go({kind: v})),
     select("Year", o.year, [["", "Any year"], ...years.map(y => [y, y])], v => go({year: v})),
@@ -274,9 +278,26 @@ function papersView(o) {
     tags.length > 0 && select("Tag", o.tag, [["", "All tags"], ...tags.map(f => [f, f])], v => go({tag: v})),
     TOPICS.groups.length > 0 && select("Topic", o.topic, [["", "All topics"], ...TOPICS.groups.flatMap(g => g.labels.map(([t, n]) => [t, `${t} (${n})`]))], v => go({topic: v})),
     select("Show", o.show, [["", "Read or not"], ["star", "Starred"], ...Object.entries(STATUS)], v => go({show: v})),
-    list.length < LIB.papers.length && h("span", {class: "note"}, plural(list.length, "document"))),
+    list.length < LIB.papers.length && h("span", {class: "note"}, plural(list.length, "document")), window.Looks && h("div", {class: "lookline"}, Looks.bar("books", "cards", redraw), h("button", {class: "btn", "aria-pressed": String(Looks.open), onclick: e => { if (Looks.open) Looks.shut(); else if (list.length) Looks.show(fileOf(list[0]), []); e.currentTarget.setAttribute("aria-pressed", String(Looks.open)); }}, "Preview"))),
     list.length ? holder : empty("No document matches", "Change a filter above to see more."), more);
 }
+const KINDOF = f => ({pdf: "pdf", docx: "document", doc: "document", odt: "document", rtf: "document", txt: "document", md: "document", tex: "document", xlsx: "sheet", xls: "sheet", csv: "sheet", tsv: "sheet", ods: "sheet", pptx: "slides", ppt: "slides", odp: "slides", png: "picture", jpg: "picture", jpeg: "picture", gif: "picture", webp: "picture", heic: "picture", zip: "archive", rar: "archive", "7z": "archive", mp4: "video", mp3: "sound", wav: "sound"})[(f.split(".").pop() || "").toLowerCase()] || "code";
+const fileOf = p => ({name: p.file.split("/").pop(), title: p.title, book: p.id, kind: KINDOF(p.file), private: !!p.private, pages: p.pages.length, size: p.stored, time: p.changed, what: p.kind, about: p.private ? "" : said(p)});
+/* The first words of a photo that could not be read are no introduction. */
+const said = p => /[\p{L}]{3}.*[\p{L}]{3}/u.test(p.abstract || "") ? p.abstract : "";
+/* The documents in the way that the reader chose. */
+function shelf(list, seen, o, go) {
+  const acts = p => [h("a", {class: "btn main", href: route("paper/" + p.id)}, "Open"), h("button", {class: "btn", onclick: () => readOn(p, 1)}, "Read"), SAVE && h("button", {class: "btn", onclick: () => reveal(p)}, "Show in folder"), SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share")].filter(Boolean);
+  const aim = (e, p) => { e.addEventListener("click", v => { if (!Looks.open || v.target.closest(".star, input, button")) return; v.preventDefault(); e.parentElement.querySelectorAll(".on").forEach(x => x.classList.remove("on")); e.classList.add("on"); Looks.show(fileOf(p), acts(p)); }); e.addEventListener("dblclick", () => { location.hash = route("paper/" + p.id); }); e.addEventListener("keydown", v => { if (v.key === " " && !v.target.closest("input, button")) { v.preventDefault(); Looks.show(fileOf(p), acts(p)); } }); return e; };
+  if (seen === "cards" || !window.Looks) { const box = h("div"); return [box, paged(list, p => { const c = card(p); return window.Looks ? aim(c, p) : c; }, box, 40)]; }
+  if (seen === "details") {
+    const body = h("tbody"), th = (c, t, up, down) => h("th", {class: c}, h("button", {onclick: () => go({sort: o.sort === up && down ? down : up})}, t));
+    return [h("table", {class: "dbooks"}, h("thead", {}, h("tr", {}, th("", "Title", "", "titler"), th("t2", "Kind", "kind"), th("t3", "First author", "author"), th("t4", "Year", "new", "old"), th("t5", "Size", "big"), th("t6", "Changed", "changed"))), body), paged(list, p => aim(h("tr", {}, Looks.hover(h("td", {title: p.file}, h("a", {href: route("paper/" + p.id), class: "notr", dir: "auto"}, p.title)), () => fileOf(p)), h("td", {class: "t2"}, p.kind), h("td", {class: "t3 notr", dir: "auto"}, p.authors[0] || ""), h("td", {class: "t4"}, p.year ? String(p.year) : ""), h("td", {class: "t5"}, sizeOf(p.stored)), h("td", {class: "t6"}, p.changed ? new Date(p.changed * 1000).toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"}) : "")), p), body, 120)];
+  }
+  if (seen === "list") { const box = h("div", {class: "listv"}), C = {pdf: "#c2412d", document: "#2f6fbd", sheet: "#1d7f4e", slides: "#c9701d", picture: "#8a4fb3", archive: "#8d6e4a", video: "#7a3b52", sound: "#8a6d10"}; return [box, paged(list, p => aim(Looks.hover(h("div", {class: "li1"}, h("i", {style: {background: C[KINDOF(p.file)] || "#4b5d66"}}), h("a", {href: route("paper/" + p.id), class: "notr", dir: "auto"}, p.title)), () => fileOf(p)), p), box, 300)]; }
+  const box = h("div", {class: "gridv " + seen}); return [box, paged(list, p => { const f = fileOf(p), t = h("div", {class: "tile"}, h("a", {class: "tpic", href: route("paper/" + p.id), tabindex: -1, "aria-hidden": "true"}, Looks.face(f, seen === "huge" ? 1000 : 320)), h("a", {class: "nm notr", dir: "auto", href: route("paper/" + p.id)}, p.title), h("span", {class: "st"}, p.star ? "★" : "")); Looks.hover(t.firstChild, () => f); return aim(t, p); }, box, 90)];
+}
+const sizeOf = n => !n ? "" : n < 1e6 ? `${Math.max(1, Math.round(n / 1e3))} KB` : `${(n / 1e6).toFixed(n < 1e7 ? 1 : 0)} MB`;
 function problems() {
   if (!LIB.problems.length) return "";
   return h("details", {class: "warn"}, h("summary", {}, `${plural(LIB.problems.length, "file")} need attention`.replace("1 file need", "1 file needs")),
@@ -341,7 +362,7 @@ function paperView(id) {
       h("div", {class: "acts"}, h("button", {class: "btn main", onclick: () => readOn(p, 1)}, "Read"), p.page > 1 && p.page <= p.pages.length && h("button", {class: "btn", onclick: () => readOn(p, p.page)}, `Go on at page ${p.page}`),
         SAVE && h("a", {class: "btn", href: "pdf/" + p.id, target: "_blank"}, p.made ? "As a PDF" : "Open the PDF"),
         SAVE && p.made && h("a", {class: "btn", href: "original/" + p.id, download: ""}, "Original file"), SAVE && /\.(ipynb|py)$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("code/open", {book: p.id})}, "Run it"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("code/paper", {title: p.title, arxiv: p.arxiv, id: p.id})}, "Find its code"), SAVE && /\.docx$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("writing/word", {book: p.id})}, "Correct the mistakes"),
-        SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/check/" + p.id, {go: 1})}, "Check the references"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/around", {doi: p.doi, arxiv: p.arxiv, title: p.title, what: "citing"})}, "Who cites it"), SAVE && h("button", {class: "btn", onclick: () => Aide.remind({book: p.id, say: p.title.slice(0, 120)})}, "Remind me"), SAVE && !p.private && h("a", {class: "btn", href: route("quick/" + p.id)}, "Convert"),
+        SAVE && window.FACTS?.of?.[p.id]?.agenda && h("a", {class: "btn main", href: route("calendar/from/" + p.id)}, `Mark its ${window.FACTS.of[p.id].agenda.n} dates`), SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/check/" + p.id, {go: 1})}, "Check the references"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/around", {doi: p.doi, arxiv: p.arxiv, title: p.title, what: "citing"})}, "Who cites it"), SAVE && h("button", {class: "btn", onclick: () => Aide.remind({book: p.id, say: p.title.slice(0, 120)})}, "Remind me"), SAVE && !p.private && h("a", {class: "btn", href: route("quick/" + p.id)}, "Convert"),
         SAVE && h("button", {class: "btn", onclick: () => reveal(p)}, "Show in folder"),
         src && h("a", {class: "btn", href: src, target: "_blank", rel: "noopener"}, p.arxiv ? "arXiv page" : "Publisher page"),
         !p.private && (!p.made || p.authors.length > 0) && h("button", {class: "btn", onclick: () => copy(bibtex(p), "BibTeX copied")}, "Copy BibTeX"),
@@ -556,11 +577,11 @@ async function reload() {
   LINKS = null; useLibrary(lib); const fresh = lib.papers.filter(p => !old.has(p.id));
   if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
   const on = location.hash.match(/^#\/(\w+)/)?.[1], at = document.activeElement, typing = main.contains(at) && at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])");      // a page where someone works is not drawn again under the hands
-  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|templates|reminders|recall|legal|about|research|mail|writing|minds|code|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit", "research", "mail", "writing", "code"].includes(on) ? on : "paper");
+  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|templates|reminders|calendar|recall|legal|about|research|mail|writing|minds|code|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit", "research", "mail", "writing", "code"].includes(on) ? on : on === "calendar" ? "reminders" : "paper");
 }
 async function poll() {
   try {
-    const s = await (await fetch("api/state")).json(), v = state?.version; state = s; window.Door?.news(s.phone);
+    const s = await (await fetch("api/state")).json(), v = state?.version; state = s; window.Door?.news(s.phone); window.Home?.news(s);
     if (v != null && s.version !== v) await reload();
   } catch { state = {busy: false, error: "The library server has stopped. Start it again to add or save."}; }
   progress(); setTimeout(poll, state.busy ? 1200 : document.hidden ? 15000 : 3500);

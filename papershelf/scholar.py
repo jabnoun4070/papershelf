@@ -15,6 +15,7 @@ import json
 import re
 import secrets
 import socket
+import ssl
 import threading
 import time
 import urllib.error
@@ -66,11 +67,14 @@ def _get(url: str, wait=25) -> bytes:
                     time.sleep(rest)
                     continue
             raise Away("limit" if e.code in (402, 429) else "key" if e.code in (401, 403) and host == "api.openalex.org" else f"error {e.code}") from None
-        except (OSError, http.client.HTTPException):
+        except (OSError, http.client.HTTPException) as e:
+            why = getattr(e, "reason", e)
+            if isinstance(why, ssl.SSLCertVerificationError):
+                raise Away("certificate") from None
             if n < 1:
                 time.sleep(1)
                 continue
-            raise Away("no answer") from None
+            raise Away("slow" if isinstance(why, TimeoutError) or "timed out" in str(why) else "no answer") from None
     raise Away("no answer")
 
 
@@ -226,8 +230,107 @@ def merge(lists: list[list[dict]]) -> list[dict]:
     return rows
 
 
-def search(out, text: str, sources=("crossref", "arxiv", "dblp"), since=0, order="fit") -> dict:
+# ---------- the papers of a person ----------
+NOT_NAMES = set("a an and the of in on for with to from by or as is are via using based new novel study review survey analysis approach method methods model models learning deep machine neural network networks data language speech image video text emotion recognition detection classification system systems theory "
+                "algorithm algorithms quantum climate change health care cancer disease energy water social media education school teaching knowledge graph graphs graphe large small multi cross self attention transformer transformers retrieval generation prediction estimation optimization control design software engineering "
+                "computer computing vision artificial intelligence natural processing world covid pandemic history economics physics biology chemistry medicine clinical trial le la les des du de une un et pour dans sur avec par analyse apprentissage reconnaissance traitement etude methode donnees langue enseignement".split())
+
+
+def named(text: str) -> bool:
+    """Whether these words could be the name of a person."""
+    w = re.findall(r"[^\W\d_][\w'’.-]*", text)
+    return 2 <= len(w) <= 4 and " ".join(w) == " ".join(text.replace(",", " ").split()) and not {fold(x) for x in w} & NOT_NAMES and any(len(x.strip(".")) > 2 for x in w)
+
+
+def is_by(authors: list, who: str) -> bool:
+    """One of these authors has this name, in either order, with accents or without, and also as J. Jabnoun."""
+    want = [w for w in re.findall(r"\w+", fold(who))]
+    for a in authors:
+        have = re.findall(r"\w+", fold(a))
+        if not have or not want:
+            continue
+        rest = list(have)
+        ok = full = 0
+        for w in want:
+            hit = next((x for x in rest if x == w), None) or next((x for x in rest if (len(x) == 1 or len(w) == 1) and x[0] == w[0]), None)
+            if hit:
+                rest.remove(hit)
+                ok += 1
+                full += len(hit) > 2 and hit == w
+        if ok == len(want) and full:
+            return True
+    return False
+
+
+def people(out, name: str) -> list[dict]:
+    """The profiles of OpenAlex with this name."""
+    rows = []
+    for a in _alex(out, "authors", search=name, per_page=10)["results"]:
+        names = [a.get("display_name") or "", *(a.get("display_name_alternatives") or [])]
+        if is_by(names, name):
+            rows.append({"id": str(a.get("id", "")).rsplit("/", 1)[-1], "name": _clean(a.get("display_name")), "orcid": str(a.get("orcid") or "").rsplit("/", 1)[-1], "works": a.get("works_count") or 0, "cited": a.get("cited_by_count") or 0,
+                         "where": [_clean(i.get("display_name")) for i in a.get("last_known_institutions") or []][:2], "topics": [_clean(t.get("display_name")) for t in a.get("topics") or []][:3]})
+    return sorted(rows, key=lambda r: -r["works"])[:6]
+
+
+def by(out, name: str, who="", since=0) -> dict:
+    """What a person wrote. who: a profile of OpenAlex; without it, every work that carries the name is taken."""
+    name, quiet, lists, found = " ".join(str(name or "").replace(",", " ").split())[:100], {}, [], []
+    MAIL["to"] = state(out)["mail"]
+
+    def alex():
+        l = [{"id": who}] if re.fullmatch(r"A\d{4,14}", who or "") else people(out, name)
+        found.extend(p for p in l if p.get("name"))
+        rows = []
+        for p in l[:4]:
+            got = _alex(out, "works", filter=f"author.id:{p['id']}" + (f",from_publication_date:{since}-01-01" if since else ""), per_page=100, sort="publication_date:desc")
+            rows += [of_openalex(m) for m in got["results"]]
+        return rows
+
+    def crossref():
+        q = {"query.author": name, "rows": 60, **({"filter": f"from-pub-date:{since}"} if since else {})}
+        return [r for m in _json("https://api.crossref.org/works?" + urllib.parse.urlencode(q))["message"]["items"] if m.get("title") and is_by((r := of_crossref(m))["authors"], name)]
+
+    def arxiv():
+        w = re.findall(r"[^\W_]+", fold(name))
+        return [r for r in _arxiv(search_query=" AND ".join(f"au:{x}" for x in w), max_results=60, sortBy="submittedDate", sortOrder="descending") if is_by(r["authors"], name)]
+
+    def dblp():
+        return [r for r in look(out, "dblp", name, since, n=60) if is_by(r["authors"], name)]
+    jobs = {"openalex": alex, **({} if who else {"crossref": crossref, "arxiv": arxiv, "dblp": dblp})}
+    with cf.ThreadPoolExecutor(4) as pool:
+        run = {k: pool.submit(f) for k, f in jobs.items()}
+        for k, j in run.items():
+            try:
+                lists.append(j.result())
+            except (Away, LookupError, KeyError, TypeError) as e:
+                quiet[k] = str(e) if isinstance(e, Away) else "no answer"
+    if not lists:
+        raise ValueError("None of the sources answered. Is this computer connected to the internet?")
+    rows = merge(lists)
+    rows.sort(key=lambda r: (r.get("year") or 0, r.get("cited", 0)), reverse=True)
+    for r in rows:
+        r.pop("_", None)
+    return {"rows": mark(out, rows[:200]), "quiet": quiet, "asked": name, "people": found, "by": name}
+
+
+def search(out, text: str, sources=("crossref", "arxiv", "dblp"), since=0, order="fit", person=None) -> dict:
+    """person: True for the papers of a person, False for a subject; otherwise the words decide."""
     text = " ".join(str(text or "").split())[:300]
+    m = re.match(r"(?:papers?|articles?|publications?|works?|travaux) (?:by|of|de) (.+)$", text, re.I)
+    if m and named(m[1]):
+        text, person = m[1], True if person is None else person
+    if person or person is None and named(text):
+        try:
+            r = by(out, text, since=since)
+        except ValueError:
+            if person:
+                raise
+            r = {"rows": []}
+        if r["rows"] or person:                 # a name that wrote nothing may still be a subject
+            if order == "cited":
+                r["rows"].sort(key=lambda x: -x.get("cited", 0))
+            return r
     if len(text) < 2:
         raise ValueError("Write what the papers should be about.")
     d = re.search(r"10\.\d{4,9}/[^\s\"<>]+", text)

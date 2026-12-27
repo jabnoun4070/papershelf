@@ -192,3 +192,43 @@ def test_a_row_of_the_reading_table():
         d.add("par", runs=runs(t), page=2)
     got = scholar.line(d)
     assert "follows the tide" in got["question"][0]["s"] and "1,240" in got["data"][0]["s"] and "93.5%" in got["results"][0]["s"] and got["limits"][0]["p"] == 2
+
+
+def test_a_name_gives_the_papers_of_that_person(out, world, monkeypatch):
+    other = {**LAMP, "title": ["Quality in hospitals"], "author": [{"given": "Naceur", "family": "Selmi"}, {"given": "Noor", "family": "Haddad"}], "DOI": "10.1234/q"}
+    third = {**LAMP, "title": ["Fog horns of the north"], "author": [{"given": "N.", "family": "Selmi"}], "DOI": "10.1234/horn", "published": {"date-parts": [[2024]]}}
+    world["works"].update({"10.1234/q": other, "10.1234/horn": third})
+    r = scholar.search(out, "selmi noor")
+    assert [x["title"] for x in r["rows"]] == ["Fog horns of the north", "Tidal lamps for small harbours", "Lamps that cure fog"], "other people of the same family are left out"
+    assert any("query.author" in u for u in world["asked"]) and r["by"] == "selmi noor"
+    assert "Quality in hospitals" in [x["title"] for x in scholar.search(out, "selmi noor", person=False)["rows"]]
+
+
+def test_a_profile_gives_all_its_works(out, world, monkeypatch):
+    asked = []
+
+    def alex(o, path, **q):
+        asked.append((path, q))
+        if path == "authors":
+            return {"results": [{"id": "https://openalex.org/A5000000001", "display_name": "Noor Selmi", "orcid": "https://orcid.org/0000-0000-0000-0001", "works_count": 1, "cited_by_count": 4, "last_known_institutions": [{"display_name": "Harbour College"}], "topics": [{"display_name": "Lamps"}]},
+                                {"id": "https://openalex.org/A5000000002", "display_name": "Naceur Selmi", "works_count": 90}]}
+        return {"results": [{"title": "Tidal lamps for small harbours", "doi": "https://doi.org/10.1234/jh.1", "publication_year": 2021, "authorships": [{"author": {"display_name": "Noor Selmi"}}], "cited_by_count": 4, "type": "article"}]}
+    monkeypatch.setattr(scholar, "_alex", alex)
+    r = scholar.search(out, "Noor Selmi")
+    assert [p["name"] for p in r["people"]] == ["Noor Selmi"] and r["people"][0]["where"] == ["Harbour College"] and r["people"][0]["orcid"] == "0000-0000-0000-0001"
+    assert asked[1][1]["filter"] == "author.id:A5000000001" and [x["doi"] for x in r["rows"] if x["title"].startswith("Tidal")] == ["10.1234/jh.1"]
+    one = scholar.by(out, "Noor Selmi", "A5000000001")
+    assert len(one["rows"]) == 1
+
+
+def test_what_is_a_name():
+    for t in ("Ada Fern", "fern ada", "A. Fern", "El Ghazali, Ahmed", "ليلى نور", "José María Núñez"):
+        assert scholar.named(t), t
+    for t in ("speech emotion recognition", "lamps", "graph attention", "tidal lamps for small harbours", "10.1234/x", "covid 19"):
+        assert not scholar.named(t), t
+    assert scholar.is_by(["Zoé Müller"], "muller zoe") and scholar.is_by(["Z. Müller"], "Zoe Muller") and not scholar.is_by(["Zoe Zoe"], "Zoe Muller") and not scholar.is_by(["Z. M."], "Zoe Muller")
+
+
+def test_a_name_that_wrote_nothing_is_looked_for_as_words(out, world):
+    r = scholar.search(out, "harbour lamps")
+    assert r["rows"] and "by" not in r

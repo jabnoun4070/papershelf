@@ -157,7 +157,7 @@ def _app(a):
         if not folder:
             return desk.tell("No folder was chosen. Start Papershelf again when you know which folder holds your files.")
         folder = Path(folder).expanduser().resolve()
-        if not folder.is_dir():
+        if not folder.is_dir() and not (known == str(folder) and (out / "data" / "library.js").exists()):      # a library that is there opens, and helps to find its folder
             folder = Path(_choose() or folder)
             if not folder.is_dir():
                 return desk.tell(f"The folder {folder} was not found. If it is on a USB disk, connect the disk and start Papershelf again.")

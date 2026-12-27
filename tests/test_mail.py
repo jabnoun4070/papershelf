@@ -136,7 +136,7 @@ def test_files_come_only_when_safe(box):
     with zipfile.ZipFile(macro, "w") as f:
         f.writestr("word/vbaProject.bin", "x")
     box.put(mail(ADA, ME, "New", "x", files=[("plan.pdf", pdf(), "application/pdf"), ("trap.pdf", pdf(b"/JavaScript"), "application/pdf"), ("tool.exe", b"MZ", "application/octet-stream"), ("pack.zip", z.getvalue(), "application/zip"), ("note.docx", macro.getvalue(), "application/octet-stream"), ("fake.pdf", b"MZ program", "application/pdf"), ("photo.jpg.pdf", pdf(), "application/pdf")]))
-    box.put(mail("Stranger <x@else.example>", ME, "Hi", "x", files=[("hi.pdf", pdf(), "application/pdf")]))
+    box.put(mail("Stranger <x@else.example>", ME, "Hi", "x", files=[("hi.pdf", pdf() + b"\n% another one\n", "application/pdf")]))
     box.look()
     assert box.took() == ["From mail/Ada Fern/plan.pdf"]
     st = {f["name"]: f["state"] for s in ("New", "Hi") for f in box.full(s)["att"]}
@@ -346,3 +346,37 @@ def test_warqa_understands():
         assert aide.understand(t, spirit._flat(t), "") == {"act": "go", "to": "mail"}, t
     assert aide.understand("who waits for my answer", "who waits for my answer", "")["to"] == "mail/todo"
     assert aide.understand("show me the mails from Ada", "show me the mails from ada", "")["to"].startswith("mail?q=ada")
+
+
+def test_a_mailbox_is_connected_once(box):
+    files = [("plan.pdf", pdf(), "application/pdf")]
+    box.put(mail(ADA, ME, "The plan", "x", files=files))
+    box.join()
+    first = post.state(box.out)["accounts"][0]
+    post.add(box.out, first["address"].upper(), KEY)
+    assert [a["id"] for a in post.state(box.out)["accounts"]] == [first["id"]]
+    assert post.same_box("No.Ra.Vale+x@GMAIL.com") == post.same_box("noravale@googlemail.com") != post.same_box("no.ra@example.org") != post.same_box("nora@example.org")
+    d = post.state(box.out)                     # what an earlier version could leave behind
+    d["accounts"] += [{**first, "id": "aaaa1111", "full": False}, {**first, "id": "bbbb2222", "state": "net"}]
+    post._save(box.out, d)
+    assert post.single(box.out) == 2 and [a["id"] for a in post.state(box.out)["accounts"]] == [first["id"]]
+    assert len(post.listing(box.out)["rows"]) == 1 and post.single(box.out) == 0
+
+
+def test_two_clicks_connect_once(box):
+    import threading
+    t = [threading.Thread(target=post.add, args=(box.out, "nora.vale@gmail.com", KEY)) for _ in range(3)]
+    [x.start() for x in t]
+    [x.join() for x in t]
+    assert len(post.state(box.out)["accounts"]) == 1
+
+
+def test_the_same_file_comes_once(box):
+    f = [("plan.pdf", pdf(), "application/pdf")]
+    box.put(mail(ADA, ME, "The plan", "x", files=f))
+    box.put(mail(ADA, ME, "The plan again", "y", files=[("plan copy.pdf", f[0][1], "application/pdf")]))
+    box.join()
+    ids = [r["id"] for r in post.files(box.out)]
+    post.fetch(box.out, box.folder, ids, own=True)
+    assert len([p for p in (box.folder / "From mail").rglob("*.pdf")]) == 1
+    assert {r["state"] for r in post.files(box.out)} == {"here"}

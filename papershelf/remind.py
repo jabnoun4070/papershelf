@@ -15,7 +15,7 @@ from . import vault
 from .metadata import fold
 
 LOCK = threading.Lock()
-FIRST = {"on": True, "files": True, "quiet": [21, 8], "ahead": 7}
+FIRST = {"on": True, "files": True, "days": True, "quiet": [21, 8], "ahead": 7}
 AGAIN = {"": 0, "day": 1, "week": 7, "month": 30, "year": 365}
 
 
@@ -99,7 +99,7 @@ def never(out, key: str) -> None:
 def settings(out, change: dict) -> dict:
     with LOCK:
         d = load(out)
-        for k in ("on", "files"):
+        for k in ("on", "files", "days"):
             if isinstance(change.get(k), bool):
                 d["set"][k] = change[k]
         q = change.get("quiet")
@@ -192,8 +192,26 @@ def due(out, now: dt.datetime | None = None) -> list[dict]:
                 d["told"]["day"], change = today, True
                 first = soon[0]
                 rows.append({"title": "A date in your files", "text": f"{first['title'][:90]}: {_when(first['day'], today)}" + (f", and {len(soon) - 1} more" if len(soon) > 1 else ""), "go": "reminders", "kind": "files"})
+        if s["files"] and not quiet:            # a calendar that came, by mail or into a folder: said once
+            from . import agenda
+            papers = {p["id"]: p for p in _script(out, "library.js").get("papers", [])}
+            new = next((w for w in agenda.waiting(out, _script(out, "facts.js").get("of") or {}, papers) if f"agenda-{w['book']}" not in d["told"]), None)
+            if new:
+                d["told"][f"agenda-{new['book']}"], change = today, True
+                rows.append({"title": "This file is a calendar", "text": f"{new['title'][:90]}: {new['n']} dates. Shall I mark them?", "go": f"calendar/from/{new['book']}", "kind": "calendar"})
+        if s["days"] and not quiet:             # the calendar: in the evening before, and in the morning of the day
+            from . import agenda
+            for part, day, word in (("eve", (now.date() + dt.timedelta(1)).isoformat(), "Tomorrow") if now.hour >= 17 else ("morning", today, "Today"),):
+                told = d["told"].get(f"calendar-{part}")
+                said_ = told["ids"] if isinstance(told, dict) and told.get("day") == day else []
+                l = sorted((e for e in agenda.load(out)["events"] if e["from"] == day and e["id"] not in said_), key=lambda e: e.get("time") or "")
+                if part == "morning":           # what is already over is not announced
+                    l = [e for e in l if not e.get("time") or e["time"] >= now.strftime("%H:%M")]
+                if l:                           # a date that is marked later the same evening is told too
+                    d["told"][f"calendar-{part}"], change = {"day": day, "ids": [*said_, *(e["id"] for e in l)]}, True
+                    rows.append({"title": f"{word} in your calendar", "text": "; ".join(f"{e['time'] + ' ' if e.get('time') else ''}{e['say']}" for e in l[:3])[:180] + (f", and {len(l) - 3} more" if len(l) > 3 else ""), "go": f"calendar?day={day}", "kind": "calendar"})
         if change:
-            keep = {k: v for k, v in d["told"].items() if k == "day" or k.rsplit(":", 1)[-1] >= (now.date() - dt.timedelta(30)).isoformat()}
+            keep = {k: v for k, v in d["told"].items() if k == "day" or k.startswith(("calendar-", "agenda-")) or k.rsplit(":", 1)[-1] >= (now.date() - dt.timedelta(30)).isoformat()}
             _save(out, {**d, "told": keep})
     return rows
 
@@ -305,8 +323,8 @@ def _rest(raw, cut) -> str:
 
 
 # ---------- the watch ----------
-SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel.", "A mail account needs a new key": "Un compte mail a besoin d’une nouvelle clé"},
-        "ar": {"A date in your files": "تاريخ في ملفاتك", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", "This is how a reminder looks.": "هكذا يبدو التذكير.", "A mail account needs a new key": "حساب بريد يحتاج إلى مفتاح جديد"}}
+SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "Tomorrow in your calendar": "Demain dans votre calendrier", "Today in your calendar": "Aujourd’hui dans votre calendrier", "This file is a calendar": "Ce fichier est un calendrier", ": {} dates. Shall I mark them?": " : {} dates. Je les note ?", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel.", "A mail account needs a new key": "Un compte mail a besoin d’une nouvelle clé"},
+        "ar": {"A date in your files": "تاريخ في ملفاتك", "Tomorrow in your calendar": "غدا في تقويمك", "Today in your calendar": "اليوم في تقويمك", "This file is a calendar": "هذا الملف رزنامة", ": {} dates. Shall I mark them?": ": {} موعدًا. هل أسجّلها؟", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", "This is how a reminder looks.": "هكذا يبدو التذكير.", "A mail account needs a new key": "حساب بريد يحتاج إلى مفتاح جديد"}}
 
 
 def tongue(out) -> str:

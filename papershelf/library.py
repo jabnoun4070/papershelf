@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, binder, chest, editions, exercises, facts, family, guard, lookup, ocr, plugins, power, refs, topics
+from . import __version__, agenda, binder, chest, editions, exercises, facts, family, guard, lookup, ocr, plugins, power, refs, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -182,7 +182,7 @@ def process(args) -> dict:
         body = _describe(meta, data, info, kind, path, name) if info else ""
         if kind.family == "picture":
             meta["sign"] = _look(path)
-        if kind.family == "pdf":
+        if kind.family in ("pdf", "picture"):
             _name(meta, data, name, bool(scanned))
         if (work / "readable.pdf").exists():
             (work / "source.pdf").unlink(missing_ok=True)
@@ -196,6 +196,8 @@ def process(args) -> dict:
         write_json(work / "exercises.json", data["exercises"])
         if body:
             (work / "body.txt").write_text(re.sub(r"[\ud800-\udfff]", "", body[:400_000]), encoding="utf-8")
+        if meta["kind"] in ("Slides", "Document") and agenda.read(meta, data["passages"]):
+            meta["kind"] = "Administrative"     # an exam plan on wide pages is no slide show
         bound = binder.read_note(path) if kind.family == "pdf" else None
         if bound:                               # made by the Bindery: it knows its sources
             meta.update(bound=bound, kind="Exercises and exams", title=bound["title"] or meta["title"])
@@ -280,8 +282,31 @@ def _describe(meta, data, info, kind, path, name) -> str:
     return ""
 
 
+CAMERA = re.compile(r"(?:img|image|photo|pxl|dsc|dscn|scan|p)?[ _-]*\d{8}[ _-]*\d{4,9}\b.*|(?:img|dsc|dscn|pxl)[ _-]*\d{3,}.*", re.I)       # the names that a camera gives
+SHEET = re.compile(r"\b(devoir de (?:controle|synthese|maison)|devoir surveille|examen|controle continu|epreuve de|serie d.exercices|travaux (?:diriges|pratiques)|midterm|final exam|homework|worksheet|اختبار|امتحان|فرض (?:مراقبه|تاليفي))\b.{0,40}")
+SCHOOL = re.compile(r"\b(lycee|college|institut|faculte|universite|ecole|school|university|faculty|معهد|كليه|جامعه|مدرسه|اعداديه)\b")
+POOR = re.compile(rf"(?:{CAMERA.pattern})|\(?microsoft (?:word|powerpoint|excel) ?-.*", re.I)
+
+
+def _of_photo(meta, data, lines) -> str:
+    """What a photographed page is about: the kind of sheet, the school, or its first sentence."""
+    lines = [" ".join(l.split()) for l in [*lines, *(str(i.get("text") or "")[:200] for i in meta.get("items") or [] if i["kind"] == "table")]]
+    real = lambda l: len(re.findall(r"[^\W\d_]{3,}", l)) >= 3 and sum(c.isalpha() or c.isspace() for c in l) > .72 * len(l)
+    n = len((data.get("exercises") or {}).get("items") or [])
+    head = next((l[m.start():m.end()] for l in lines if (f := fold(l)) and len(f) == len(l) and (m := SHEET.search(f))), "") or next((l[:70] for l in lines[:6] if SCHOOL.search(fold(l)) and real(l)), "")
+    if head:
+        return head.strip(" ,;:|-") + (f", {n} exercises" if n > 1 else "")
+    first = next((l for l in lines if real(l) and len(l) > 14), "")
+    return (first[:80].rsplit(" ", 1)[0] if len(first) > 80 else first).strip(" ,;:|-")
+
+
 def _name(meta, data, name, scan=False):
     """A better title for letters, CVs and files that were never named."""
+    meta["named"] = 1
+    if CAMERA.fullmatch(editions.clean_name(re.sub(r", rebuilt(?: \d+)?(?=\.\w+$|$)", "", name))) and CAMERA.match(meta["title"]):
+        t = _of_photo(meta, data, [x[4] for p in data["passages"][:12] if p["p"] == 1 for x in p["l"]])
+        if t:
+            meta["title"] = t[:1].upper() + t[1:] + (" (rebuilt)" if ", rebuilt" in name else "")
     file = editions.clean_name(name)
     same = lambda a, b: re.sub(r"\W", "", a.lower()) == re.sub(r"\W", "", b.lower())
     t, first = meta["title"], [x[4] for p in data["passages"][:12] if p["p"] == 1 for x in p["l"]]
@@ -335,7 +360,9 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         known, failures, stamps = db.files(), db.failed(), db.stamps()
         packs: list = []
         seen = look_all(source, more, out, known, packs)
-        unread = {i: 1 for i, (_, m, _) in db.docs().items() if m.get("unread")}
+        docs = {i: m for i, (_, m, _) in db.docs().items()}
+        unread = {i: 1 for i, m in docs.items() if m.get("unread")}
+        poor = {i for i, m in docs.items() if not m.get("named") and POOR.fullmatch(m.get("title") or "")}      # named by a camera or a printer, before 2.1 knew better
     files = sorted(Path(p) for p in seen)
     if not files:
         log(f"No file found in {source} yet.")
@@ -362,6 +389,9 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         if inside:
             inner[pid] = {"in": inside, "path": p.relative_to(out).as_posix()}
         mark = _stamp(papers_dir / pid)
+        if mark and pid in poor and kind[0] in ("pdf", "picture"):
+            todo.append((str(p), str(papers_dir / pid), pid, lang, use_ocr, Path(rel).name, kind))
+            return
         if mark and stamps.get(pid) == mark:    # already read, and known to be of this version
             if not unread.get(pid) or not (use_ocr and ocr.languages()):
                 return
@@ -631,7 +661,8 @@ def write_facts(out: Path, papers: list, entries: dict, spare, db) -> dict:
         if not good(got):
             got = read_json(folder / "facts.json", None)
             if not good(got):
-                got = {"v": facts.FACTS, "k": m["kind"], **facts.look(m, read_json(folder / "text.json", []), _raw(out, m))}
+                text = read_json(folder / "text.json", [])
+                got = {"v": facts.FACTS, "k": m["kind"], **facts.look(m, text, _raw(out, m)), "agenda": agenda.short(m, text, paper_file(out, m["id"]) if m["what"] != "Picture" else None)}
                 src = original_of(out, m, entries) if m["kind"] == "Data" and not m.get("private") else None
                 got["pop"] = facts.pop(src, m["what"]) if src else []
                 if not m.get("private") and m["kind"] in ("Administrative", "Document", "Email", "Exercises and exams") and len(m["pages"]) <= 12 and m["what"] in ("PDF", "Word document") and (src := paper_file(out, m["id"])):

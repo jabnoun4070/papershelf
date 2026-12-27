@@ -1,0 +1,2 @@
+roots.pem is the list of root certificates of Mozilla, as packaged by certifi 2026.10.19 (https://github.com/certifi/python-certifi).
+It is under the Mozilla Public License 2.0: https://mozilla.org/MPL/2.0/. The file was not changed.

@@ -10,6 +10,9 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.01, "calendar", "I know calendars", "A school year or an exam plan in a file, also a scanned one: I offer to mark its dates, or only the lines with your name.", "calendar"],
+  [2.01, "eye", "See your files as you like", "Large or small icons, a list, details. Rest the mouse on a file to look inside, or keep the preview open at the side.", "files"],
+  [2.01, "people", "The papers of a person", "Type a name in Research, yours too, and see what this person wrote.", "research"],
   [2.0, "check", "I get everything ready with you", "At any time you see what is there, what is missing, and which key stopped working.", "ready"],
   [1.11, "code", "Run code, safely", "Notebooks in a closed room or with your own Python, and programs and data from GitHub and Hugging Face.", "code"],
   [1.10, "pen", "A writing desk that corrects", "Mistakes in red, what is right in green, in English, French and Arabic. Also inside Word files.", "writing"],

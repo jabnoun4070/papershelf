@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import disk, hubs, post, ready, remind, scholar, vault
+from . import agenda, disk, hubs, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -176,6 +176,12 @@ def brief(out, on_disk=False) -> dict:
         if n <= 14:
             rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
     rows = rows[:8]
+    soon = [e for e in sorted(agenda.load(out)["events"], key=lambda e: (e["from"], e.get("time") or "")) if today <= e["from"] and remind._away(e["from"], today) <= 7]
+    for e in soon[:3]:
+        n = remind._away(e["from"], today)
+        rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": f"{e['say'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days") + (f", {e['time']}" if e.get("time") else ""), "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
+    for x in agenda.waiting(out, c["facts"], {p["id"]: p for p in c["papers"]})[:2]:
+        rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": f"“{x['title'][:80]}” is a calendar with {x['n']} dates.", "why": "Shall I mark them in your calendar? You choose which ones.", "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
     rows += _mail(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
@@ -233,6 +239,16 @@ def _which(flat: str, drop="") -> str:
     return " ".join(FILLER.sub(" ", re.sub(rf"\b{re.escape(drop)}\b", " ", flat) if drop else flat).split())
 
 
+WHEN = re.compile(r"^(?:what (?:do i have|have i got|is|s)(?: planned| on| in my calendar)?|(?:qu est ce que j ai|qu ai je|j ai quoi|quoi)(?: de prevu)?|(?:ماذا|شنوه?|ما) (?:عندي|لدي))(?: for| on| pour| في)? (?:(today|aujourd hui|اليوم)|(tomorrow|demain|غدا|غدوه)|(this week|cette semaine|هذا الاسبوع)|(next week|la semaine prochaine|semaine prochaine|الاسبوع القادم|الاسبوع الجاي)|(this month|ce mois(?: ci)?|هذا الشهر))$")
+
+
+def _day_of(m) -> dict | None:
+    t = dt.date.today()
+    monday = t - dt.timedelta(t.weekday())
+    a, b = [(t, t), (t + dt.timedelta(1),) * 2, (t, monday + dt.timedelta(6)), (monday + dt.timedelta(7), monday + dt.timedelta(13)), (t, (t.replace(day=1) + dt.timedelta(32)).replace(day=1) - dt.timedelta(1))][next(n for n, g in enumerate(m.groups()) if g)]
+    return {"from": a.isoformat(), "to": b.isoformat()}
+
+
 def understand(text: str, flat: str, here: str) -> dict | None:
     """A wish that is a thing to do. flat: without accents and capitals."""
     r = remind.understand(text)
@@ -248,6 +264,14 @@ def understand(text: str, flat: str, here: str) -> dict | None:
     m = re.search(r"^(?:show|find|open|read)(?: me)? (?:the |my |all )?(?:(?:e ?)?mails?|messages) (?:from|of|about|on|by) (.{2,60})$|^what did (.{2,50}) (?:write|send)(?: me| to me)?$|^(?:montre|cherche|trouve|lis)(?: moi)? (?:les |mes )?(?:(?:e ?)?mails?|messages|courriels?) (?:de|sur) (.{2,60})$|^(?:اعرض |ابحث عن )?رسا\w+ (?:من|حول|عن) (.{2,60})$", bare)
     if m:
         return {"act": "go", "to": "mail?q=" + _quote(next(x for x in m.groups() if x))}
+    w = WHEN.search(bare)
+    if w and (day := _day_of(w)):
+        return {"act": "days", **day}
+    if re.search(r"^(?:(?:open |show |see |look at |ouvre |montre |voir )?(?:me |moi )?(?:my |the |mon |le )?(?:calendar|calendrier|agenda)|(?:افتح |ارني )?(?:تقويمي|التقويم|الروزنامه|روزنامتي))$", bare):
+        return {"act": "go", "to": "calendar"}
+    m = re.search(r"^(?:when (?:is|are|s)(?: the| my| our)?|quand (?:est|sont|a lieu|ont lieu|commence\w*|finit)(?: le| la| les| l| mes| mon| ma)?|(?:c est )?quand (?:le|la|les|mes|mon|ma|l)|متي) (.{3,80})$", bare)
+    if m:
+        return {"act": "when", "text": text}
     if re.search(r"^(?:what (?:do i have|have i got|should i do|is due|must i do)|what s (?:new|due|up)|anything (?:new|due)|brief me|my day|quoi de neuf|qu est ce que j ai|que dois je faire|qu ai je a faire|ما الجديد|ماذا عندي|شنوه عندي|شنو عندي)", flat):
         return {"act": "brief"}
     if re.search(r"^(?:is (?:everything|all) ready|(?:is )?(?:something|anything) missing|what is missing|(?:check|test) (?:the |my |all )?(?:keys?|everything)|(?:est ce que )?tout est pret|que manque t il|(?:verifie|teste) (?:mes |les )?cles?|هل كل شيء جاهز|ماذا ينقص|تحقق من المفاتيح)$", bare):
