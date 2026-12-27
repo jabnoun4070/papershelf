@@ -507,6 +507,8 @@ def test_latex_export(tmp_path, lib):
     info = latex.export_latex(src / "a.pdf", m, json.loads((root / "library/papers" / m["id"] / "refs.json").read_text(encoding="utf-8")), tmp_path / "a.zip")
     assert info["figures"] == 1 and info["tables"] == 1
     assert info["words"] > .95, info["missing"]
+    with zipfile.ZipFile(tmp_path / "a.zip") as z:      # the introduction begins with a sentence of the abstract, and stays all the same
+        assert any("introduction" in n for n in z.namelist())
     with zipfile.ZipFile(tmp_path / "a.zip") as z:
         names = [n.split("/", 1)[1] for n in z.namelist()]
     assert {"main.tex", "report.txt", "figures/figure-1.pdf"} <= set(names)

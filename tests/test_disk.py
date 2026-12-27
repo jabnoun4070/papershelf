@@ -99,7 +99,9 @@ def test_delete_goes_to_the_bin(place, tmp_path):
     top, _, h = place
     data = (top / "Photos/2026/IMG_001.jpg").read_bytes()
     e = h.delete([str(top / "Photos/2026/IMG_001.jpg")])
-    assert not (top / "Photos/2026/IMG_001.jpg").exists() and (tmp_path / "share/Trash/files/IMG_001.jpg").exists()
+    assert not (top / "Photos/2026/IMG_001.jpg").exists()
+    if os.name != "nt":                         # Windows has its own bin; the undo below looks into it
+        assert (tmp_path / "share/Trash/files/IMG_001.jpg").exists()
     h.undo(e["id"])
     assert (top / "Photos/2026/IMG_001.jpg").read_bytes() == data
     assert [j["do"] for j in h.journal()] == ["delete"] and h.journal()[0]["state"] == "undone"

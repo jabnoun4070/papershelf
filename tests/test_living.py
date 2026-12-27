@@ -147,7 +147,7 @@ def test_files_over_the_server(served):
 def test_names_over_the_server(served):
     src, out, call = served
     call("api/files", {"do": "disk", "on": True, "roots": None})
-    for _ in range(60):
+    for _ in range(1200):                       # a real disk of Windows takes longer
         if not call("api/disk")[1]["busy"]:
             break
         time.sleep(.1)

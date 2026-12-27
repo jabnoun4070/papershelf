@@ -434,7 +434,8 @@ class Exporter:
             if hits:
                 cut = hits[-1] + 1
                 run = [n for n in hits if all(q in hits or parts[q]["k"] != "par" or len(parts[q]["text"]) < 200 for q in range(hits[0], n))]
-                cut = run[-1] + 1
+                intro = next((n for n, p in enumerate(parts) if n > hits[0] and p["k"] == "head" and re.match(r"(?:(?:1|I)[.)]?\s|introduction\b)", p["text"].strip(), re.I)), len(parts))
+                cut = max(n for n in run if n < intro) + 1      # a later paragraph may begin with a sentence of the abstract
         if cut:
             for p in parts[:cut]:
                 if p["k"] == "par" and _flat(p["text"])[8:60] not in abstract and _flat(p["text"]) not in title:
@@ -683,7 +684,7 @@ class Exporter:
             last, text, end = line[0][2], " " * min(60, round((line[0][0] - left) / cw)), None
             for x0, x1, _, t in line:
                 if end is not None:
-                    text += " " * max(0, min(40, round((x0 - end) / cw - .3)))
+                    text += " " * max(0, min(40, round((x0 - end) / cw - .45)))
                 text, end = text + t, x1
             rows.append(text)
         self.kept += rows
@@ -848,20 +849,23 @@ def compared(folder: Path, x: Exporter) -> tuple[float, list]:
     want = _words(" ".join(x.printed))
     want.subtract(_words(x.formulas + " " + " ".join(x.front)))
     want = +want
-    if (folder / "main.pdf").exists():
-        with pdfium.PdfDocument(str(folder / "main.pdf")) as d:
-            got = []
-            for i in range(len(d)):
-                tp = d[i].get_textpage()
-                got.append(tp.get_text_bounded().replace("\ufffe", "").replace("\u0002", "").replace("-\r\n", "").replace("\ufb01", "fi").replace("\ufb02", "fl"))
-                tp.close()
-        have = _words(" ".join(got))
-    else:
-        tex = " ".join(f.read_text(encoding="utf-8") for f in [folder / "main.tex", *sorted((folder / "sections").glob("*.tex")), *folder.glob("references.tex")])
-        have = _words(re.sub(r"\\[a-zA-Z]+\*?", " ", re.sub(r"\\(?:emph|texttt)\{", "", tex)))
     total = sum(want.values())
-    lost = Counter({w: n - have[w] for w, n in want.items() if n > have[w]})
-    return (1 - sum(lost.values()) / total if total else 1.0), [w for w, _ in lost.most_common(12)]
+
+    def against(have):
+        lost = Counter({w: n - have[w] for w, n in want.items() if n > have[w]})
+        return (1 - sum(lost.values()) / total if total else 1.0), [w for w, _ in lost.most_common(12)]
+    tex = " ".join(f.read_text(encoding="utf-8") for f in [folder / "main.tex", *sorted((folder / "sections").glob("*.tex")), *folder.glob("references.tex")])
+    source = against(_words(re.sub(r"\\[a-zA-Z]+\*?", " ", re.sub(r"\\(?:emph|texttt)\{", "", tex))))
+    if not (folder / "main.pdf").exists():
+        return source
+    with pdfium.PdfDocument(str(folder / "main.pdf")) as d:
+        got = []
+        for i in range(len(d)):
+            tp = d[i].get_textpage()
+            got.append(tp.get_text_bounded().replace("\ufffe", "").replace("\u0002", "").replace("-\r\n", "").replace("\ufb01", "fi").replace("\ufb02", "fl"))
+            tp.close()
+    printed = against(_words(" ".join(got)))
+    return source if printed[0] - source[0] > .15 else printed      # a cut figure keeps the hidden words of its whole page, which must not count
 
 
 def export_latex(pdf_path: Path, meta: dict, refs: list, target: Path, log=lambda *_: None) -> dict:
