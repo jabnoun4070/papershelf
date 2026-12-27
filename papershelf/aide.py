@@ -123,6 +123,7 @@ def _tips(c, out, s) -> list[dict]:
         add("compare", "compare", "I can show what changed between two versions of a file.", f"{c['versions']} files have an older version.", "Compare two files", "quick?task=compare")
     if c["langs"].get("ar") and (c["langs"].get("fr") or c["langs"].get("en")):
         add("meaning", "search", "Ask in one language and I also find the files in the others.", "Your files speak more than one language.", "Try a search", "search?q=" + "contract")
+    add("writing", "writing", "I can find the mistakes in what you write, and show what is right.", "In English, French and Arabic. A Word file gets its corrections where Word shows them.", "Open the writing desk", "writing")
     if not post.state(out)["accounts"]:
         add("mail", "mail", "I can read your mail and tell you what matters in it.", "Only on this computer, and only reading. Each account needs a key, which takes a minute.", "Connect the mail", "mail")
     add("phone", "phone", "Your phone can send photos here, and I can send files to it.", "Both on the same Wi-Fi, without any cable or account.", "Connect the phone", "phone")
@@ -232,6 +233,8 @@ def understand(text: str, flat: str, here: str) -> dict | None:
     r = remind.understand(text)
     if r:
         return {"act": "remind", **r}
+    if re.search(r"^(?:(?:open |ouvre )?(?:the |my |le |mon )?(?:writing desk|bureau d.ecriture)|(?:i want to |je veux |let me )?(?:write|ecrire) (?:a |an |un |une )?(?:new |nouveau )?(?:text|texte|paper|article|essay)|(?:correct|check|corrige|verifie) (?:my |a |mon |un )?(?:text|texte|paper|article|word file|fichier word)|مكتب الكتابه?|صحح نصي|اكتب نصا)\W*$", flat):
+        return {"act": "go", "to": "writing"}
     bare = " ".join(re.sub(r"[^\w\s@]+", " ", flat).split())
     if re.search(r"^(?:(?:do i have|is there|any|check|read|show|open)? ?(?:me )?(?:my |the |any )?(?:new )?(?:(?:e ?)?mails?|inbox|messages)|(?:ai je|est ce que j ai|voir|ouvre|lis|y a t il)? ?(?:de |des |mes |les )?(?:nouveaux? )?(?:(?:e ?)?mails?|messages|courriels?)|بريدي|هل (?:عندي|لدي|وصل) (?:بريد|رسا\w+)(?: جديد\w*)?)$", bare):
         return {"act": "go", "to": "mail"}

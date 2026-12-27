@@ -80,7 +80,7 @@ class Gate:
                 self.web.add("/" + urllib.parse.quote(f.relative_to(WEB).as_posix()))
                 if f.suffix == ".html":
                     rules += _hashes(f.read_bytes().decode("utf-8").replace("\r\n", "\n"))
-        self.rule = ("default-src 'self'; script-src 'self' " + " ".join(dict.fromkeys(rules)) + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; "
+        self.rule = ("default-src 'self'; script-src 'self' 'wasm-unsafe-eval' " + " ".join(dict.fromkeys(rules)) + "; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob:; "
                      "media-src 'self' blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'" + ("" if k else " https:"))
 
     def file(self, path: str) -> bool:

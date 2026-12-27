@@ -14,7 +14,13 @@ The code of Papershelf is under the [MIT licence](LICENSE), copyright 2026 Jihed
 | Word lists from [Open Multilingual Wordnet](https://omwn.org) | CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF), Princeton WordNet licence | `papershelf/words/LICENSE.txt` |
 | Country shapes from [Natural Earth](https://www.naturalearthdata.com/) through world-atlas | public domain | |
 | City names from [GeoNames](https://www.geonames.org/) | CC BY 4.0 | |
+| [Harper](https://writewithharper.com), in `packs` (used in the page, fetched on request) | Apache 2.0 | inside the package |
+| [Grammalecte](https://grammalecte.net), in `packs` (runs as a program of its own, fetched on request) | GPL 3 | inside the package, with its source |
+| [Ayaspell](https://ayaspell.sourceforge.net) word list, in `packs` (fetched on request) | GPL 2, LGPL 2.1 or MPL 1.1 | inside the package |
+| [Spylls](https://github.com/zverok/spylls), in `packs` (fetched on request) | MPL 2.0 | inside the package |
 | Demo papers in `docs` | CC BY 4.0 | listed in the README |
+
+The packages in `packs` are not part of the program and are not in the installer. Papershelf fetches them when you ask, and starts Grammalecte and Spylls as a separate program.
 
 Every part in this repository is open source or in the public domain. (Versions before 1.7 also held GSAP, which has its own licence. It was replaced by our own code.)
 

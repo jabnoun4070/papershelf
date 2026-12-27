@@ -13,9 +13,10 @@ Papershelf works on your computer. The author receives nothing: no files, no nam
 Everything is kept in the folder `Papershelf` in your user folder:
 
 - the library: text, pictures of pages, and details of your files
+- the texts of your writing desk, with their earlier states
 - your notes, highlights, templates and reminders
 - your own details for forms and letters (such as name and address), if you type them
-- the papers and subjects you follow, and keys you gave for other services and mail accounts. Windows locks these keys for your account, and they are left out of every copy
+- the papers and subjects you follow, and keys you gave for other services, language models and mail accounts. Windows locks these keys for your account, and they are left out of every copy
 - the text of the mail of the accounts you connected, who wrote it and when, in the part `mail`. Codes to sign in are made unreadable before they are kept. This part is in no copy. “Disconnect and forget the mail” erases it
 - which parts of the program you have used, so that a tip you do not need is not shown
 
@@ -37,7 +38,10 @@ Only for the things in this list, and only after you ask for them:
 | Connect a mail account | the mail service of that account, every few minutes | your address and the key you made for Papershelf |
 | Share by mail or WhatsApp | your mail program, WhatsApp | the title of the file, and what you attach and send yourself |
 | Allow online voices | the maker of your browser | the words that are said aloud |
-| Use a language model of your own choice, or connect an assistant | the one you set up | your question and the passages it needs |
+| Bring the checkers for the writing desk | GitHub | that someone asked, with your internet address |
+| Complete the details of a citation | Crossref, arXiv | the number of the paper |
+| Switch on LanguageTool | languagetool.org, or a server of your own | the text you write. It is off until you switch it on |
+| Connect a mind with a key, use a language model of your own choice, or connect an assistant | the one you set up | your question, the words you marked, and the passages they need. Never papers marked as private, and never your mail |
 | Open a link | that website | what every website receives |
 
 Their own privacy rules apply there.

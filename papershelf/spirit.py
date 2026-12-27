@@ -25,7 +25,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import eyes, power
+from . import eyes, minds, power
 from .library import original, read_json, write_json
 from .metadata import fold
 from .search import Index, words
@@ -89,6 +89,9 @@ class Spirit:
     def choice(self) -> dict | None:
         """The mind that is used: {how: "own", file} or {how: "ollama", model}."""
         s = self.settings()
+        far = minds.chosen(self.out, s) if s.get("cloud") else None
+        if far:
+            return far
         if s.get("own"):                        # a file the reader pointed to
             p = Path(s["own"])
             if p.is_file() and self.server():
@@ -104,7 +107,7 @@ class Spirit:
         c, s = self.choice(), self.settings()
         got = {"ready": bool(c), "mind": c and c["name"], "state": self.state if c else "asleep", "name": s.get("name") or "Warqa"}
         if wide:
-            got |= {"minds": [{"id": m["id"], "name": m["file"], "size": m["size"], "here": self.mind(m["id"]).is_file(), "used": bool(c and c.get("id") == m["id"]), "fits": memory() >= m["needs"], "advised": m["id"] == advised(), "say": m["say"]} for m in MINDS], "ollama": self.ollama(), "memory": round(memory()), "using": s.get("ollama", ""), "engine": sys.platform in ENGINE}
+            got |= {"minds": [{"id": m["id"], "name": m["file"], "size": m["size"], "here": self.mind(m["id"]).is_file(), "used": bool(c and c.get("id") == m["id"]), "fits": memory() >= m["needs"], "advised": m["id"] == advised(), "say": m["say"]} for m in MINDS], "ollama": self.ollama(), "memory": round(memory()), "using": s.get("ollama", "") if not s.get("cloud") else "", "places": minds.about(self.out, self), "far": bool(c and c["how"] == "key"), "engine": sys.platform in ENGINE}
         return got
 
     def fetch(self, mid, step) -> str:
@@ -121,7 +124,7 @@ class Spirit:
         if not self.mind(mid).is_file():
             eyes.download(HUB.format(m["file"]), self.mind(mid), m["exact"], lambda n: step((ENGINE[sys.platform][1] + n) // 1_000_000, whole // 1_000_000), sha256=m["sha"])
         self.sleep()
-        self.keep(mind=mid, ollama="", own="")
+        self.keep(mind=mid, ollama="", own="", cloud="")
         return "She has a mind now. Wake her up."
 
     def engine(self, tick) -> None:
@@ -153,7 +156,7 @@ class Spirit:
             raise ValueError("She has no mind yet. Choose one first.")
         with self.lock:
             self.used = time.monotonic()
-            if c["how"] == "ollama":
+            if c["how"] in ("ollama", "key"):
                 self.state = "awake"
                 return c
             if self.proc and self.proc.poll() is None and self.file_now == c["file"]:
@@ -217,6 +220,9 @@ class Spirit:
         c = self.wake()
         with self.talk:
             self.used = time.monotonic()
+            if c["how"] == "key":
+                yield from minds.say(c, messages, most, shape, heat)
+                return
             if c["how"] == "ollama":
                 url, head = OLLAMA + "/api/chat", {}
                 body = {"model": c["model"], "messages": messages, "stream": True, "think": False, "keep_alive": f"{REST}s", "options": {"temperature": heat, "num_predict": most, "num_ctx": 6144}, **({"format": shape} if shape else {})}

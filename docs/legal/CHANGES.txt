@@ -1,5 +1,22 @@
 # What changed
 
+## 1.10.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.10.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Writing desk.** Write or paste a text. Mistakes stand in red, what is right in green, with the reason. Correct them one by one, or all at once; Ctrl+Z takes it back. English, French and Arabic, also mixed in one text.
+- **Word files.** Open a `.docx`, choose the corrections, and get your own file back with the changes as Word shows them, to accept or refuse, or simply made.
+- **LaTeX files** are read too. Commands and formulas are left alone.
+- **Citations.** Pick a work from your shelves, paste BibTeX, and choose IEEE, APA, Chicago or Vancouver. The list writes itself.
+- **A file at the end:** PDF, Word, LaTeX, web page, e-book, slides, on your shelves or to take away. Earlier states of a text can be brought back.
+- **Minds behind a key.** Warqa can use Gemini, Groq, OpenRouter, Mistral, Hugging Face, Claude, OpenAI, or a server of your own. She rewrites what you mark: clearer, shorter, more formal, translated.
+
+### Good to know
+- The checkers are fetched once, about 13 MB, when you press **Bring them**. They work on your computer.
+- For Arabic, spelling and the most common slips are found, not all of grammar.
+- No checker finds everything, and some proposals are wrong. **Correct all** takes only the ones that are clear.
+
 ## 1.9.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.9.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, order, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, drafts, minds, order, pen, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -250,6 +250,12 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self._desk())
         if path == "/api/mail":
             return self._json(self.server.post.about())
+        if path == "/api/pen":
+            m = self.server.spirit.about()
+            return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
+        if re.fullmatch(r"/pen/en/[A-Za-z0-9_-]+\.(?:js|wasm)", path):          # the English checker runs in the page
+            p = pen.home("en") / path[8:]
+            return self._send(200, p.read_bytes(), "application/wasm" if path.endswith(".wasm") else "text/javascript; charset=utf-8") if p.is_file() else self._send(404, b"{}")
         m = re.fullmatch(r"/api/research/([0-9a-f]{12})", path)
         if m:                                   # a list that was checked before
             return self._json(read_json(scholar.place(self.out, m[1]), {}))
@@ -674,7 +680,18 @@ class Handler(SimpleHTTPRequestHandler):
                 sp.forget(d["mind"])
             elif do == "use":
                 sp.sleep()
-                sp.keep(**{k: str(d.get(k) or "")[:200] for k in ("mind", "ollama")}, own="")
+                sp.keep(**{k: str(d.get(k) or "")[:200] for k in ("mind", "ollama")}, own="", cloud="")
+            elif do == "key":                   # a mind behind a key of the reader
+                minds.add(self.out, sp, str(d.get("place")), d.get("key"), d.get("url") or "")
+            elif do == "place":                 # which place, which of its models
+                p = sp.settings().get("places") or {}
+                k = str(d.get("place"))
+                if k not in p or d.get("model") and d["model"] not in (p[k].get("models") or []):
+                    raise ValueError("This mind is unknown.")
+                sp.sleep()
+                sp.keep(cloud=k, places={**p, k: {**p[k], **({"model": d["model"]} if d.get("model") else {})}})
+            elif do == "unkey":
+                minds.drop(self.out, sp, str(d.get("place")))
             elif do == "wake":
                 sp.wake()
             elif do == "sleep":
@@ -989,6 +1006,103 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": "The request is incomplete."}, 400)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
+
+    def _paper(self, d) -> tuple[Path, str]:
+        """The file that is meant: one that was just brought, or a book."""
+        if d.get("book"):
+            room = spells.Room(self.out)
+            m = room.open(str(d["book"]))
+            p = room.folder / m["file"] if not m.get("inside") else None
+        else:
+            p = self.server.tray.path(str(d.get("file")))
+        if not p or not p.is_file():
+            raise ValueError("A file is no longer there. Add it again.")
+        return p, p.name
+
+    def _pen(self, d):
+        """The writing desk: mistakes and proposals, texts, citations, files."""
+        do, out = d.get("do"), self.out
+        try:
+            if do == "check":
+                rows = d.get("rows")
+                if not isinstance(rows, list) or len(rows) > 3000:
+                    raise ValueError("The request could not be read.")
+                return self._json({"rows": pen.check(out, rows, lambda w: pen.terms(out, w), online=d.get("online") is not False)})
+            if do == "whole":
+                return self._json({"rows": pen.whole(str(d.get("text") or "")[:600_000])})
+            if do == "save":
+                return self._json(drafts.save(out, d))
+            if do == "load":
+                return self._json(drafts.load(out, str(d.get("id"))))
+            if do == "past":
+                return self._json({"rows": drafts.past(out, str(d.get("id")))})
+            if do == "drop":
+                drafts.drop(out, str(d.get("id")))
+                return self._json({"texts": drafts.everything(out)})
+            if do == "show":
+                return self._json(drafts.show({**drafts.load(out, str(d["id"])), **{k: d[k] for k in ("text", "style", "lang", "title") if k in d}}))
+            if do == "works":
+                raw = (out / "data" / "library.js").read_text(encoding="utf-8")
+                return self._json({"rows": drafts.works(out, json.loads(raw[raw.index("=") + 1:].rstrip().rstrip(";"))["papers"], str(d.get("q") or "")[:200])})
+            if do == "bib":
+                return self._json({"rows": drafts.from_bib(str(d.get("text") or ""))})
+            if do == "complete":                # journal, volume and pages as they are registered; only the number is sent
+                got = {}
+                for k, r in list((d.get("refs") or {}).items())[:30]:
+                    try:
+                        w = scholar.one(out, str(r.get("doi") or ""), str(r.get("arxiv") or "") if not r.get("doi") else "")
+                    except scholar.Away:
+                        return self._json({"rows": got, "away": True})
+                    if w:
+                        got[k] = {**scholar.entry(w, k), "book": r.get("book", "")}
+                return self._json({"rows": got})
+            if do == "begin":
+                p, name = self._paper(d)
+                t = drafts.begin(spells.Room(out), path=p, name=name)
+                return self._json(drafts.save(out, t))
+            if do == "make":
+                room = spells.Room(out)
+                p = drafts.make(room, drafts.load(out, str(d.get("id"))), str(d.get("to")), own=bool(d.get("take")))
+                if self.watcher and not d.get("take"):
+                    self.watcher.wake.set()
+                return self._json({"file": p.name, "take": bool(d.get("take"))})
+            if do == "word":
+                p, name = self._paper(d)
+                return self._json({"name": name, "rows": pen.word_read(p)})
+            if do == "wordsave":
+                p, name = self._paper(d)
+                room = spells.Room(out)
+                to = f"{Path(name).stem} ({'corrections' if d.get('tracked') else 'corrected'}).docx"
+                q = room.take(to) if d.get("take") else room.shelve(to, "text", [], folder="My texts")
+                q.parent.mkdir(parents=True, exist_ok=True)
+                n = pen.word_write(p, q, [e for e in d.get("edits") or [] if isinstance(e, dict)], bool(d.get("tracked")))
+                if self.watcher and not d.get("take"):
+                    self.watcher.wake.set()
+                return self._json({"file": q.name, "n": n, "take": bool(d.get("take"))})
+            if do == "words":                   # words that are right, whatever a checker says
+                s = pen.state(out)["words"]
+                pen.keep(out, words=[*s, *[str(w) for w in d.get("add") or []]] if d.get("add") else [w for w in s if w not in (d.get("gone") or [])])
+            elif do == "set":
+                pen.keep(out, **{k: bool(d[k]) for k in ("online", "live") if k in d}, **{k: str(d[k] or "")[:200] for k in ("server", "dialect") if k in d})
+            elif do == "get":
+                self.server.study.start(pen.fetch, [str(x) for x in d.get("langs") or ["en", "fr", "ar"]])
+            elif do == "help":
+                self.server.spirit.wake()
+                return self._json({"text": drafts.help_with(self.server.spirit, str(d.get("text") or ""), str(d.get("how")), str(d.get("lang") or ""))})
+            elif do == "deep":                  # the mind looks for what rules do not see
+                self.server.spirit.wake()
+                rows = []
+                for r in (d.get("rows") or [])[:60]:
+                    t = str(r.get("t") or "")
+                    rows.append({"issues": pen.between(t, spirit.correct(self.server.spirit, t)) if len(t) > 3 else []})
+                return self._json({"rows": rows})
+            else:
+                raise ValueError("The request could not be read.")
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except (ValueError, OSError) as e:
+            return self._json({"error": str(e) if isinstance(e, ValueError) else "The file could not be written. It may be open in another program."}, 400)
+        return self._json(pen.about(out))
 
     def _mail(self, d):
         """The mail of the reader. It is only read: nothing here can send, move or delete a mail over there."""
@@ -1351,7 +1465,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1382,6 +1496,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._share(d)
             if self.path == "/api/mail":
                 return self._mail(d)
+            if self.path == "/api/pen":
+                return self._pen(d)
             if self.path == "/api/research":
                 return self._research(d)
             if self.path == "/api/look":

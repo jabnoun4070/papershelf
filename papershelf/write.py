@@ -96,7 +96,7 @@ def txt(d: Doc, target: Path, **_) -> list:
         elif k == "code":
             out += ["    " + l for l in p["text"].split("\n")] + [""]
     if d.refs:
-        out += ["", W["References"], ""] + [f"[{r['n']}] {r['x']}" for r in d.refs]
+        out += ["", W["References"], ""] + [(f"[{r['n']}] " if r.get("n") else "") + r["x"] for r in d.refs]
     target.write_text(CLEAN.sub("", "\n".join(out)).strip() + "\n", encoding="utf-8")
     return ["Pictures are only named, because a text file cannot hold them."] if d.of("figure") else []
 
@@ -170,7 +170,7 @@ def markdown(d: Doc, images="images") -> str:
             q = "````" if "```" in p["text"] else "```"
             out += [f"{q}{p.get('lang') or ''}", p["text"], q, ""]
     if d.refs:
-        out += [f"## {W['References']}", ""] + [f"{n}. {md_run([run(r['x'])])}" for n, r in enumerate(d.refs, 1)] + [""]
+        out += [f"## {W['References']}", ""] + [(f"{n}. " if r.get("n") or not any(q.get("n") for q in d.refs) and not getattr(d, "free", 0) else "- ") + md_run([run(r["x"])]) for n, r in enumerate(d.refs, 1)] + [""]
     return CLEAN.sub("", "\n".join(out)).strip() + "\n"
 
 
@@ -290,7 +290,7 @@ def html_body(d: Doc, src, close="") -> tuple[str, list]:
     shut()
     if d.refs:
         toc.append((2, "references", W["References"]))
-        out.append(f'<h2 id="references">{W["References"]}</h2><ol class="refs">' + "".join(f'<li id="r{i}">{xml(r["x"])}{_doi(r)}</li>' for i, r in enumerate(d.refs, 1)) + "</ol>")
+        out.append(f'<h2 id="references">{W["References"]}</h2><{"ul" if getattr(d, "free", 0) else "ol"} class="refs">' + "".join(f'<li id="r{i}">{xml(r["x"])}{_doi(r)}</li>' for i, r in enumerate(d.refs, 1)) + ("</ul>" if getattr(d, "free", 0) else "</ol>"))
     return "\n".join(out), toc
 
 
@@ -308,7 +308,7 @@ ul,ol{padding-inline-start:1.5rem;margin:0 0 .9rem}li{margin:.22rem 0}blockquote
 .wide{overflow-x:auto;margin:1.4rem 0}table{border-collapse:collapse;font-size:.92rem;line-height:1.4;margin:0 auto;border-block:1.5px solid var(--ink)}th,td{padding:.35rem .6rem;text-align:start;vertical-align:top;border-top:1px solid var(--line)}th{border-bottom:1px solid var(--ink)}.n{text-align:end;font-variant-numeric:tabular-nums}
 caption,figcaption{color:var(--soft);font-size:.92rem;line-height:1.45;padding:.35rem 0;text-align:center;text-wrap:pretty}figure{margin:1.6rem 0;text-align:center}img{max-width:100%;height:auto;background:#fff}
 .eq{display:flex;align-items:center;justify-content:center;gap:1rem;margin:1.1rem 0;overflow-x:auto;overflow-y:hidden}.eq math{flex:1;font-size:1.12em}.num{color:var(--soft)}pre{background:var(--wash);padding:.8rem 1rem;overflow-x:auto;font:.86rem/1.5 "DejaVu Sans Mono",Consolas,monospace;tab-size:4}code{font-family:"DejaVu Sans Mono",Consolas,monospace;font-size:.9em}pre code{font-size:1em}
-.note{font-size:.9rem;color:var(--soft)}.refs li{font-size:.93rem;overflow-wrap:anywhere}nav{margin:1.6rem 0}nav ol{list-style:none;padding:0;margin:.4rem 0}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav .l3{padding-inline-start:1.2rem}summary{cursor:pointer;color:var(--soft)}
+.note{font-size:.9rem;color:var(--soft)}.refs li{font-size:.93rem;overflow-wrap:anywhere}ul.refs{list-style:none;padding:0}ul.refs li{padding-inline-start:1.6rem;text-indent:-1.6rem}nav{margin:1.6rem 0}nav ol{list-style:none;padding:0;margin:.4rem 0}nav a{text-decoration:none}nav a:hover{text-decoration:underline}nav .l3{padding-inline-start:1.2rem}summary{cursor:pointer;color:var(--soft)}
 .end{text-align:end}.middle{text-align:center}.both{text-align:justify}.tight{margin-bottom:.1rem}.cert main{max-width:none;min-height:17.2cm;border:3px double #8a6a2c;outline:1px solid #c9b27a;outline-offset:-10px;padding:1.6cm 2cm;display:flex;flex-direction:column;justify-content:center;font-size:1.12rem}.cert .big{font-size:2.1rem;letter-spacing:.02em}.big{font-size:1.45rem;font-weight:700;margin:1.1rem 0 1.3rem}
 @media print{main{max-width:none;padding:0}figure img{max-width:88%}body{font-size:10.5pt;line-height:1.5}nav{display:none}pre{white-space:pre-wrap}h2,h3,h4{break-after:avoid}figure,tr,.eq{break-inside:avoid}figure img{max-height:21cm}thead{display:table-header-group}@page{size:A4;margin:2.1cm 2.2cm}a{color:inherit}}"""
 
@@ -639,7 +639,7 @@ def pptx(d: Doc, target: Path, sentences=None, **_) -> list:
         push()
     if d.refs:
         for a in range(0, len(d.refs), 8):
-            slides.append({"kind": "text", "title": [run(words(d)["References"])], "small": 1, "bare": 1, "lines": [([run(f"[{r['n']}] {r['x']}"[:330])], 0) for r in d.refs[a:a + 8]], "note": [r["x"] for r in d.refs[a:a + 8] if len(r["x"]) > 320]})
+            slides.append({"kind": "text", "title": [run(words(d)["References"])], "small": 1, "bare": 1, "lines": [([run(((f"[{r['n']}] " if r.get("n") else "") + r["x"])[:330])], 0) for r in d.refs[a:a + 8]], "note": [r["x"] for r in d.refs[a:a + 8] if len(r["x"]) > 320]})
     pics: dict = {}
     out, notes = [], {}
     for n, s in enumerate(slides, 1):
@@ -1099,7 +1099,7 @@ def _printed(d: Doc, target: Path) -> None:
     if d.refs:
         s.h(W["References"])
         for q in d.refs:
-            s.p(f"[{q['n']}] {q['x']}")
+            s.p((f"[{q['n']}] " if q.get("n") else "") + q["x"])
     s.save(target, ", ".join(d.authors))
 
 

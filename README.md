@@ -45,6 +45,18 @@ On the shelves every tool opens in its own panel beside the books. Move the pane
 - **Follow a subject,** and Warqa tells you about new papers once a week.
 - Only words, titles and numbers are sent, and only when you ask. See [privacy](PRIVACY.md).
 
+### Writing desk: mistakes in red, what is right in green
+
+![The writing desk: a text with marked mistakes and the proposals beside it](assets/writing.png)
+
+Write, paste, or open a text. Each mistake is marked, with the proposal and the reason beside it. Press the green word, or **Correct all** for the clear ones, and Ctrl+Z to take it back. **See them in the text** shows both words inside the sentence.
+
+- **Three languages, also mixed.** [Harper](https://writewithharper.com) reads English, [Grammalecte](https://grammalecte.net) reads French, and [Ayaspell](https://ayaspell.sourceforge.net) knows the Arabic words. Rules of our own add what writers who learnt English after French or Arabic often get wrong. Everything runs on your computer.
+- **Your terms are no mistakes.** Words that stand in several of your books are accepted, and you can add your own.
+- **Word files keep their look.** The corrections become changes in your own file, which Word lets you accept or refuse.
+- **Citations** come from your shelves or from BibTeX, in IEEE, APA, Chicago or Vancouver.
+- **Help with words.** Warqa rewrites or translates what you mark, with her mind on this computer or a service with your own key. You see the difference before you take it.
+
 ### Mail: what matters, and the files on the shelves
 
 ![The mail page: sorted messages with their kinds and counts](assets/mail.png)
@@ -511,7 +523,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.9.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.10.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
