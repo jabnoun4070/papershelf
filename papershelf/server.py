@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, order, pen, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -218,6 +218,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self.server.living.look(ask["say"][:200]) if ask.get("say") else {"shelves": self.server.living.all()})
         if path == "/api/work":
             return self._json(WORK.state)
+        if path == "/api/ready":
+            return self._json({**ready.about(self.server, self.out), "work": self.server.study.state if "check" in ask else None})
         if path == "/api/spirit":
             return self._json(self.server.spirit.about("wide" in ask))
         if path == "/api/eyes":
@@ -296,7 +298,9 @@ class Handler(SimpleHTTPRequestHandler):
             look = json.dumps(vault.load(self.out / "look.json", {}), ensure_ascii=False).replace("<", "\\u003c")
             own = _languages(self.out)
             langs = f"window.OWNLANGS={json.dumps(own, ensure_ascii=False)};".replace("<", "\\u003c") if own else ""
-            return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
+            r = ready.state(self.out)
+            start = f"window.LESS={json.dumps(r['less'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
+            return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}{start}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
         m = PAGE.match(path)
         if m:
             with LOCK:
@@ -625,6 +629,7 @@ class Handler(SimpleHTTPRequestHandler):
         do, out, made = d.get("do"), self.out, None
         try:
             if do == "eyes":
+                self._coming("photos")
                 WORK.start(eyes.fetch)
             elif do == "rebuild":
                 studio.place(out, d["id"], 1)
@@ -692,6 +697,7 @@ class Handler(SimpleHTTPRequestHandler):
             if do == "ask":
                 return self._speak(d)
             if do == "get":
+                self._coming("mind")
                 WORK.start(sp.fetch, str(d.get("mind")))
                 return self._json(WORK.state)
             if do == "forget":
@@ -1103,6 +1109,7 @@ class Handler(SimpleHTTPRequestHandler):
             elif do == "set":
                 pen.keep(out, **{k: bool(d[k]) for k in ("online", "live") if k in d}, **{k: str(d[k] or "")[:200] for k in ("server", "dialect") if k in d})
             elif do == "get":
+                self._coming("pen")
                 self.server.study.start(pen.fetch, [str(x) for x in d.get("langs") or ["en", "fr", "ar"]])
             elif do == "help":
                 self.server.spirit.wake()
@@ -1165,6 +1172,7 @@ class Handler(SimpleHTTPRequestHandler):
                     raise ValueError("No Python answers there. Give the whole path of python.exe.")
                 return self._json({"pythons": rows})
             if do == "bring":
+                self._coming("room")
                 self.server.study.start(lab.bring, [str(x) for x in d.get("names") or []])
                 return self._json({"work": self.server.study.state})
             if do in ("run", "pip"):
@@ -1214,6 +1222,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": "The request is incomplete."}, 400)
         except (ValueError, OSError) as e:
             return self._json({"error": str(e) if isinstance(e, ValueError) else "The file could not be written. It may be open in another program."}, 400)
+
+    def _coming(self, part: str):
+        """Two downloads of one part would spoil each other."""
+        if part in self.server.getter.wants():
+            raise ValueError("This is already on its way. “Is everything ready?” shows how far it is.")
 
     def _hub(self, d):
         """GitHub and Hugging Face, asked when the reader asks."""
@@ -1628,7 +1641,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1665,6 +1678,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._code(d)
             if self.path == "/api/hub":
                 return self._hub(d)
+            if self.path == "/api/ready":
+                try:
+                    ready.do(self.server, self.out, d)
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
+                return self._json({**ready.about(self.server, self.out), "work": self.server.study.state})
             if self.path == "/api/research":
                 return self._research(d)
             if self.path == "/api/look":
@@ -1686,6 +1705,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"shelves": keep.drop(str(d["id"])) if d["do"] == "drop" else keep.keep(d["say"], d.get("name", ""))})
             if self.path == "/api/equations":
                 try:
+                    self._coming("photos")
                     WORK.start(eyes.fetch)
                 except ValueError as e:
                     return self._json({"error": str(e)}, 409)
@@ -1773,6 +1793,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.tray = tray.Tray(out)
     srv.post = post.Post(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))), lambda: watcher.folder if watcher else None)
     srv.lab = lab.Lab(out)
+    srv.getter = ready.Getter(out, srv.spirit)
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

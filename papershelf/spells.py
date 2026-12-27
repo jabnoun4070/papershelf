@@ -5,7 +5,6 @@ import csv
 import io
 import json
 import re
-import shutil
 import zipfile
 from collections import Counter
 from datetime import date, datetime
@@ -18,10 +17,10 @@ import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import facts, family, guard, ledger, press, vault
-from .library import digest, original, paper_file, read_json, render_page
+from .library import digest, original, paper_file, read_json
 from .metadata import STOP, fold
 from .search import Index, stem, words
-from .sniff import identify, read_text
+from .sniff import read_text
 
 SHELF = "Spellbook"                             # new books go to this folder inside the reader's own folder
 ASK = set("everything all about my mine our me i know knowledge want book write give tell what which where is are the of on for and a an in to tout tous toutes sur mon ma mes le la les de du des un une et livre ce que je sais concernant anything files file documents document related".split())

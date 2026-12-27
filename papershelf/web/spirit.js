@@ -96,7 +96,7 @@ async function minds() {
 let bubble = null; const unsay = () => { bubble?.remove(); bubble = null; if (!box) pose("sleep"); };
 /* Once a day she wakes up by herself, stretches, and says the one thing that matters most. */
 async function wakeUp() {
-  if (document.querySelector("dialog[open]") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
+  if (document.querySelector("dialog[open],#coach") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
   if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } if (!b.set.speak || !b.rows.length || box) return;
   keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; she.classList.add("stretch"); pose("up"); setTimeout(() => she.classList.remove("stretch"), 1600);
   bubble = h("div", {id: "wsay", class: high ? "high" : deep ? "room" : null, role: "status"}, h("p", {}, hi), Aide.card(c, () => setTimeout(unsay, 200)), h("div", {class: "wmore"}, b.rows.length > 1 && h("button", {class: "do", onclick: () => { unsay(); open("What do I have to do?"); }}, `${b.rows.length - 1} more`), h("button", {class: "do", onclick: () => { unsay(); }}, "Sleep again")));
@@ -106,5 +106,6 @@ setTimeout(wakeUp, deep ? 6500 : 3500);
 she.addEventListener("click", () => { unsay(); box ? close() : open(); });
 const show = () => { keep({away: false}); if (!she.isConnected) document.body.append(she); };
 if (!kept().away) document.body.append(she);
-window.Spirit = {wakeUp, open: t => { show(); return open(t); }, minds: () => { show(); return minds(); }, fix: async text => { const s = await state(); if (!s.ready) { show(); await minds(); throw "Correcting needs a mind for the spirit of the library."; } show(); pose("think"); try { return (await post({do: "fix", text})).text; } finally { pose(box ? "up" : "sleep"); } }, diff};
+const figure = () => { const e = h("div", {class: "warqa2 on", "aria-hidden": "true"}); e.innerHTML = BODY.replace(/id="w([ghp])"/g, 'id="v$1"').replace(/url\(#w([ghp])\)/g, "url(#v$1)"); return e; };
+window.Spirit = {figure, quiet: () => { keep({day: new Date().toDateString()}); unsay(); }, get open_() { return !!box; }, wakeUp, open: t => { show(); return open(t); }, minds: () => { show(); return minds(); }, fix: async text => { const s = await state(); if (!s.ready) { show(); await minds(); throw "Correcting needs a mind for the spirit of the library."; } show(); pose("think"); try { return (await post({do: "fix", text})).text; } finally { pose(box ? "up" : "sleep"); } }, diff};
 })();

@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import hubs, disk, post, remind, scholar, vault
+from . import disk, hubs, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -123,7 +123,7 @@ def _tips(c, out, s) -> list[dict]:
         add("compare", "compare", "I can show what changed between two versions of a file.", f"{c['versions']} files have an older version.", "Compare two files", "quick?task=compare")
     if c["langs"].get("ar") and (c["langs"].get("fr") or c["langs"].get("en")):
         add("meaning", "search", "Ask in one language and I also find the files in the others.", "Your files speak more than one language.", "Try a search", "search?q=" + "contract")
-    add("writing", "writing", "I can find the mistakes in what you write, and show what is right.", "In English, French and Arabic. A Word file gets its corrections where Word shows them.", "Open the writing desk", "writing")
+    add("writing", "pen", "I can find the mistakes in what you write, and show what is right.", "In English, French and Arabic. A Word file gets its corrections where Word shows them.", "Open the writing desk", "writing")
     if c["code"]:
         add("code", "code", "Your notebooks and scripts can run here, in a closed room.", "It has no internet and sees only the files you give it.", "Open the code page", "code")
     if not post.state(out)["accounts"]:
@@ -176,7 +176,7 @@ def brief(out, on_disk=False) -> dict:
         if n <= 14:
             rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
     rows = rows[:8]
-    rows += _mail(out)
+    rows += _mail(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
         k = sum(f["news"] for f in news)
@@ -250,6 +250,12 @@ def understand(text: str, flat: str, here: str) -> dict | None:
         return {"act": "go", "to": "mail?q=" + _quote(next(x for x in m.groups() if x))}
     if re.search(r"^(?:what (?:do i have|have i got|should i do|is due|must i do)|what s (?:new|due|up)|anything (?:new|due)|brief me|my day|quoi de neuf|qu est ce que j ai|que dois je faire|qu ai je a faire|ما الجديد|ماذا عندي|شنوه عندي|شنو عندي)", flat):
         return {"act": "brief"}
+    if re.search(r"^(?:is (?:everything|all) ready|(?:is )?(?:something|anything) missing|what is missing|(?:check|test) (?:the |my |all )?(?:keys?|everything)|(?:est ce que )?tout est pret|que manque t il|(?:verifie|teste) (?:mes |les )?cles?|هل كل شيء جاهز|ماذا ينقص|تحقق من المفاتيح)$", bare):
+        return {"act": "go", "to": "ready"}
+    if re.search(r"^(?:(?:please )?(?:show|walk|guide) me (?:around|through)?(?: (?:the|this) (?:app|library|program))?|(?:start |give me )?(?:the |a )?(?:tour|guide)|how do i (?:start|begin)|fais moi visiter|(?:la )?visite(?: guidee)?|comment (?:commencer|je commence)|guide moi|ارني المكتبه|جوله|كيف ابدا)$", bare):
+        return {"act": "go", "to": "tour"}
+    if re.search(r"^(?:what(?: is| s)? (?:new|has changed)(?: in (?:papershelf|this version|the app))|what changed|quoi de neuf dans (?:papershelf|cette version)|ما الجديد في (?:papershelf|هذه النسخه))$", bare):
+        return {"act": "go", "to": "news"}
     if re.search(r"^(?:what can you do|what can (?:i|papershelf) do|help(?: me)?$|how do(?:es)? (?:this|it) work|que (?:peux|sais) tu faire|aide(?: moi)?$|comment ca marche|ماذا تستطيعين|ماذا يمكنك|مساعده$|ساعديني$)", flat):
         return {"act": "tour"}
     if re.search(r"^(?:who made (?:you|this|papershelf)|what is papershelf|(?:which|what) version|about papershelf|qui (?:t )?a (?:cree|fait)|quelle version|c est quoi papershelf|من صنع|ما هو papershelf|اي نسخه)", flat):

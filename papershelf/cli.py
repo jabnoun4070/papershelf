@@ -126,6 +126,7 @@ def _door(out, port, watch=True, locked=True):
                 srv.phones.start()
                 srv.bell.start()
                 srv.post.start()
+                _after(20, srv.getter.go)       # what the reader asked for and did not get yet
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
             _after(5, power.measure)

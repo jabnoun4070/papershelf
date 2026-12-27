@@ -10,7 +10,7 @@ import re
 from PIL import Image
 
 from . import press
-from .press import INK, RULE, SERIES, SOFT, WASH, WIDE, cut, say, text_width
+from .press import INK, RULE, SERIES, WASH, WIDE, cut, say, text_width
 
 LIBS = {"redis": "Redis", "pymongo": "MongoDB", "cassandra": "Cassandra", "neo4j": "Neo4j", "couchdb": "CouchDB", "sqlite3": "SQLite", "sqlalchemy": "SQL databases", "psycopg2": "PostgreSQL", "mysql": "MySQL",
         "pandas": "tables", "numpy": "calculation", "scipy": "statistics", "statsmodels": "statistics", "matplotlib": "charts", "seaborn": "charts", "plotly": "charts", "sklearn": "machine learning", "torch": "neural networks",

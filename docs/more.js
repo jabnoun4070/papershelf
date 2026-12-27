@@ -48,7 +48,8 @@ function ghosts() {
 
 /* ---------- explore ---------- */
 const VIEWS = [["palace", "Memory palace", "Every folder is a building, every room has its place"], ["time", "River of time", "Your files, month after month"], ["map", "Map", "The places your papers speak about"], ["galaxy", "Galaxy", "Books that speak alike are neighbours"], ["city", "City", "Folders as districts, big files as towers"], ["colours", "Colours", "Find a file by the colour you remember"], ["album", "Album", "Pictures grouped by day"], ["ghosts", "Ghost books", "Files that are named but missing"], ["play", "Cards and duel", "Learn from a book, alone or against a friend"]];
-function explore() { header("explore"); main.replaceChildren(h("div", { class: "tiles" }, VIEWS.map(([k, t, n]) => h("a", { href: route(k) }, h("b", {}, t), h("span", {}, n))))); }
+const ASIDE = {research: ["Research", "Papers from open sources, references, and what compares them."], code: ["Code", "Notebooks, and programs and data of GitHub and Hugging Face."], mail: ["Mail", "Your mail, sorted, with what matters first."]};
+function explore() { header("explore"); main.replaceChildren(h("div", { class: "tiles" }, [...(window.LESS || []).filter(k => ASIDE[k]).map(k => [k, ...ASIDE[k]]), ...VIEWS].map(([k, t, n]) => h("a", { href: route(k) }, h("b", {}, t), h("span", {}, n))))); }
 
 /* ---------- the river of time ---------- */
 function time(o) {
@@ -136,6 +137,7 @@ function play() {
 }
 const deckOf = async id => (await Magic.post("api/spell", { spell: "cards", id })).cards;
 async function cards(id) {
+  if (!A.byId.has(id)) return void (location.hash = "#/play");
   const p = A.byId.get(id); header("explore"); let l; try { l = await deckOf(id); } catch (x) { return main.replaceChildren(empty("No cards for this book", typeof x === "string" ? x : "")); }
   const K = "papershelf-cards-" + id, mem = kept(K, {}), gap = [0, 1, 3, 7, 16, 35], due = () => l.filter(c => (mem[c.q.slice(0, 60)]?.d || "") <= TODAY); let list = due(), n = 0, good = 0;
   const show = () => { if (n >= list.length) { const next = l.map(c => mem[c.q.slice(0, 60)]?.d).filter(d => d > TODAY).sort()[0]; return main.replaceChildren(h("div", { class: "flash" }, h("p", {}, list.length ? `${good} of ${list.length} known today.` : "Nothing to repeat today."), next && h("p", { class: "note", style: { fontSize: "1rem" } }, `The next cards come back on ${nice(next)}.`)), h("div", { class: "acts" }, h("button", { class: "btn", onclick: () => { list = l; n = good = 0; show(); } }, "Go through all of them"), h("a", { class: "btn", href: route("paper/" + id) }, "Back to the book"))); }

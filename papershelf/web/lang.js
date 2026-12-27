@@ -3,7 +3,7 @@
 "use strict";
 window.Lang = (() => {
 const L = window.LOOK || {}, stored = () => { try { return localStorage.getItem("papershelf-lang") || ""; } catch { return ""; } };
-const BUILT = {en: "English", fr: "Français", ar: "العربية"}, own = window.OWNLANGS || {}, code = L.lang || (window.CAN_SAVE ? "" : stored()) || "en";
+const BUILT = {en: "English", fr: "Français", ar: "العربية"}, own = window.OWNLANGS || {}, code = L.lang || (window.CAN_SAVE ? "" : stored()) || (window.FIRST && ["fr", "ar"].find(k => (navigator.language || "").toLowerCase().startsWith(k))) || "en";
 const names = {...BUILT, ...Object.fromEntries(Object.entries(own).map(([k, v]) => [k, v.name || k]))}, rtl = code === "ar" || own[code]?.dir === "rtl", locale = code === "ar" ? "ar-TN" : code === "en" ? "en-GB" : code;
 const exact = new Map(), begins = new Map(), loose = [], memo = new Map();
 const flat = s => s.replace(/\s+/g, " ").trim();

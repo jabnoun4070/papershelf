@@ -503,7 +503,7 @@ def _path(out, x) -> Path:
 
 def _as_pdf(got, out, x, place, tmp) -> Path:
     """The pages of any file, for the tasks that work on pages."""
-    from . import editions, ocr, office, write
+    from . import ocr, office, write
     d, src = got
     k = identify(src)
     if k.family == "pdf":

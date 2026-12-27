@@ -500,7 +500,7 @@ def respond(sp: Spirit, out: Path, ask: dict):
             return
         yield {"act": "thinking"}
         if act == "name":
-            d = json.loads(sp.whole([{"role": "system", "content": f"Give this file a short clear name in the language of its text: 3 to 8 words, no date format, no file ending."}, {"role": "user", "content": parts[:1500]}], 60, {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"]}, .1))
+            d = json.loads(sp.whole([{"role": "system", "content": "Give this file a short clear name in the language of its text: 3 to 8 words, no date format, no file ending."}, {"role": "user", "content": parts[:1500]}], 60, {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"]}, .1))
             p = original(out, pid)
             name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", d["name"]).strip(" .")
             yield {"say": T("I would call it:", "Je l’appellerais :")}

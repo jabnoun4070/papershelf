@@ -7,7 +7,6 @@ from __future__ import annotations
 import re
 import statistics
 import tempfile
-from pathlib import Path
 
 import numpy as np
 from PIL import Image

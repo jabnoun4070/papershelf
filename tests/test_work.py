@@ -1,6 +1,5 @@
 """Tables, corrections by hand, pictures and equations of the workbench."""
 import json
-from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw
@@ -10,7 +9,7 @@ from reportlab.pdfgen import canvas
 from reportlab.platypus import Table, TableStyle
 
 from papershelf import cells, fixes, formulas, grids, looks, sheets
-from papershelf.library import build, read_json
+from papershelf.library import build
 
 import pypdfium2 as pdfium
 

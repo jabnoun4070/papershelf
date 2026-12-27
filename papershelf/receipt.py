@@ -8,7 +8,7 @@ import zipfile
 from collections import Counter
 from pathlib import Path
 
-from . import parts, write
+from . import parts
 from .parts import Doc
 
 WORD = re.compile(r"[^\W_]+")

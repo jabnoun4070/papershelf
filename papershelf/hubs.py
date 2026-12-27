@@ -185,6 +185,11 @@ def gist(out, title: str, file: str, text: str) -> str:
     return f"https://colab.research.google.com/gist/{who}/{d['id']}/{q(file)}"
 
 
+def who(out) -> str:
+    """Whose key it is that is kept."""
+    return _json(f"{GH}/user", out).get("login") or "GitHub"
+
+
 def key(out, text: str) -> str:
     """Try a key of GitHub, then keep it. Returns whose it is."""
     k = re.sub(r"\s", "", str(text or ""))
@@ -196,7 +201,7 @@ def key(out, text: str) -> str:
     old = locker.get(out, "github")
     locker.put(out, "github", k)
     try:
-        return _json(f"{GH}/user", out).get("login") or "GitHub"
+        return who(out)
     except (ValueError, LookupError) as e:
         locker.put(out, "github", old)
         raise ValueError("GitHub does not accept this key." if "accept" in str(e) or isinstance(e, LookupError) else str(e)) from None

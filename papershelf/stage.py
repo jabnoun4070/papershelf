@@ -9,7 +9,6 @@ from html import escape
 from pathlib import Path
 
 from . import facts
-from .library import original, read_json
 from .spells import Room, about, cover, key_sentences, main_figure, nice_day, safe
 
 PLAY = Path(__file__).parent / "show"

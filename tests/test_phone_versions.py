@@ -9,7 +9,6 @@ import urllib.error
 import urllib.request
 from fractions import Fraction as F
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from PIL import Image, ImageDraw

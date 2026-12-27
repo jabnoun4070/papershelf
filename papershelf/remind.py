@@ -111,12 +111,26 @@ def settings(out, change: dict) -> dict:
     return d["set"]
 
 
+READ: dict = {}
+
+
 def _script(out, name):
+    """A list of the library, read again only when it changed. It is looked at, never changed."""
+    p = Path(out) / "data" / name
     try:
-        t = (Path(out) / "data" / name).read_text(encoding="utf-8")
-        return json.loads(t[t.index("=") + 1:].rstrip().rstrip(";"))
+        s = p.stat()
+        mark = (s.st_mtime_ns, s.st_size)
+        if (old := READ.get(str(p))) and old[0] == mark:
+            return old[1]
+        t = p.read_text(encoding="utf-8")
+        d = json.loads(t[t.index("=") + 1:].rstrip().rstrip(";"))
     except (OSError, ValueError):
         return {}
+    READ.pop(str(p), None)
+    READ[str(p)] = (mark, d)
+    while len(READ) > 4:                        # one library is open at a time
+        READ.pop(next(iter(READ)))
+    return d
 
 
 def dates(out, back=3, ahead=400) -> list[dict]:

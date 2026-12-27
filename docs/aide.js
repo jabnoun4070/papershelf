@@ -10,8 +10,8 @@ const book = id => (window.LIBRARY?.papers || []).find(p => p.id === id), pad = 
 const nice = at => { const d = new Date(at), n = new Date(), day = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(n).setHours(0, 0, 0, 0)) / 864e5), t = d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}); return day === 0 ? `Today, ${t}` : day === 1 ? `Tomorrow, ${t}` : day === -1 ? `Yesterday, ${t}` : `${d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === n.getFullYear() ? undefined : "numeric"})}, ${t}`; };
 
 /* ---------- going somewhere: over the shelves a panel opens, on the plain pages the page changes ---------- */
-const TITLES = {quick: ["Quick tasks", "convert"], templates: ["Templates", "pen"], reminders: ["Reminders", "bell"], recall: ["Find it with me", "lamp"], files: ["Files", "folder"], sheet: ["Exercise sheets", "exam"], phone: ["From your phone", "phone"], settings: ["Settings", "gear"], today: ["Today", "sun"], references: ["References", "reference"], palace: ["Memory palace", "palace"], legal: ["Legal", "shield"], about: ["About Papershelf", "book"], research: ["Research", "globe"], mail: ["Mail", "mail"], writing: ["Writing desk", "pen"], code: ["Code", "code"], minds: ["Minds for Warqa", "lamp"], shelf: ["Shelves that fill themselves", "shelf"], play: ["Cards and duel", "cards"], explore: ["Explore", "compass"], search: ["Search", "search"], read: ["Read", "book"], paper: ["Book", "book"]};
-function go(r) { if (r.startsWith("magic/")) { const id = r.slice(6); if (window.Magic) return Magic.open(id); } const k = r.split(/[/?]/)[0], t = TITLES[k] || ["Documents", "book"]; if (deep) Panels.open(r, t[0], t[1]); else location.hash = "/" + r; }
+const TITLES = {quick: ["Quick tasks", "convert"], templates: ["Templates", "pen"], reminders: ["Reminders", "bell"], recall: ["Find it with me", "lamp"], files: ["Files", "folder"], sheet: ["Exercise sheets", "exam"], phone: ["From your phone", "phone"], settings: ["Settings", "gear"], today: ["Today", "sun"], references: ["References", "reference"], palace: ["Memory palace", "palace"], legal: ["Legal", "shield"], about: ["About Papershelf", "book"], research: ["Research", "globe"], mail: ["Mail", "mail"], writing: ["Writing desk", "pen"], code: ["Code", "code"], ready: ["Is everything ready?", "check"], minds: ["Minds for Warqa", "lamp"], shelf: ["Shelves that fill themselves", "shelf"], play: ["Cards and duel", "cards"], explore: ["Explore", "compass"], search: ["Search", "search"], read: ["Read", "book"], paper: ["Book", "book"]};
+function go(r) { if (/^(?:tour|news|guide)$/.test(r) && window.Guide) return Guide[r](); if (r.startsWith("magic/")) { const id = r.slice(6); if (window.Magic) return Magic.open(id); } const k = r.split(/[/?]/)[0], t = TITLES[k] || ["Documents", "book"]; if (deep) Panels.open(r, t[0], t[1]); else location.hash = "/" + r; }
 
 /* ---------- her voice ---------- */
 const V = {on: false, web: false, ...load("papershelf-voice", {})}, synth = window.speechSynthesis;
@@ -67,14 +67,14 @@ if (live && !IN) setTimeout(bell, 4000);
 const PAPERS = () => h("div", {class: "acts"}, [["LICENSE", "The licence"], ["TERMS", "Terms of use"], ["PRIVACY", "Privacy"], ["NOTICE", "The work of others"]].map(([f, t]) => h("a", {class: "btn", href: `legal/${f}.txt`, target: "_blank", rel: "noopener"}, t)));
 /* Once, before anything else: what the program does with files, and what nobody promises. */
 async function firstPage() {
-  if (!live || IN || document.querySelector("dialog[open]")) return; let b; try { b = await ask("api/aide"); } catch { return; } if (b.set.read) return;
+  if (!live || IN || document.querySelector("dialog[open]")) return; let b; try { b = await ask("api/aide"); } catch { return; } if (b.set.read) return void dispatchEvent(new Event("agreed"));
   const box = h("dialog", {class: "ask"}), li = (i, t, d) => h("li", {}, Icons.of(i, 24), h("div", {}, h("b", {}, t), h("p", {}, d)));
   box.append(h("h2", {}, "Before we begin"), h("ul", {class: "vows"},
     li("lock", "Your files stay here", "Everything is done on this computer. Nothing is sent, unless you send it."),
     li("undo", "You give the orders", "Files are moved, renamed or deleted only when you say so, and it can be undone. Still, keep a backup of what matters."),
     li("glasses", "Check the results", "What is read, counted or written by the program can be wrong."),
     li("scale", "Free, and without warranty", "It is open source under the MIT licence. As far as the law allows, its author does not answer for lost or damaged files, or for what someone does with it.")), PAPERS(),
-    h("div", {class: "acts"}, h("button", {class: "btn main", autofocus: true, onclick: async () => { try { await ask("api/aide", {do: "set", change: {read: true}}); } catch { /* it is asked again next time */ } box.close(); box.remove(); }}, "I understand")));
+    h("div", {class: "acts"}, h("button", {class: "btn main", autofocus: true, onclick: async () => { try { await ask("api/aide", {do: "set", change: {read: true}}); } catch { /* it is asked again next time */ } box.close(); box.remove(); dispatchEvent(new Event("agreed")); }}, "I understand")));
   box.addEventListener("cancel", e => e.preventDefault()); document.body.append(box); box.showModal();
 }
 setTimeout(firstPage, document.getElementById("scene") ? 3200 : 700);

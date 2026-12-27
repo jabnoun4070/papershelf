@@ -1,6 +1,5 @@
 """Every file name of the computer, and moving, renaming and deleting with a way back."""
 import os
-import time
 from pathlib import Path
 
 import pytest

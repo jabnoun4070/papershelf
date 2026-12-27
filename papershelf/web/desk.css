@@ -148,3 +148,4 @@ body:has(#scene) dialog{color-scheme:light;accent-color:var(--deep)}
 @media (max-width:44rem){.ncell{grid-template-columns:2.6rem minmax(0,1fr)}.celltools{grid-column:2;flex-direction:row;opacity:1}}
 @media (min-width:44.1rem) and (max-width:92rem){#top nav:not(.sub){gap:.95rem}#top nav:not(.sub) a,#top nav .magic{gap:.32rem;font-size:.975rem}html[lang=fr] #top nav:not(.sub){gap:.8rem}html[lang=fr] #top nav:not(.sub) a,html[lang=fr] #top nav .magic{font-size:.93rem}}
 .ncells{margin-top:.4rem}.facts3~.acts{margin:.8rem 0 1rem}.pendone .acts+div:not(.acts):not(:empty){margin-top:.8rem}.asksfor{margin:.2rem 0 .6rem}
+.hint1 .note{color:var(--ink)}

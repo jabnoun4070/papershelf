@@ -5,7 +5,6 @@ Runs with any Python from 3.8 on, and needs nothing beside it.
 import ast
 import base64
 import io
-import json
 import linecache
 import os
 import sys

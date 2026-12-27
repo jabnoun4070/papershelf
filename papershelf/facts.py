@@ -211,7 +211,7 @@ def _runs(steps):
 def pop(path: Path, kind: str) -> list:
     """Up to four small charts for the pop-up page of a data book."""
     from . import editions, ledger
-    from .sniff import identify, read_text
+    from .sniff import read_text
     tables = []
     try:
         if kind in ("Data table", "Tab-separated table") or path.suffix.lower() in (".csv", ".tsv"):

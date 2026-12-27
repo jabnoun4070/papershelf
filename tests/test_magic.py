@@ -4,10 +4,8 @@ import io
 import json
 import shutil
 import threading
-import time
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 import pikepdf
 import pypdfium2 as pdfium

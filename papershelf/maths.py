@@ -6,7 +6,6 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from xml.etree import ElementTree as ET
 from xml.sax.saxutils import escape
 
 

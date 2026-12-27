@@ -153,7 +153,7 @@ class Figure:
                     return self.note(f"square {names}")
 
     # ---------- the sentences ----------
-    RIGHT = rf"(?:rectangle|right[- ]angled|right)"
+    RIGHT = r"(?:rectangle|right[- ]angled|right)"
 
     def once(self):
         t, P = self.t, self.p

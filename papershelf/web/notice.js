@@ -22,7 +22,7 @@ addEventListener("load", async () => {
   if (!window.CAN_SAVE || location.hash.startsWith("#/care")) return; let d; try { const r = await fetch("api/care", {cache: "no-store"}); if (!r.ok) return; d = await r.json(); } catch { return; }
   const u = d.update, last = d.told.at(-1), once = (k, v) => { try { if (localStorage.getItem(k) === v) return false; } catch { return true; } return () => { try { localStorage.setItem(k, v); } catch { /* storage is off */ } }; }; let f;
   if (last) bar(last.say, "See");
-  else if (u.result) bar(u.result.ok ? `Papershelf is now version ${u.result.version}.` : `Version ${u.result.version} was not installed. ${u.result.why}`, "See", () => fetch("api/care", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"do":"read"}'}).catch(() => {}));
+  else if (u.result && (!u.result.ok || !window.Guide)) bar(u.result.ok ? `Papershelf is now version ${u.result.version}.` : `Version ${u.result.version} was not installed. ${u.result.why}`, "See", () => fetch("api/care", {method: "POST", headers: {"Content-Type": "application/json"}, body: '{"do":"read"}'}).catch(() => {}));
   else if (u.found && u.can && (f = once("papershelf-known", u.found.version))) bar(`Version ${u.found.version} is out.`, "Update", f);
 });
 })();

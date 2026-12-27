@@ -1,7 +1,6 @@
 """Print the library's own editions: text, code, tables and charts on A4 pages."""
 from __future__ import annotations
 
-import io
 import math
 import re
 from pathlib import Path
@@ -16,7 +15,7 @@ from reportlab.lib.utils import ImageReader
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.platypus.doctemplate import LayoutError
-from reportlab.platypus import BaseDocTemplate, Flowable, Frame, KeepTogether, LongTable, NextPageTemplate, PageBreak, PageTemplate, Spacer, TableStyle
+from reportlab.platypus import BaseDocTemplate, Flowable, Frame, KeepTogether, LongTable, PageBreak, PageTemplate, Spacer, TableStyle
 from reportlab.platypus import Paragraph as _Paragraph
 
 from . import arabic

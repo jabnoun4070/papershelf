@@ -16,6 +16,7 @@ Everything is kept in the folder `Papershelf` in your user folder:
 - the texts of your writing desk, with their earlier states
 - your notes, highlights, templates and reminders
 - your own details for forms and letters (such as name and address), if you type them
+- what you chose in the first steps, and whether each key worked the last time it was tried
 - your notebooks, the copies of files you gave them, and the names of the programs you follow
 - the papers and subjects you follow, and keys you gave for other services, language models and mail accounts. Windows locks these keys for your account, and they are left out of every copy
 - the text of the mail of the accounts you connected, who wrote it and when, in the part `mail`. Codes to sign in are made unreadable before they are kept. This part is in no copy. “Disconnect and forget the mail” erases it
@@ -43,6 +44,8 @@ Only for the things in this list, and only after you ask for them:
 | Complete the details of a citation | Crossref, arXiv | the number of the paper |
 | Switch on LanguageTool | languagetool.org, or a server of your own | the text you write. It is off until you switch it on |
 | Connect a mind with a key, use a language model of your own choice, or connect an assistant | the one you set up | your question, the words you marked, and the passages they need. Never papers marked as private, and never your mail |
+| Bring the parts Warqa proposes at the start | the places named in this list for each part | that someone asked, with your internet address |
+| Check the keys, which also happens once after an update | the service of each key | the key itself, once |
 | Bring the closed room for code, or a package for it | the npm registry and jsDelivr | that someone asked, with your internet address |
 | Look for programs, or bring one | GitHub | the words you typed, or the name of the program |
 | Follow a program | GitHub, once a week | the name of the program |

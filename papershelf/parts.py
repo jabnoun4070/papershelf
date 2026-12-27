@@ -7,7 +7,6 @@ A part is {"k": "head" | "par" | "item" | "quote" | "table" | "figure" | "eq" | 
 from __future__ import annotations
 
 import base64
-import csv
 import html
 import io
 import json
@@ -27,7 +26,7 @@ from PIL import Image
 from . import arabic, editions, ledger, maths, office, refs
 from .editions import A_, W_, Unreadable, _core, clean_name
 from .kinds import subject_of
-from .metadata import fold, ngram_counts, suggest_keywords
+from .metadata import fold, ngram_counts
 from .sniff import identify, read_text
 
 R_ = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}"
@@ -439,8 +438,6 @@ class _Web(HTMLParser):
         if self.cell is not None or self.cap is not None or not any(x["t"].strip() for x in r):
             return
         k, more = self.kind[-1]
-        if k == "head" and self.d.parts and False:
-            return
         self.d.add(k, runs=r, **more)
 
     def handle_starttag(self, tag, attrs):

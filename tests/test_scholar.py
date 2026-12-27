@@ -1,7 +1,6 @@
 """The research desk, without the internet: answers of the sources are written here in their own form. Titles and people are invented, unless a rule of the source is tested."""
 import json
 import re
-import threading
 import xml.etree.ElementTree as ET
 
 import pytest

@@ -43,8 +43,14 @@ def here(lang) -> bool:
     return lang in PACKS and (home(lang) / PACKS[lang]["need"]).is_file()
 
 
+def stale(lang) -> bool:
+    """It is here, but the program has a newer one now. Before 1.11 nothing was written down, and those are still the current ones."""
+    p = home(lang) / "pack.txt"
+    return here(lang) and p.is_file() and p.read_text(encoding="utf-8").strip() != PACKS[lang]["file"]
+
+
 def fetch(langs, step) -> str:
-    langs = [x for x in langs if x in PACKS and not here(x)]
+    langs = [x for x in langs if x in PACKS and (not here(x) or stale(x))]
     whole, done = sum(PACKS[x]["size"] for x in langs), 0
     for x in langs:
         p = PACKS[x]
@@ -55,6 +61,7 @@ def fetch(langs, step) -> str:
         shutil.rmtree(new, ignore_errors=True)
         with zipfile.ZipFile(pack) as z:
             z.extractall(new)
+        (new / "pack.txt").write_text(p["file"], encoding="utf-8")
         shutil.rmtree(home(x), ignore_errors=True)
         os.replace(new, home(x))
         pack.unlink(missing_ok=True)

@@ -15,7 +15,7 @@ from pathlib import Path
 
 from . import cite, maths, write
 from .metadata import STOP, fold
-from .parts import LISTED, Doc, plain, run
+from .parts import Doc, plain, run
 from .search import stem, words
 from .spells import safe
 

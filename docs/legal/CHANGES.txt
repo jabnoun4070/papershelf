@@ -1,5 +1,23 @@
 # What changed
 
+## 2.0.0
+
+**New here?** Download `Papershelf-Setup.exe`. **Already have 1.5 or later?** The same installer keeps your library, or take the small update: **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.0.0-parts1.zip`.
+
+### In this version
+- **Warqa gets everything ready.** At the first start she asks what you use the app for, proposes the parts that fit, with their size, and fetches them while you work. A download that breaks goes on where it stopped, also after a restart.
+- **Keys, step by step.** For your mail, GitHub, a stronger mind or your phone, she opens the right page, points at the button, and tries the key at once.
+- **A walk through the app** on your own files: you press the real buttons and she stands beside them. Each page has one hint, the first time.
+- **After an update** she says what is new, tries your keys once, and names what the new version needs.
+- **Is everything ready?** One page shows each part, each key and your copies, with one button to put it right. Ask her "is everything ready", "show me around" or "what is new in this version".
+- **A shorter bar.** Research, Code and Mail leave the bar at the top when you do not use them, and stay under **Explore**.
+- The first start speaks French or Arabic when your Windows does.
+
+### Checked and mended
+- Every page was opened in three languages, light and dark, on a wide and a narrow screen: names for each button, contrast, and nothing that runs out of the window.
+- What Warqa says about your day comes at once, also with thousands of files.
+- The answers of the shelves no longer cover the tools at the side.
+
 ## 1.11.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.11.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

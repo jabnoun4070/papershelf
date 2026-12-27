@@ -10,7 +10,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from papershelf import arabic, facts, family, ocr, press, refs, topics
 from papershelf.layout import read_page
-from papershelf.library import build, look_through, opened, read_json
+from papershelf.library import build, read_json
 from papershelf.metadata import fold
 from papershelf.search import Index, _one_off, root
 from papershelf.server import make_server

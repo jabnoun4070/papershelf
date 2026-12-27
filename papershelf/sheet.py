@@ -19,7 +19,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-from . import cutout, eyes, flat, geometry, remake, vault
+from . import eyes, geometry, remake, vault
 from .formulas import tidy
 from .library import read_json
 

@@ -88,7 +88,7 @@ def _forms() -> dict:
 def join(word: str) -> str:
     """The letters of a word in the shape they take beside each other, still in reading order."""
     f, out = _forms(), []
-    units = re.findall(f"[^\u064b-\u065f\u0670][\u064b-\u065f\u0670]*", word)
+    units = re.findall("[^\u064b-\u065f\u0670][\u064b-\u065f\u0670]*", word)
     k = 0
     pairs = []
     while k < len(units):                       # lam and alef become one letter
