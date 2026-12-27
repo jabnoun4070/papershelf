@@ -17,6 +17,7 @@
 - Every page was opened in three languages, light and dark, on a wide and a narrow screen: names for each button, contrast, and nothing that runs out of the window.
 - What Warqa says about your day comes at once, also with thousands of files.
 - The answers of the shelves no longer cover the tools at the side.
+- In a low window, the tools at the side no longer cover the name of the library.
 
 ## 1.11.0
 

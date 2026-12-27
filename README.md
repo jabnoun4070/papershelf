@@ -4,9 +4,9 @@ Point it at a messy folder. Every file becomes a book on real shelves: documents
 
 **[Open the live demo](https://jabnoun4070.github.io/papershelf/)**
 
-[![A five-minute tour of Papershelf, with narration](assets/tour.jpg)](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4)
+[![A four-minute tour of Papershelf, with narration](assets/tour.jpg)](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4)
 
-**Five-minute tour:** [play it in the browser](https://jabnoun4070.github.io/papershelf/tour.mp4) or [download it](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4). Everything in it is invented or under an open licence.
+**Four-minute tour:** [play it in the browser](https://jabnoun4070.github.io/papershelf/tour.mp4) or [download it](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4). Everything in it is invented or under an open licence.
 
 ![Books on wooden shelves, grouped by subject](assets/shelves.png)
 
