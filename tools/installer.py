@@ -154,7 +154,8 @@ def main():
         p = small(top / "app" / "papershelf", a.out.parent)
         print(f"{p}  {p.stat().st_size / 1e6:.1f} MB")
         size = sum(p.stat().st_size for p in top.rglob("*") if p.is_file()) // 1024
-        run(nsis, "-V2", "-INPUTCHARSET", "UTF8", f"-DVERSION={VERSION}", f"-DFROM={top}", f"-DOUT={a.out.resolve()}", f"-DSIZE={size}", f"-DART={ROOT / 'tools' / 'welcome.bmp'}", ROOT / "tools" / "setup.nsi")
+        wide = any((d / "zlib-amd64-unicode").is_file() for d in (Path(nsis).parent / "Stubs", Path("/usr/share/nsis/Stubs")))
+        run(nsis, "-V2", *(["-DWIDE"] if wide else []), f"-DSEP={os.sep}", "-INPUTCHARSET", "UTF8", f"-DVERSION={VERSION}", f"-DFROM={top}", f"-DOUT={a.out.resolve()}", f"-DSIZE={size}", f"-DART={ROOT / 'tools' / 'welcome.bmp'}", ROOT / "tools" / "setup.nsi")
     print(f"{a.out}  {a.out.stat().st_size / 1e6:.0f} MB, {size / 1024:.0f} MB when installed")
 
 

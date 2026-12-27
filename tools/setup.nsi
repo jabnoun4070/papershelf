@@ -1,11 +1,14 @@
 ; The installer of Papershelf. tools/installer.py calls it with VERSION, FROM, OUT, SIZE and ART.
 Unicode true
+!ifdef WIDE                                     ; the NSIS for Windows makes 32-bit installers only, which run on every Windows of 64 bits
 Target amd64-unicode
+!endif
 SetCompressor /SOLID /FINAL lzma
 SetCompressorDictSize 64
 !include MUI2.nsh
 !include FileFunc.nsh
 !include LogicLib.nsh
+!include x64.nsh
 
 Name "Papershelf"
 OutFile "${OUT}"
@@ -22,8 +25,8 @@ VIAddVersionKey "LegalCopyright" "Jihed Jabnoun, MIT licence"
 
 !define KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\Papershelf"
 !define RUN "Software\Microsoft\Windows\CurrentVersion\Run"
-!define MUI_ICON "${FROM}/papershelf.ico"
-!define MUI_UNICON "${FROM}/papershelf.ico"
+!define MUI_ICON "${FROM}${SEP}papershelf.ico"
+!define MUI_UNICON "${FROM}${SEP}papershelf.ico"
 !define MUI_WELCOMEFINISHPAGE_BITMAP "${ART}"
 !define MUI_UNWELCOMEFINISHPAGE_BITMAP "${ART}"
 !define MUI_ABORTWARNING
@@ -86,12 +89,16 @@ FunctionEnd
 !insertmacro CLOSE "un."
 
 Section "Papershelf"
+  ${IfNot} ${RunningX64}
+    MessageBox MB_ICONSTOP "Papershelf needs Windows with 64 bits." /SD IDOK
+    Abort
+  ${EndIf}
   Call CloseIt
   SetOutPath "$INSTDIR"
   RMDir /r "$INSTDIR\python"
   RMDir /r "$INSTDIR\app"
   RMDir /r "$INSTDIR\tesseract"
-  File /r "${FROM}/*.*"
+  File /r "${FROM}${SEP}*.*"
   ; a library opened by the earlier start file is closed too, and the program part it made is not needed any more
   ExecWait '"$INSTDIR\python\pythonw.exe" -m papershelf quit'
   IfFileExists "$LOCALAPPDATA\PapershelfApp\pyvenv.cfg" 0 +3
