@@ -321,10 +321,21 @@ class Bell:
 
     def __init__(self, out, tell):
         self.out, self.tell, self.end, self.fresh = Path(out), tell, threading.Event(), []
+        self.asked = 0
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
         return self
+
+    def papers(self):
+        """Once an hour: whether a followed subject has its turn. Each is asked for once a week."""
+        if time.time() - self.asked < 3600:
+            return
+        self.asked = time.time()
+        from . import scholar
+        s = scholar.state(self.out)
+        if s["weekly"] and s["follow"]:
+            threading.Thread(target=scholar.ask, args=(self.out,), daemon=True).start()
 
     def _run(self):
         self.end.wait(8)                        # the start of the program comes first
@@ -335,6 +346,7 @@ class Bell:
                 print(f"The reminders could not be read: {type(e).__name__}: {e}", flush=True)
                 self.end.wait(300)
                 continue
+            self.papers()
             for r in rows:
                 self.fresh = [*self.fresh, {**r, "id": f"{time.time():.3f}"}][-20:]
                 self.tell(r)

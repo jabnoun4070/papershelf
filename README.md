@@ -35,6 +35,16 @@ On the shelves every tool opens in its own panel beside the books. Move the pane
 
 31 templates in French, English and Arabic: requests, attestations, certificates, letters of recommendation and motivation, answers to reviewers, invoices with the total in words, minutes, and the headers of exams and exercise series. Your name and address are typed once. The result is a PDF or a Word file. A letter you already have can become a template of your own.
 
+### Research: find papers and check references
+
+![The references of a list after the check: two that do not match, and one that nobody knows](assets/references.png)
+
+- **One search, several sources:** Crossref, arXiv, DBLP and OpenAlex. What is already on your shelves is marked, and free PDFs go to your folder.
+- **Check references** of a paper, a `.bib` file or a pasted list: withdrawn papers, wrong years, authors and DOIs, DOIs that can be added, and titles that nobody knows. The corrected list is saved as BibTeX or RIS.
+- **Reading table:** question, method, data, results and limits of several papers side by side, with the sentences and pages they come from. Write over any cell; save as Excel, Word or CSV.
+- **Follow a subject,** and Warqa tells you about new papers once a week.
+- Only words, titles and numbers are sent, and only when you ask. See [privacy](PRIVACY.md).
+
 ### Share, and choose what goes in
 
 - **Share** any file by mail, WhatsApp, the printer, or to your phone over your own Wi-Fi. Papershelf sends nothing by itself.
@@ -445,7 +455,7 @@ A document gets a label when one of its words is in the title or summary, or oft
 
 ## Next
 
-- Tools for researchers: OpenAlex, DBLP, references from a DOI, and a check of every reference
+- A mail hub: Gmail accounts read by Warqa, with attachments on the shelves
 - Voice and video with a written transcript
 
 ## Demo papers
@@ -489,7 +499,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.7.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.8.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

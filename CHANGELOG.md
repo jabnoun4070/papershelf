@@ -1,5 +1,21 @@
 # What changed
 
+## 1.8.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.8.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Research.** One search asks Crossref, arXiv, DBLP and OpenAlex at once. A work that several of them know is one row, and what is already on your shelves is marked. Free PDFs go straight to your folder.
+- **Check references.** Take a paper, a `.bib` file or a list you paste. Each reference is looked up by its number and its title. You see withdrawn papers, wrong years, authors and DOIs, DOIs that can be added, and titles that nobody knows. The corrected list is saved as BibTeX or RIS.
+- **Reading table.** Papers side by side: question, method, data, results, limits. The cells hold sentences of the papers with their pages. Write over them, and save as Excel, Word or CSV.
+- **Follow a subject.** Once a week the new papers are looked for, and Warqa tells you.
+- **About Papershelf:** what it is, its version, its maker, its licence.
+
+### Good to know
+- A title that is not found is not always wrong. Books, reports and theses are often missing in these sources.
+- OpenAlex knows who cites whom. It answers a few questions a day without a key; its key is free.
+- Google Scholar and ResearchGate do not let programs ask them, so Papershelf opens their pages for you.
+
 ## 1.7.0
 
 **Already have 1.6?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.7.0-parts1.zip`. It also works from 1.5. **New here?** Download `Papershelf-Setup.exe`.

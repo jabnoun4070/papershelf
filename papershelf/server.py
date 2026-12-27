@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, meaning, moves, order, phone, power, remind, report, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, order, phone, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -246,6 +246,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(remind.state(self.out))
         if path == "/api/templates":
             return self._json(letters.everything(self.out))
+        if path == "/api/research":
+            return self._json(self._desk())
+        m = re.fullmatch(r"/api/research/([0-9a-f]{12})", path)
+        if m:                                   # a list that was checked before
+            return self._json(read_json(scholar.place(self.out, m[1]), {}))
         if path.startswith("/made/"):           # always a download, never a page inside the library
             p = self.out / "made" / Path(urllib.parse.unquote(path[6:])).name
             return self._file(p) if p.is_file() else self._send(404, b"{}")
@@ -983,6 +988,138 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
 
+    def _desk(self):
+        """What the reader follows, keeps and has checked, without asking anybody."""
+        s, done = scholar.state(self.out), []
+        for f in sorted((self.out / "scholar").glob("check-*.json"), key=lambda f: -f.stat().st_mtime)[:40]:
+            c = read_json(f, {})
+            if c.get("about"):
+                done.append({**c["about"], "on": c["on"], "count": c["count"]})
+        return {**s, "follow": [{k: v for k, v in f.items() if k != "seen"} for f in s["follow"]], "checked": done, "key": locker.about(self.out).get("openalex"), "work": self.server.study.state, "pasted": "0" * 12}
+
+    def _research(self, d):
+        """Papers of the world outside. Only words, numbers and titles are sent, and only when the reader asks."""
+        do, out, study = d.get("do"), self.out, self.server.study
+        try:
+            if do == "search":
+                r = scholar.search(out, d.get("text"), d.get("sources") or ("crossref", "arxiv", "dblp"), int(d.get("since") or 0), d.get("order") or "fit")
+                return self._json(r)
+            if do == "one":
+                r = scholar.one(out, d.get("doi") or "", d.get("arxiv") or "")
+                return self._json({"row": scholar.mark(out, [r])[0] if r else None})
+            if do == "around":
+                return self._json(scholar.around(out, d.get("doi") or "", d.get("arxiv") or "", d.get("title") or "", d.get("what") or "citing"))
+            if do == "check":                   # the references of a book, or a list that was pasted
+                pid = str(d.get("book") or "")
+                if pid:
+                    m = spells.Room(out).get(pid)
+                    from . import cite
+                    p = original(out, pid)
+                    rows = cite.read_bib(p.read_text(encoding="utf-8", errors="replace")) if p and p.suffix.lower() in (".bib", ".ris") else read_json(out / "papers" / pid / "refs.json", [])
+                    about = {"id": pid, "title": m["title"], "book": pid}
+                else:
+                    rows, about = scholar.read_list(d.get("text")), {"id": "0" * 12, "title": "", "book": ""}
+                if not rows:
+                    raise ValueError("No references were found in it.")
+                study.start(scholar.doctor, out, rows, scholar.place(out, about["id"]), about)
+            elif do == "bib":
+                from . import cite
+                if d.get("check"):
+                    rows = scholar.mended(read_json(scholar.place(out, d["check"]), {"rows": []}))
+                else:
+                    rows = [scholar.entry(w) for w in d.get("rows") or [] if isinstance(w, dict) and isinstance(w.get("title"), str) and isinstance(w.get("authors"), list)][:1000]
+                return self._json({"text": (cite.ris if d.get("as") == "ris" else cite.bibtex)(rows)})
+            elif do == "keep":
+                scholar.keep(out, d["row"], d.get("on") is not False)
+            elif do == "follow":
+                i = scholar.follow(out, d.get("text"), d.get("source") or "arxiv")["follow"][-1]["id"]
+                scholar.ask(out, only=i)
+            elif do == "leave":
+                scholar.leave(out, str(d["id"]))
+            elif do == "seen":
+                scholar.read(out, str(d["id"]))
+            elif do == "now":
+                scholar.ask(out, every=0)
+            elif do == "set":
+                scholar.settings(out, d.get("change") or {})
+            elif do == "key":
+                k = re.sub(r"\s", "", str(d.get("key") or ""))
+                if k and not re.fullmatch(r"[\w-]{10,100}", k):
+                    raise ValueError("This does not look like a key. Copy all of it from openalex.org.")
+                locker.put(out, "openalex", k)
+                if k:
+                    sure = False
+                    try:
+                        scholar._alex(out, "rate-limit")
+                        sure = True
+                    except (scholar.Away, LookupError) as e:
+                        if str(e) == "key":
+                            locker.put(out, "openalex", "")
+                            raise ValueError("OpenAlex does not accept this key. Copy it again.") from None
+                    return self._json({**self._desk(), "tested": sure})
+            elif do == "take":
+                if not self.watcher:
+                    raise ValueError("Start the library with its folder first.")
+                study.start(scholar.take, out, d["row"], self.watcher.folder)
+            elif do == "table":
+                return self._json(self._matrix(d))
+            else:
+                raise ValueError("The request could not be read.")
+        except scholar.Away as e:
+            say = {"limit": "This source has reached its limit for today. Try again tomorrow, or add a free key.", "key": "OpenAlex asks for a key. It is free: see “Sources”."}.get(str(e), "The source did not answer. Is this computer connected to the internet?")
+            return self._json({"error": say, "why": str(e)}, 502)
+        except LookupError:
+            return self._json({"error": "Nobody knows this number."}, 404)
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(self._desk())
+
+    def _matrix(self, d):
+        """The reading table: papers side by side, with their own sentences. The reader's words replace a cell and are kept."""
+        f = self.out / "scholar" / "tables.json"
+        with LOCK:
+            kept = vault.load(f, {})
+            for x in (d.get("cells") or [])[:60]:
+                i, k = str(x["id"]), str(x["k"])
+                if re.fullmatch(r"[0-9a-f]{12}", i) and (k in scholar.CUE or k == "mine"):
+                    kept.setdefault(i, {})[k] = str(x["text"])[:4000]
+            if d.get("cells"):
+                f.parent.mkdir(exist_ok=True)
+                vault.save(f, kept)
+        room, rows = spells.Room(self.out), []
+        ids = [i for i in dict.fromkeys(str(x) for x in d.get("ids") or []) if i in room.of and not room.of[i].get("private")][:40]
+        if any(not scholar.lines(self.out, i, room.of[i]) for i in ids):
+            self.server.study.start(scholar.read_all, self.out, ids)
+            return {"busy": True}
+        for i in ids:
+            m, got = room.of[i], scholar.lines(self.out, i, room.of[i])
+            rows.append({"id": i, "title": m["title"], "authors": m.get("authors") or [], "year": m.get("year"), "line": got["line"], "mine": kept.get(i, {})})
+        if d.get("to"):
+            from . import write
+            if not rows:
+                raise ValueError("Choose the papers first.")
+            names = [("title", "Paper"), ("question", "Question"), ("method", "Method"), ("data", "Data"), ("results", "Results"), ("limits", "Limits"), ("mine", "My notes")]
+            cell = lambda r, k: r["mine"][k] if k in r["mine"] else " ".join(f"{s['s']}" + (f" (p. {s['p']})" if s["p"] else "") for s in r["line"].get(k, []))
+            table = [[n for _, n in names], *[[f"{r['title']}. {', '.join(r['authors'][:3])}{' and others' if len(r['authors']) > 3 else ''}, {r['year'] or 'no year'}", *(cell(r, k) for k, _ in names[1:])] for r in rows]]
+            to = {"xlsx": write.xlsx, "docx": write.docx, "csv": None}.get(d["to"], 0)
+            if to == 0:
+                raise ValueError("Choose at least one format.")
+            p = room.take(f"Reading table {time.strftime('%Y-%m-%d')}.{d['to']}")
+            if to:
+                x = write.Doc(title="Reading table", parts=[{"k": "table", "caption": "", "num": "", "head": 1, "rows": table}])
+                x.land = True
+                to(x, p)
+            else:
+                import csv
+                import io
+                b = io.StringIO()
+                csv.writer(b).writerows(table)
+                p.write_text("\ufeff" + b.getvalue(), encoding="utf-8", newline="")
+            return {"file": p.name}
+        return {"rows": rows}
+
     def _look(self, d):
         """The language, the name and the colours of this library."""
         if isinstance(d.get("language"), dict):
@@ -1148,7 +1285,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1177,6 +1314,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._templates(d)
             if self.path == "/api/share":
                 return self._share(d)
+            if self.path == "/api/research":
+                return self._research(d)
             if self.path == "/api/look":
                 return self._look(d)
             if self.path == "/api/power":
@@ -1254,5 +1393,6 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
     srv.phones = phone.Phones(out, watcher, WORK)
     srv.tray = tray.Tray(out)
+    srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

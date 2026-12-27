@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import disk, remind, vault
+from . import disk, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -153,6 +153,10 @@ def brief(out, on_disk=False) -> dict:
         if n <= 14:
             rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
     rows = rows[:8]
+    news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
+    if news:
+        k = sum(f["news"] for f in news)
+        rows.append({"key": f"papers-{news[0]['id']}-{news[0]['new'][0]['key'][:40]}", "kind": "news", "icon": "globe", "say": f"{k} new papers on “{news[0]['say'][:60]}”." if len(news) == 1 else f"{k} new papers on {len(news)} subjects you follow.", "why": news[0]["new"][0]["title"][:140], "act": ["See the papers", "research/follow"]})
     top, n, new = _loose()
     if new >= 5 or n >= 25:
         rows.append({"key": f"loose-{Path(top).name}-{n // 20}", "kind": "mess", "icon": "folder", "say": f"{n} files lie loose in “{Path(top).name}”.", "why": "I can propose a place for each one. Nothing moves before you agree.", "act": ["Put in order", f"files?path={_quote(top)}"]})
@@ -211,8 +215,17 @@ def understand(text: str, flat: str, here: str) -> dict | None:
         return {"act": "brief"}
     if re.search(r"^(?:what can you do|what can (?:i|papershelf) do|help(?: me)?$|how do(?:es)? (?:this|it) work|que (?:peux|sais) tu faire|aide(?: moi)?$|comment ca marche|ماذا تستطيعين|ماذا يمكنك|مساعده$|ساعديني$)", flat):
         return {"act": "tour"}
+    if re.search(r"^(?:who made (?:you|this|papershelf)|what is papershelf|(?:which|what) version|about papershelf|qui (?:t )?a (?:cree|fait)|quelle version|c est quoi papershelf|من صنع|ما هو papershelf|اي نسخه)", flat):
+        return {"act": "go", "to": "about"}
     if re.search(r"(?:do not|don t|can t|cannot) (?:know|remember|recall) (?:what|the name|where|which)|^i forgot (?:the name|what|where)|(?:ne sais|me souviens|me rappelle) (?:plus|pas) (?:du nom|le nom|ou|quoi|comment|ce que)|j ai oublie (?:le nom|ou)|لا اتذكر|نسيت اسم", flat):
         return {"act": "recall"}
+    m = re.match(r"(?:please )?(?:(?:find|search|look for|get|show)(?: me)? (?:(?:some|new|recent|the latest|more) )?(?:papers?|articles?|publications?|studies)|(?:cherche|trouve)(?:[rz]| moi)? (?:des |les |de nouveaux )?(?:articles?|publications?|etudes)|ابحث عن مقالات|اعثر على مقالات) (?:about|on|sur|de|d|for|حول|عن) (.{3,120})$", flat)
+    if m and not re.search(r"\b(?:my|mes|on my shelves|sur mes etageres|here|ici)\b", flat):
+        return {"act": "go", "to": "research?q=" + _quote(m[1])}
+    if here and re.match(r"(?:please )?(?:check|verify|verifie[rz]?|controle[rz]?|تحقق من)(?: the| its| these| les| ses)? (?:references?|citations?|bibliograph\w+|المراجع)", flat):
+        return {"act": "go", "to": f"research/check/{here}?go=1"}
+    if re.match(r"(?:please )?(?:check|verify|verifie[rz]?|controle[rz]?|تحقق من)(?: the| my| these| les| mes| des)? (?:references?|citations?|bibliograph\w+|المراجع)", flat):
+        return {"act": "go", "to": "research/check"}
     m = re.search(r"^(?:do i (?:still )?have|have i got|is there|est ce que j ai|ai je|y a t il|هل عندي|هل لدي)\s+(?:an? |the |any |un |une |des |le |la |les )?(.+?)(?: on (?:my |this )?(?:pc|computer|disk)| sur (?:mon|cet|ce) (?:pc|ordi\w*|disque))?\s*\??$", flat)
     if m and len(m[1].split()) < 8:
         return {"act": "have", "text": m[1]}

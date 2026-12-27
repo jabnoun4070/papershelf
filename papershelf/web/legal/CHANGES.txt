@@ -1,0 +1,73 @@
+# What changed
+
+## 1.8.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.8.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Research.** One search asks Crossref, arXiv, DBLP and OpenAlex at once. A work that several of them know is one row, and what is already on your shelves is marked. Free PDFs go straight to your folder.
+- **Check references.** Take a paper, a `.bib` file or a list you paste. Each reference is looked up by its number and its title. You see withdrawn papers, wrong years, authors and DOIs, DOIs that can be added, and titles that nobody knows. The corrected list is saved as BibTeX or RIS.
+- **Reading table.** Papers side by side: question, method, data, results, limits. The cells hold sentences of the papers with their pages. Write over them, and save as Excel, Word or CSV.
+- **Follow a subject.** Once a week the new papers are looked for, and Warqa tells you.
+- **About Papershelf:** what it is, its version, its maker, its licence.
+
+### Good to know
+- A title that is not found is not always wrong. Books, reports and theses are often missing in these sources.
+- OpenAlex knows who cites whom. It answers a few questions a day without a key; its key is free.
+- Google Scholar and ResearchGate do not let programs ask them, so Papershelf opens their pages for you.
+
+## 1.7.0
+
+**Already have 1.6?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.7.0-parts1.zip`. It also works from 1.5. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Warqa wakes up.** Once a day she says the one thing that matters most: a reminder, a date in your files, a folder in a mess, a book you left open, or something the library can do for you. She says why, and what you send away stays away. She can have a voice.
+- **Reminders** as you say them, in English, French or Arabic: "remind me on Friday at 10 to call the bank". Windows shows them also when the window is closed.
+- **Templates.** 31 letters, requests, certificates, invoices and minutes in three languages, and headers of exams and exercise series. Your own details are already in them. Any letter you wrote can become a template.
+- **Find it with me.** When you do not know the name, she asks a few questions and the books that fit remain.
+- **Panels.** On the shelves every tool opens in its own window beside the books. Move them, or put two side by side.
+- **Share** a file by mail, WhatsApp, the printer or your phone.
+- **Choose what a folder gives**, by kind and by size, before anything is read. Films, music and programs stay out at first.
+- **Clear terms.** What the program does with files, privacy, and the licences of every part, in the app and in this repository.
+- GSAP, whose licence is not open source, was replaced by our own small file. Every part here is now open source or in the public domain.
+
+### Good to know
+- Reminders need Papershelf to run: its icon is beside the clock.
+- Mail and WhatsApp take no file from another program by themselves. The file is copied, and you press `Ctrl+V` in the message.
+- Her voice is the one of Windows. For Arabic or French a voice may have to be added in the settings of Windows.
+
+## 1.6.0
+
+**Already have 1.5?** Open **Safety and updates** in the app and press **Look for a new version**, or **Update from a file** with `Papershelf-Update-1.6.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Quick tasks.** Drop files or take a book, then convert, take things out, analyse, summarise, turn into JSON, compare, or work on a PDF. After each conversion the new file is read again and you see what was kept. Choices can be kept as recipes. `Ctrl+Alt+P`, then `Tab`, opens it over any program.
+- **French and Arabic.** The whole interface, the page for the phone too. Arabic pages run from right to left. Other languages can be added with a file.
+- **Your library, your look.** Its name, seven woods, four lights, five kinds of bindings, three metals, five colours, larger letters.
+- **From a command line:** `papershelf convert` and `papershelf do`.
+
+### Good to know
+- Books that Papershelf writes itself, such as the report on a table, are still in English.
+- Formulas of a PDF have no source in the file. They travel as pictures until you read them in the workbench.
+- Arabic LaTeX needs XeLaTeX.
+
+## 1.5.0
+
+The first public version of Papershelf: any folder of files becomes a library with 3D shelves, a plain list and one search in English, French and Arabic.
+
+**New here?** Download `Papershelf-Setup.exe` and open it. Everything it needs is inside, no command line, no administrator. The file is not signed, so Windows may say "Windows protected your PC": press **More info**, then **Run anyway**.
+
+**Already have 1.4?** Open **Safety and updates** in the app and press **Look for a new version**. The small update is `Papershelf-Update-1.5.0-parts1.zip`.
+
+**See it first:** `papershelf-demo.mp4` is a five-minute tour with narration.
+
+### In this version
+- Papershelf measures the computer and decides for each part: the shelves, the reading of files, the local model, the battery. The page **Performance** shows why, and your own choice wins.
+- The shelves are smooth without a graphics chip: only the part of the picture that moves is drawn again.
+- A new file is on the shelf in about a second in a library of 2,000 files.
+- Notes, corrections and sheets are copied on every day you change something, and a damaged file comes back from its newest good copy.
+- The library answers only its own windows.
+
+### Good to know
+- Tested on Windows 10 and on the Windows machines of GitHub. The files in your folders are moved, renamed or deleted only when you press the button, with undo.
+- The two optional downloads (the reader of photos and formulas, and the local model) start only when you ask for them.

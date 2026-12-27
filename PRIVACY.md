@@ -14,9 +14,10 @@ Everything is kept in the folder `Papershelf` in your user folder:
 - the library: text, pictures of pages, and details of your files
 - your notes, highlights, templates and reminders
 - your own details for forms and letters (such as name and address), if you type them
+- the papers and subjects you follow, and keys you gave for other services. Windows locks these keys for your account, and they are left out of every copy
 - which parts of the program you have used, so that a tip you do not need is not shown
 
-This folder is not encrypted. Whoever can use your account on this computer can read it. To remove it, quit Papershelf and delete the folder. Your own files are elsewhere and stay.
+Apart from the keys, this folder is not encrypted. Whoever can use your account on this computer can read it. To remove it, quit Papershelf and delete the folder. Your own files are elsewhere and stay.
 
 ## When it uses the internet
 
@@ -28,6 +29,9 @@ Only for the things in this list, and only after you ask for them:
 | Download the eyes (for photos) | the npm registry | the same |
 | Download the mind of the spirit | GitHub and Hugging Face | the same |
 | Complete the details of a paper | arXiv, Crossref | the number of the paper |
+| Look for papers, or follow a subject | Crossref, arXiv, DBLP, OpenAlex: the ones you tick | the words you typed |
+| Check references | Crossref, DataCite, arXiv, OpenAlex | the text of each reference, its title and number |
+| Get a free PDF | the website that offers it | what every website receives |
 | Share by mail or WhatsApp | your mail program, WhatsApp | the title of the file, and what you attach and send yourself |
 | Allow online voices | the maker of your browser | the words that are said aloud |
 | Use a language model of your own choice, or connect an assistant | the one you set up | your question and the passages it needs |

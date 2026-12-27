@@ -195,6 +195,10 @@ class Desk:
             from .remind import shout
             shout(r)
 
+    def who(self):
+        self.told = "about"
+        self.about()
+
     def about(self):
         from .gate import address
         window(address(self.url, self.secret, f"list.html#/{self.told}" if self.told else ""))
@@ -239,7 +243,7 @@ class Desk:
         def menu(h):
             m, at = user.CreatePopupMenu(), w.POINT()
             on = startup()
-            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (5, "Quick tasks"), (6, "Reminders"), (0, None), (3, "Start with Windows"), (0, None), (4, "Quit Papershelf")):
+            for n, t in ((1, "Open the library"), (2, "Search" + (f"\t{self.key}" if self.key else "")), (5, "Quick tasks"), (6, "Reminders"), (0, None), (3, "Start with Windows"), (7, "About Papershelf"), (0, None), (4, "Quit Papershelf")):
                 user.AppendMenuW(m, 0x800 if not n else 0x8 if n == 3 and on else 0, n, t)
             user.GetCursorPos(ctypes.byref(at))
             user.SetForegroundWindow(h)
@@ -248,7 +252,7 @@ class Desk:
             if n == 3:
                 startup(not on)
             elif n:
-                {1: self.open, 2: self.search, 4: self.quit, 5: self.tasks, 6: self.reminders}[n]()
+                {1: self.open, 2: self.search, 4: self.quit, 5: self.tasks, 6: self.reminders, 7: self.who}[n]()
 
         def proc(h, msg, a, b):
             if msg == 0x0312:

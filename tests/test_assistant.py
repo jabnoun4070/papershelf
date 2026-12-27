@@ -174,6 +174,7 @@ def test_letters_become_files(tmp_path):
     ("do I have the lease on my pc?", {"act": "have", "text": "lease"}), ("convert Lamps to word", {"act": "convert", "to": "docx", "which": "lamps"}),
     ("send my electricity bill by whatsapp", {"act": "share", "how": "whatsapp", "which": "electricity bill"}), ("send this to my phone", {"act": "share", "how": "phone", "which": ""}),
     ("write a letter of recommendation", {"act": "template", "id": "en-recommendation"}), ("fais une facture", {"act": "template", "id": "fr-facture"}),
+    ("which version is this?", {"act": "go", "to": "about"}), ("quelle version ?", {"act": "go", "to": "about"}),
     ("find my last invoices", None), ("how much did I pay this year?", None),
 ])
 def test_wishes(said, want):
@@ -258,6 +259,8 @@ def test_the_legal_pages_are_the_same_everywhere():
     root = WEB.parent.parent
     for n in ("TERMS", "PRIVACY", "NOTICE"):
         assert (root / f"{n}.md").read_text(encoding="utf-8") == (WEB / "legal" / f"{n}.txt").read_text(encoding="utf-8"), n
+    assert (root / "CHANGELOG.md").read_text(encoding="utf-8") == (WEB / "legal" / "CHANGES.txt").read_text(encoding="utf-8")
+    assert f'VERSION = "{papershelf.__version__}"' in (WEB / "about.js").read_text(encoding="utf-8")
     assert (root / "LICENSE").read_text() == (WEB / "legal" / "LICENSE.txt").read_text()
 
 

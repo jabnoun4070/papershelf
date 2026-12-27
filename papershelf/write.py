@@ -519,7 +519,7 @@ def docx(d: Doc, target: Path, **_) -> list:
         z.writestr("word/styles.xml", _styles(rtl))
         z.writestr("word/numbering.xml", numbering)
         z.writestr("word/settings.xml", TOP + f'<w:settings {NS}><w:zoom w:percent="100"/><w:defaultTabStop w:val="720"/><w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>')
-        size = '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' if d.wide else '<w:pgSz w:w="11906" w:h="16838"/>'
+        size = '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' if d.wide or d.land else '<w:pgSz w:w="11906" w:h="16838"/>'
         frame = '<w:pgBorders w:offsetFrom="page">' + "".join(f'<w:{e} w:val="thinThickSmallGap" w:sz="18" w:space="24" w:color="8A6A2C"/>' for e in ("top", "left", "bottom", "right")) + '</w:pgBorders><w:vAlign w:val="center"/>' if d.wide else ""
         z.writestr("word/document.xml", TOP + f'<w:document {NS}><w:body>{"".join(body)}<w:sectPr>{size}<w:pgMar w:top="1247" w:right="1247" w:bottom="1247" w:left="1247" w:header="708" w:footer="708" w:gutter="0"/>{frame}{"<w:bidi/>" if rtl else ""}</w:sectPr></w:body></w:document>')
         for n in media:
