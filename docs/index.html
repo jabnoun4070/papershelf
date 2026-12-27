@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Papershelf</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#140c08">
+<meta name="description" content="A library built from any folder of files.">
+<script>
+// The shelves need a web server and 3D graphics. Without them, open the plain list.
+(function () {
+  var ok = location.protocol !== "file:";
+  try { ok = ok && !!document.createElement("canvas").getContext("webgl2"); } catch (e) { ok = false; }
+  if (!ok) location.replace("list.html" + location.hash);
+})();
+</script>
+<link rel="icon" href="icon.png">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","gsap":"./vendor/gsap/index.js"}}</script>
+<link rel="stylesheet" href="shelves.css">
+<link rel="stylesheet" href="bench.css">
+<link rel="stylesheet" href="magic.css">
+<link rel="stylesheet" href="reader.css">
+<link rel="stylesheet" href="work.css">
+<link rel="stylesheet" href="spirit.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="shade"></div>
+<div id="tip" aria-hidden="true"></div>
+<main>
+  <h1></h1>
+  <div id="sort" role="group" aria-label="Arrange the shelves"></div>
+  <div id="side"><select id="room" aria-label="Room" hidden></select><button id="add" hidden>Add files</button><button id="bind">Bindery</button><button id="spells">Spells</button><a href="list.html#/today" id="report">Today</a><button id="listbtn" aria-expanded="false" aria-controls="list">Books</button><a href="list.html">Plain list</a></div>
+  <section id="list" hidden aria-label="All books"></section>
+  <div id="picks"></div>
+  <form id="ask">
+    <label for="q" class="sr">Ask for a book</label>
+    <input id="q" autocomplete="off" enterkeyhint="search" placeholder="Ask for a book, an idea or a new sheet">
+    <button>Bring it</button>
+  </form>
+  <p id="say" aria-live="polite"></p>
+  <div id="open" hidden>
+    <button id="prev" aria-label="Previous page">‹</button><label><span class="sr">Page</span><input id="page" inputmode="numeric" size="3"><span id="where"></span></label><button id="next" aria-label="Next page">›</button>
+    <button id="zoom">Read</button><button id="threads">Threads</button><button id="popup" hidden>Pop-up</button><button id="nextpop" hidden>Next chart</button><button id="cast">Spells</button><button id="moveit">Move</button><a id="details">Details</a><button id="close">Put back</button>
+  </div>
+  <form id="move" hidden>
+    <h2>Move to another subject</h2><div id="subjects"></div>
+    <label>Or a new one <input id="newsubject" maxlength="60" autocomplete="off"></label><div><button id="domove">Move</button><button type="button" id="nomove">Cancel</button></div>
+  </form>
+</main>
+<div id="gfxbox"><select id="gfx" aria-label="Graphics"><option value="auto">Graphics: automatic</option><option value="0">Rich</option><option value="1">Balanced</option><option value="2">Light</option><option value="3">Lightest</option></select></div>
+<p id="work" role="status" hidden></p>
+<input type="file" id="file" multiple hidden>
+<p id="wait">Lighting the lamps</p>
+<script src="notice.js"></script>
+<script src="reader.js"></script>
+<script src="work.js"></script>
+<script src="data/library.js"></script>
+<script src="data/user.js"></script>
+<script src="data/topics.js"></script>
+<script src="data/exercises.js"></script>
+<script src="bench.js"></script>
+<script src="data/facts.js"></script>
+<script src="magic.js"></script>
+<script src="spirit.js"></script>
+<script type="module" src="shelves.js"></script>
+</body>
+</html>

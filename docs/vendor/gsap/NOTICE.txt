@@ -1,0 +1,1 @@
+GSAP 3.13.0, https://gsap.com, copyright GreenSock. Used under its standard no-charge licence: https://gsap.com/standard-license. It is not covered by the MIT licence of this project.

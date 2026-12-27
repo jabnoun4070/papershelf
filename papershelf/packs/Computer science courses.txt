@@ -1,0 +1,17 @@
+# Computer science courses
+Only for: Course, Exercises and exams, Slides, Book, Document
+
+## Course topic
+Databases: base de données, relational database, modèle relationnel, SQL, relational algebra, algèbre relationnelle
+NoSQL: NoSQL, MongoDB, Cassandra, Neo4j, Redis, CouchDB
+C and C++: C++, langage C, C programming, pointeur
+Java and objects: Java, programmation orientée objet, object-oriented programming, héritage
+Python: Python
+Web development: HTML, CSS, JavaScript, PHP, web development, développement web
+Algorithms: algorithmique, sorting algorithm, data structure, structure de données, dynamic programming, complexité
+Programming paradigms: programming paradigm, paradigme, functional programming, programmation fonctionnelle, logic programming, Prolog, Haskell
+Networks: computer network, réseau informatique, TCP, routage, routing protocol
+Operating systems: operating system, système d'exploitation, ordonnancement, Linux, Unix
+Simulation: discrete event simulation, simulation à événements discrets, queueing theory, file d'attente, modélisation et simulation
+Software engineering: software engineering, génie logiciel, UML, design pattern, version control, Git
+Security: cryptography, cryptographie, cybersecurity, sécurité informatique, encryption

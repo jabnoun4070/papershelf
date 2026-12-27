@@ -1,0 +1,1013 @@
+"""Small local web server for the library."""
+from __future__ import annotations
+
+import json
+import multiprocessing
+import os
+import re
+import shutil
+import subprocess
+import sys
+import threading
+import time
+import traceback
+import urllib.parse
+from concurrent.futures import ProcessPoolExecutor
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+import pypdfium2 as pdfium
+
+from . import __version__, bundles, cutout, disk, eyes, fixes, formulas, geometry, keeper, living, meaning, moves, order, phone, power, report, sheet, sheets, spells, spirit, stage, studio, update, vault
+from .gate import CLOSED as gate_closed
+from .gate import Gate
+from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
+from .search import Index
+from .topics import save_pack
+
+ALLOWED = {"tags", "status", "star", "note", "title", "authors", "year", "keywords", "venue", "subject", "kind", "opens", "last", "page", "until"}
+MAX_FILE = 800_000_000
+PAGE = re.compile(r"^/papers/([0-9a-f]{12})/pages/(\d{1,5})\.webp$")
+LOCK = threading.Lock()                         # pdfium is not thread-safe
+
+
+def _make_latex(out, pid, target):
+    """Runs in its own process, so that the library stays quick and a broken PDF cannot stop it."""
+    from .latex import export_latex
+    folder = Path(out) / "papers" / pid
+    raw = (Path(out) / "data" / "library.js").read_text(encoding="utf-8")
+    meta = next(m for m in json.loads(raw[raw.index("=") + 1:-1])["papers"] if m["id"] == pid)
+    own = read_json(Path(out) / "user.json", {}).get(pid, {})
+    meta.update({k: v for k, v in own.items() if k in ("title", "authors", "year", "kind") and v})
+    mine = fixes.of(Path(out), pid)
+    meta["items"] = [i for i in mine if i["kind"] in ("figure", "table")]
+    meta["formulas"] = [i for i in mine if i["kind"] == "equation" and i.get("latex")]
+    step = folder / "latex.step"
+    info = export_latex(paper_file(Path(out), pid), meta, read_json(folder / "refs.json", []), Path(target), lambda t: step.write_text(t, encoding="utf-8"))
+    write_json(folder / "latex.json", info)
+    step.unlink(missing_ok=True)
+
+
+class Exports:
+    """LaTeX exports, made one at a time and kept until the PDF changes."""
+
+    def __init__(self, out):
+        self.out, self.jobs, self.one = out, {}, threading.Lock()
+
+    def state(self, pid):
+        folder = self.out / "papers" / pid
+        if pid in self.jobs:
+            j = self.jobs[pid]
+            if j["state"] == "busy":
+                try:
+                    return {**j, "step": (folder / "latex.step").read_text(encoding="utf-8")}
+                except OSError:
+                    pass
+            return j
+        info = read_json(folder / "latex.json", None)
+        return {"state": "ready", "info": info} if info and (folder / "latex.zip").exists() else {"state": "none"}
+
+    def start(self, pid):
+        if self.jobs.get(pid, {}).get("state") == "busy":
+            return
+        self.jobs[pid] = {"state": "busy", "step": "Waiting"}
+        threading.Thread(target=self._run, args=(pid,), daemon=True).start()
+
+    def _run(self, pid):
+        with self.one:
+            try:
+                with ProcessPoolExecutor(1, mp_context=multiprocessing.get_context("spawn")) as pool:
+                    pool.submit(_make_latex, str(self.out), pid, str(self.out / "papers" / pid / "latex.zip")).result()
+                self.jobs.pop(pid)
+            except ValueError as e:
+                self.jobs[pid] = {"state": "failed", "error": str(e)}
+            except Exception as e:
+                self.jobs[pid] = {"state": "failed", "error": f"The export stopped ({type(e).__name__}). The library is unchanged."}
+
+
+WORK = keeper.Work()
+SPELLS = {n: getattr(spells, n) for n in ("wish", "fuse", "report", "duel", "page", "slides", "poster", "restore", "cuts", "split", "repair", "booklet", "lock", "ink", "xray", "scrub", "match", "dossier", "expenses", "total",
+                                          "expense_file", "calendar", "harvest", "cards", "deck", "labels", "yearbook", "template")} | {n: getattr(stage, n) for n in ("museum", "site", "readme")}
+
+
+def clean_file_name(name: str) -> str:
+    return re.sub(r'[\x00-\x1f<>:"/\\|?*]', " ", Path(name.replace("\\", "/")).name).strip(". ")
+
+
+def save_file(watcher, name: str, size: int, stream) -> str:
+    """Save a sent file in the reader's folder. Nothing is ever replaced."""
+    kind = Path(name).suffix.lower()
+    folder, stem = watcher.folder, (name[:-len(kind)] if kind else name)[:120] or "document"
+    part = folder / f".adding-{threading.get_ident()}.part"
+    try:
+        with open(part, "wb") as f:
+            left = size
+            while left > 0:
+                chunk = stream.read(min(left, 1 << 20))
+                if not chunk:
+                    raise ConnectionError
+                left -= len(chunk)
+                f.write(chunk)
+        with LOCK:
+            target, n = folder / f"{stem}{kind}", 2
+            while target.exists():
+                target, n = folder / f"{stem} ({n}){kind}", n + 1
+            part.rename(target)
+    finally:
+        part.unlink(missing_ok=True)
+    watcher.wake.set()
+    return target.name
+
+
+class Handler(SimpleHTTPRequestHandler):
+    def __init__(self, *a, out: Path, user: Path, watcher=None, exports=None, **k):
+        self.out, self.user, self.watcher, self.exports = out, user, watcher, exports
+        super().__init__(*a, directory=str(out), **k)
+
+    def _own(self) -> bool:
+        return self.server.gate.own(self.headers, self.command in ("GET", "HEAD"), self.server.server_address[1])
+
+    def log_message(self, *a):
+        pass
+
+    def end_headers(self):
+        path = self.path.split("?")[0]
+        self.send_header("Cache-Control", "max-age=86400" if path.endswith((".webp", ".woff2")) and not path.startswith("/preview/") else "no-cache")
+        self.send_header("X-Content-Type-Options", "nosniff")
+        self.send_header("Referrer-Policy", "no-referrer")
+        if path == "/" or path.endswith(".html"):
+            self.send_header("Content-Security-Policy", self.server.gate.rule)
+        super().end_headers()
+
+    def _send(self, code, body: bytes, kind="application/json", more=None):
+        self.send_response(code)
+        for k, v in (more or {}).items():
+            self.send_header(k, v)
+        self.send_header("Content-Type", kind)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                self.wfile.write(body)
+            except ConnectionError:             # the page was closed before the answer arrived
+                self.close_connection = True
+
+    def do_GET(self):
+        path, _, query = self.path.partition("?")
+        if not self._own():
+            return self._send(403, b"{}")
+        gate = self.server.gate
+        if path == "/api/where":                # so that a second start finds the library that is open
+            return self._json({"library": str(self.out), "version": __version__})
+        if path.startswith("/enter/"):
+            got = gate.enter(path)
+            if got:
+                return self._send(303, b"", "text/plain", {"Location": got[0], "Set-Cookie": got[1]})
+            if gate.knows(self.headers):        # an old ticket in a window that already has the key
+                return self._send(303, b"", "text/plain", {"Location": "/"})
+        if not gate.knows(self.headers):
+            return self._send(401, gate_closed, "text/html; charset=utf-8") if path == "/" or path.startswith("/enter/") or path.endswith(".html") else self._send(401, b'{"error":"This window has no key. Open Papershelf from its icon."}')
+        ask = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
+        if path == "/api/names":
+            return self._json(self._names(ask))
+        if path == "/api/disk":
+            return self._json(self._disk_state())
+        if path == "/api/folder":
+            return self._folder(ask.get("path", ""))
+        if path == "/api/space":
+            return self._json({**self.server.disk.space(ask.get("path", "")), "state": self.server.disk.state})
+        if path == "/api/heavy":
+            return self._json({"rows": self._titles(self.server.disk.heavy())})
+        if path == "/api/twins":
+            return self._json(read_json(self.out / "twins.json", {"at": 0, "rows": []}))
+        if path == "/api/journal":
+            return self._json({"list": self.server.hands.journal()})
+        if path == "/api/state":
+            return self._json({**self.watcher.state, "phone": self.server.phones.news} if self.watcher else {"version": 0, "busy": False})
+        if path == "/api/search":
+            q = urllib.parse.parse_qs(query).get("q", [""])[0][:300]
+            with Index(self.out) as ix:
+                rows = ix.find(q)
+                exact = [r for r in rows if not r.get("some")]
+                more = ix.meaning(q, {r["id"] for r in exact}, self.out)
+                return self._json(exact + more if more or exact else rows)
+        if path == "/api/shelves":
+            return self._json(self.server.living.look(ask["say"][:200]) if ask.get("say") else {"shelves": self.server.living.all()})
+        if path == "/api/work":
+            return self._json(WORK.state)
+        if path == "/api/spirit":
+            return self._json(self.server.spirit.about("wide" in ask))
+        if path == "/api/eyes":
+            return self._json(eyes.state())
+        if path == "/api/equations":
+            return self._json(eyes.state())
+        if path == "/api/places":
+            room = spells.Room(self.out)
+            return self._json({"tidy": keeper.tidy_place(room), "disks": keeper.disks(), "health": read_json(self.out / "health.json", None)})
+        if path == "/api/power":
+            return self._json(power.about())
+        if path == "/api/care":
+            return self._json(self._care_state())
+        if path.startswith("/copies/"):
+            name = urllib.parse.unquote(path[8:])
+            p = self.out / vault.PLACE / name
+            return self._file(p) if vault.NAME.match(name) and p.is_file() else self._send(404, b"{}")
+        if path == "/api/phone":
+            return self._json(self.server.phones.state())
+        if path.startswith("/made/"):           # always a download, never a page inside the library
+            p = self.out / "made" / Path(urllib.parse.unquote(path[6:])).name
+            return self._file(p) if p.is_file() else self._send(404, b"{}")
+        m = re.match(r"^/api/latex/([0-9a-f]{12})$", path)
+        if m:
+            return self._json(self.exports.state(m[1]))
+        m = re.match(r"^/latex/([0-9a-f]{12})$", path)
+        if m:
+            f = self.out / "papers" / m[1] / "latex.zip"
+            if not f.exists():
+                return self._send(404, b"{}")
+            name = re.sub(r"[^a-z0-9-]", "", read_json(f.with_suffix(".json"), {}).get("name", "")) or "document"
+            return self._send(200, f.read_bytes(), "application/zip", {"Content-Disposition": f'attachment; filename="{name}-latex.zip"'})
+        if path == "/data/user.js":
+            data = json.dumps(read_json(self.user, {}), ensure_ascii=False).replace("<", "\\u003c")
+            mine = json.dumps(fixes.everything(self.out), ensure_ascii=False).replace("<", "\\u003c")
+            return self._send(200, f"window.USER={data};window.FIXED={mine};window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
+        m = PAGE.match(path)
+        if m:
+            with LOCK:
+                if not render_page(self.out, m[1], int(m[2])):
+                    return self._send(404, b"{}")
+        m = re.match(r"^/papers/([0-9a-f]{12})/big/(\d{1,5})\.webp$", path)
+        if m:                                   # the same page, sharp enough for the largest size of the reader
+            with LOCK:
+                if not render_page(self.out, m[1], int(m[2]), 2600, 78, "big"):
+                    return self._send(404, b"{}")
+        m = re.match(r"^/papers/([0-9a-f]{12})/cut/([\w.]+)$", path)
+        if m:                                   # any part of a page, cut when it is first asked for
+            with LOCK:
+                if not fixes.cut(self.out, m[1], m[2]):
+                    return self._send(404, b"{}")
+        m = re.match(r"^/papers/([0-9a-f]{12})/ex/(\d{1,4})\.webp$", path)
+        if m:
+            with LOCK:
+                if not strip(self.out, m[1], int(m[2])):
+                    return self._send(404, b"{}")
+        m = re.match(r"^/api/exercise/([0-9a-f]{12}):(\d{1,4})$", path)
+        if m:
+            return self._exercise(m[1], int(m[2]))
+        m = re.match(r"^/preview/(\d{1,3})\.webp$", path)
+        if m:
+            f = self.out / "bench" / f"{m[1]}.webp"
+            return self._send(200, f.read_bytes(), "image/webp") if f.exists() else self._send(404, b"{}")
+        m = re.match(r"^/pdf/([0-9a-f]{12})$", path)
+        if m:
+            p = paper_file(self.out, m[1])
+            return self._send(200, p.read_bytes(), "application/pdf") if p else self._send(404, b"{}")
+        m = re.match(r"^/original/([0-9a-f]{12})$", path)
+        if m:                                   # always as a download: a saved page must not run inside the library
+            p = original(self.out, m[1])
+            if not p:
+                return self._send(404, b"{}")
+            return self._file(p)
+        if not gate.file(path):
+            return self._send(404, b"{}")
+        return super().do_HEAD() if self.command == "HEAD" else super().do_GET()
+
+    def do_HEAD(self):
+        return self.do_GET()
+
+    def _json(self, data, code=200):
+        return self._send(code, json.dumps(data, ensure_ascii=False).encode(), "application/json; charset=utf-8")
+
+    def _file(self, p):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(p.stat().st_size))
+        self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + urllib.parse.quote(p.name))
+        self.end_headers()
+        if self.command != "HEAD":
+            try:
+                with open(p, "rb") as f:
+                    shutil.copyfileobj(f, self.wfile, 1 << 20)
+            except ConnectionError:
+                self.close_connection = True
+
+    def _show(self, pid):
+        """Open the folder of a file on this computer. The file itself is not started."""
+        whole = read_json(self.out / "source.json", {}).get("inner", {}).get(str(pid), {}).get("folder")
+        if whole and os.path.isdir(whole):
+            return self._reveal(Path(whole))
+        p = original(self.out, pid) if re.fullmatch(r"[0-9a-f]{12}", str(pid)) else None
+        if not p:
+            return self._json({"error": "The file was not found in your folder."}, 404)
+        try:
+            if sys.platform == "win32":
+                subprocess.Popen(["explorer", "/select,", str(p)])
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(p)])
+            else:
+                subprocess.Popen(["xdg-open", str(p.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return self._json({"error": f"The folder could not be opened. The file is here: {p}"}, 500)
+        return self._json({"ok": True})
+
+    def _add(self):
+        """Save a dropped file in the library's own folder. Nothing is ever replaced."""
+        name = urllib.parse.unquote(self.headers.get("X-Name") or "")
+        name = clean_file_name(name)
+        size = int(self.headers.get("Content-Length") or 0)
+        if not self.watcher or not name or name.lower().endswith(SKIP_ENDS) or not 0 < size <= MAX_FILE:
+            self.close_connection = True
+            return self._json({"error": f"{name or 'This file'} is empty, temporary or too large."}, 400)
+        try:
+            done = save_file(self.watcher, name, size, self.rfile)
+        except OSError:
+            self.close_connection = True
+            return self._json({"error": f"{name} could not be saved in the folder."}, 500)
+        return self._json({"ok": True, "name": done})
+
+    def _latex(self, pid):
+        if not re.fullmatch(r"[0-9a-f]{12}", pid) or not paper_file(self.out, pid):
+            return self._json({"error": "The PDF of this document was not found."}, 404)
+        self.exports.start(pid)
+        return self._json(self.exports.state(pid))
+
+    def _exercise(self, pid, i):
+        """The text of one exercise, ready to be changed."""
+        from .exercises import editable
+        e = next((e for e in read_json(self.out / "papers" / pid / "exercises.json", {"items": []})["items"] if e["i"] == i), None)
+        src = paper_file(self.out, pid)
+        if not e or not src:
+            return self._json({"error": "This exercise was not found."}, 404)
+        with LOCK, pdfium.PdfDocument(str(src)) as pdf:
+            return self._json({"text": editable(pdf, e["seg"])})
+
+    def _bind(self, d):
+        """Make the sheet. A preview is only shown; the final one is added to the reader's folder."""
+        head, items, preview = d.get("head"), d.get("items"), d.get("preview") is True
+        if not isinstance(head, dict) or not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
+            return self._json({"error": "The request could not be read."}, 400)
+        try:
+            with LOCK:
+                if preview:
+                    bench = self.out / "bench"
+                    bench.mkdir(exist_ok=True)
+                    r = bind(self.out, head, items, bench / "preview.pdf")
+                    with pdfium.PdfDocument(str(bench / "preview.pdf")) as pdf:
+                        for n in range(min(len(pdf), 40)):
+                            pdf[n].render(scale=1.75).to_pil().convert("RGB").save(bench / f"{n + 1}.webp", quality=80, method=2)
+                    return self._json(r)
+                if not self.watcher or not self.watcher.folder.is_dir():
+                    return self._json({"error": "Your PDF folder was not found, so the new book has no place to go."}, 409)
+                folder = self.watcher.folder / "Bindery"
+                folder.mkdir(exist_ok=True)
+                name = re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*]', " ", str(head.get("title") or "Exercices"))).strip(". ")[:90] or "Exercices"
+                target, n = folder / f"{name}.pdf", 2
+                while target.exists():
+                    target, n = folder / f"{name} ({n}).pdf", n + 1
+                r = bind(self.out, head, items, target)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except OSError:
+            return self._json({"error": "The new book could not be saved in your folder."}, 500)
+        self.watcher.wake.set()
+        return self._json({**r, "file": target.relative_to(self.watcher.folder).as_posix()})
+
+    def _spell(self, d):
+        fn = SPELLS.get(d.get("spell"))
+        if not fn:
+            return self._json({"error": "This spell is unknown."}, 404)
+        try:
+            with LOCK:
+                r = fn(spells.Room(self.out), d)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except KeyError:
+            return self._json({"error": "The request is incomplete."}, 400)
+        except Exception as e:
+            traceback.print_exc()
+            return self._json({"error": f"The spell failed ({type(e).__name__}). Your files are unchanged."}, 500)
+        if r.get("shelf") and self.watcher:
+            self.watcher.wake.set()
+        return self._json(r)
+
+    # ------------------------------------------------------------ files of the computer
+
+    def _own_folders(self):
+        src = read_json(self.out / "source.json", {})
+        return [src["folder"]] * bool(src.get("folder")) + other_folders(self.out)
+
+    def _disk_state(self):
+        d = self.server.disk
+        return {**d.state, "library": self._own_folders(), "personal": disk.personal(), "choices": disk.roots(), "desk": self.server.desk.state() if self.server.desk else None}
+
+    def _titles(self, rows):
+        """What the library knows about these files."""
+        books = self._books()
+        for r in rows:
+            m = books.get(str(Path(r["dir"]) / r["name"]))
+            if m:
+                r["id"], r["title"] = m["id"], m["title"] if not m.get("private") else ""
+        return rows
+
+    def _books(self):
+        """The book of each file. Kept until the library changes."""
+        f = self.out / "data" / "library.js"
+        mark = f.stat().st_mtime_ns if f.exists() else 0
+        if self.server.books[0] != mark:
+            self.server.books = (mark, order.book_of(spells.Room(self.out)))
+        return self.server.books[1]
+
+    def _names(self, ask):
+        q, d = ask.get("q", "")[:200], self.server.disk
+        got = d.find(q, min(400, int(ask.get("limit") or 60)), ask.get("in", ""), None, meaning.names(d.ask(q)["words"], self.out) if ask.get("wide") != "0" else None)
+        self._titles(got["rows"])
+        return got
+
+    def _folder(self, path):
+        """One folder as it is now, with what the library knows about its files."""
+        hands = self.server.hands
+        try:
+            top = Path(path) if hands._is_root(path) else hands.check(path)
+            if not top.is_dir():
+                raise moves.Refused("This folder is not there any more.")
+            rows, folders = [], []
+            with os.scandir(top) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            if not disk.closed(e.name, e):
+                                folders.append(e.name)
+                        elif not e.name.startswith((".", "~$")):
+                            s = e.stat()
+                            rows.append(self.server.disk._row(e.name, str(top), s.st_size, int(s.st_mtime), 0))
+                    except OSError:
+                        continue
+        except (moves.Refused, OSError) as e:
+            return self._json({"error": str(e) if isinstance(e, moves.Refused) else "This folder cannot be opened."}, 400)
+        sums = {f["name"]: f for f in self.server.disk.space(str(top))["folders"]}
+        root = hands._is_root(str(top))
+        return self._json({"path": str(top), "up": "" if root else str(top.parent), "folders": [{"name": f, "size": sums.get(f, {}).get("size"), "n": sums.get(f, {}).get("n")} for f in sorted(folders, key=str.lower)], "files": self._titles(sorted(rows, key=lambda r: r["name"].lower()))})
+
+    def _files(self, d):
+        """Move, rename, delete, a new folder, undo, open. The reader pressed the button; nothing here starts by itself."""
+        hands, dk, do = self.server.hands, self.server.disk, d.get("do")
+        try:
+            if do == "move":
+                e = hands.move(d["paths"], d["to"])
+            elif do == "spread":
+                e = hands.spread(d["pairs"])
+            elif do == "rename":
+                e = hands.rename(d["path"], d["name"])
+            elif do == "delete":
+                e = hands.delete(d["paths"])
+            elif do == "folder":
+                e = hands.folder(d["path"], d["name"])
+            elif do == "undo":
+                e = hands.undo(d["id"])
+            elif do == "open":
+                moves.open_file(hands.check(d["path"]))
+                return self._json({"ok": True})
+            elif do == "show":
+                return self._reveal(hands.check(d["path"]))
+            elif do == "plan":
+                top = d["path"] if hands._is_root(d["path"]) else str(hands.check(d["path"]))
+                return self._json({"rows": order.plan(spells.Room(self.out), top)})
+            elif do == "twins":
+                WORK.start(self._twins)
+                return self._json(WORK.state)
+            elif do == "disk":
+                if d.get("on"):
+                    ok = {os.path.normcase(r) for r in disk.roots()}
+                    where = [r for r in d.get("roots") or [] if isinstance(r, str) and os.path.normcase(r) in ok] or None
+                    dk.start(where)
+                else:
+                    dk.off_switch()
+                return self._json(self._disk_state())
+            elif do == "folders":
+                return self._more(d)
+            elif do == "packs":
+                return self._json({"rows": [{**p, "ends": [e for e, _ in p.get("ends", [])]} for p in read_json(self.out / "packs.json", [])], "opened": read_json(self.out / "folders.json", {}).get("opened", [])})
+            elif do == "rule":                  # open a folder that was taken as one thing, or leave another one out
+                bundles.set_rule(self.out, str(hands.check(d["path"])), d["how"])
+                if self.watcher:
+                    self.watcher.seen = None
+                    self.watcher.moved = True
+                    self.watcher.wake.set()
+                return self._json({"ok": True})
+            elif do == "desk" and self.server.desk:
+                from . import desk
+                if "startup" in d:
+                    desk.startup(bool(d["startup"]))
+                if d.get("icon") and not desk.shortcut():
+                    raise ValueError("Windows did not let the shortcut be made.")
+                if d.get("browser"):            # another browser than the one of the window needs its own key
+                    self.server.desk.browse()
+                if d.get("quit"):
+                    threading.Timer(.4, self.server.desk.quit).start()
+                return self._json({"desk": self.server.desk.state()})
+            else:
+                return self._json({"error": "The request could not be read."}, 400)
+        except moves.Refused as e:
+            return self._json({"error": str(e)}, 400)
+        except (KeyError, TypeError, AttributeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except OSError as e:
+            return self._json({"error": moves._why(e)}, 409)
+        seen = set()                            # the names follow at once
+        for s in e["steps"]:
+            for k in ("from", "to"):
+                if s.get(k):
+                    seen.add(str(Path(s[k]).parent))
+                    if s[k] in dk.places or os.path.normcase(s[k]) in dk.places:
+                        dk.forget(s[k])
+        if dk.state["on"]:
+            dk.touch(*seen)
+        if self.watcher:
+            self.watcher.wake.set()
+        return self._json(e)
+
+    def _form(self, d):
+        from . import forms
+        try:
+            if d.get("do") == "me":
+                forms.keep(self.out, d["facts"])
+                return self._json({"facts": forms.me(self.out)["facts"]})
+            pid = d["id"]
+            if not re.fullmatch(r"[0-9a-f]{12}", pid):
+                raise ValueError("The request could not be read.")
+            if d.get("do") != "fill":
+                return self._json(forms.look(self.out, pid))
+            room = spells.Room(self.out)
+            m = room.get(pid)
+            p = room.shelve(f"{m['title'][:70]}, filled in.pdf", "form", [pid], folder="Filled forms")
+            n = forms.fill(self.out, pid, d["places"], p)
+        except (ValueError, KeyError, TypeError) as e:
+            return self._json({"error": str(e) if type(e) is ValueError else "The request could not be read."}, 400)
+        if self.watcher:
+            self.watcher.wake.set()
+        return self._json({"n": n, "path": str(p), "name": p.name})
+
+    def _studio(self, d):
+        """Photos: a page rebuilt, a sheet of exercises, and their PDF."""
+        do, out, made = d.get("do"), self.out, None
+        try:
+            if do == "eyes":
+                WORK.start(eyes.fetch)
+            elif do == "rebuild":
+                studio.place(out, d["id"], 1)
+                WORK.start(studio.rebuild, out, d["id"], d.get("page", 1))
+            elif do == "page":
+                return self._json(studio.load(out, d["id"], d.get("page", 1)))
+            elif do == "keep":
+                studio.keep(out, d["id"], d["page"], d["model"])
+            elif do == "print":
+                made = studio.print_pages(out, d["id"], d.get("page", 1), d.get("notes", True), d.get("clean", False))
+            elif do == "sheets":
+                return self._json({"rows": sheet.kept(out)})
+            elif do == "sheet":
+                return self._json(sheet.load(out, d["sid"]))
+            elif do == "keepsheet":
+                return self._json({"id": sheet.save(out, d["sheet"])})
+            elif do == "dropsheet":
+                sheet.drop(out, d["sid"])
+            elif do == "gather":
+                ids = [i for i in d["ids"] if studio.KEY.fullmatch(str(i))][:60]
+                if not ids:
+                    raise ValueError("Choose the pictures first.")
+                studio._need()
+                if WORK.state.get("busy"):
+                    raise ValueError("Another task is still running. Wait until it is done.")
+                sid = d.get("sid") or sheet.save(out, {"head": d.get("head") or {}, "look": {}, "items": []})
+                WORK.start(studio.gather, out, ids, sid)
+                return self._json({"id": sid})
+            elif do == "clear":
+                im = cutout.clear(cutout.opened(str(d["src"])), float(d.get("strength", .3)))
+                if not im:
+                    raise ValueError("Nothing would be left of this picture. Try with less strength.")
+                return self._json({"src": cutout.url(im)})
+            elif do == "figure":
+                return self._json({"figure": geometry.propose(str(d["text"])[:8000], bool(d.get("whole")))})
+            elif do == "printsheet":
+                made = studio.print_sheet(out, d["sid"])
+            elif do in ("answers", "versions"):
+                sheet.load(out, d["sid"])
+                WORK.start(sheet.fill, out, d["sid"]) if do == "answers" else WORK.start(sheet.versions, out, d["sid"], int(d.get("n") or 2), d.get("order") is not False, d.get("numbers") is not False)
+            elif do == "again":
+                return self._json({"item": sheet.again(out, d["sid"], d["i"], d.get("how"))})
+            elif do in ("printall", "printkey"):
+                files = studio.print_all(out, d["sid"]) if do == "printall" else [studio.print_key(out, d["sid"])]
+                if self.watcher:
+                    self.watcher.wake.set()
+                return self._json({"files": [{"path": str(p), "name": p.name} for p in files]})
+            elif do == "tex":
+                name, raw = studio.tex(out, d["sid"])
+                (out / "made").mkdir(exist_ok=True)
+                (out / "made" / name).write_bytes(raw)
+                return self._json({"file": name, "size": len(raw)})
+            else:
+                raise ValueError("The request could not be read.")
+        except (ValueError, KeyError, TypeError, IndexError) as e:
+            return self._json({"error": str(e) if type(e) is ValueError else "The request could not be read."}, 400)
+        if made and self.watcher:
+            self.watcher.wake.set()
+        return self._json({"path": str(made), "name": made.name} if made else WORK.state)
+
+    def _spirit(self, d):
+        """The spirit of the library: her mind, her sleep, and what she answers, word by word."""
+        sp, do = self.server.spirit, d.get("do")
+        try:
+            if do == "ask":
+                return self._speak(d)
+            if do == "get":
+                WORK.start(sp.fetch, str(d.get("mind")))
+                return self._json(WORK.state)
+            if do == "forget":
+                sp.forget(d["mind"])
+            elif do == "use":
+                sp.sleep()
+                sp.keep(**{k: str(d.get(k) or "")[:200] for k in ("mind", "ollama")}, own="")
+            elif do == "wake":
+                sp.wake()
+            elif do == "sleep":
+                sp.sleep()
+            elif do == "name":
+                sp.keep(name=str(d["name"]).strip()[:24])
+            elif do == "fix":
+                sp.wake()
+                return self._json({"text": spirit.correct(sp, str(d["text"]))})
+            else:
+                raise ValueError("The request could not be read.")
+        except (ValueError, KeyError, StopIteration) as e:
+            return self._json({"error": str(e) if type(e) is ValueError else "The request could not be read."}, 400)
+        return self._json(sp.about(True))
+
+    def _speak(self, d):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/x-ndjson; charset=utf-8")
+        self.send_header("X-Accel-Buffering", "no")
+        self.end_headers()
+        self.close_connection = True
+
+        def put(row):
+            self.wfile.write(json.dumps(row, ensure_ascii=False).encode() + b"\n")
+            self.wfile.flush()
+        try:
+            if spirit.understand(str(d.get("text") or "")) is None or self.server.spirit.choice() and self.server.spirit.state == "asleep":
+                put({"act": "waking"})
+            for row in spirit.respond(self.server.spirit, self.out, d):
+                put(row)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            return
+        except ValueError as e:
+            put({"error": str(e)})
+        except Exception as e:
+            traceback.print_exc()
+            put({"error": f"She stumbled ({type(e).__name__}). Ask again."})
+        put({"end": True})
+
+    def _twins(self, step):
+        rows = self.server.disk.twins(step)
+        write_json(self.out / "twins.json", {"at": int(time.time()), "rows": rows[:1500]})
+        n = sum(g["size"] * (len(g["paths"]) - 1) for g in rows)
+        return f"{len(rows)} groups of equal files, {n // 1_000_000:,} MB could be freed."
+
+    def _more(self, d):
+        """Folders the library reads beside the main one."""
+        if not self.watcher:
+            raise moves.Refused("Start the library with its folder first.")
+        now, want = other_folders(self.out), []
+        for f in d["more"]:
+            p = Path(str(f)).expanduser()
+            if not p.is_absolute() or not p.is_dir():
+                raise moves.Refused(f"This folder was not found: {f}")
+            p = p.resolve()
+            low = [x.lower() for x in p.parts[1:]]
+            if len(p.parts) < 2 or any(x in disk.NEVER for x in low) or p == self.out or self.out in p.parents:
+                raise moves.Refused("Choose a folder of your own files. A whole disk, Windows and programs are not read.")
+            want.append(str(p))
+        want = [p for p in dict.fromkeys(want) if not any(Path(o) in Path(p).parents for o in want)]
+        if want != now:
+            self.watcher.folders(want)
+        return self._json({**self._disk_state(), "library": [str(self.watcher.folder), *want]})
+
+    def _reveal(self, p):
+        try:
+            if sys.platform == "win32":
+                subprocess.Popen(f'explorer /select,"{p}"')
+            elif sys.platform == "darwin":
+                subprocess.Popen(["open", "-R", str(p)])
+            else:
+                subprocess.Popen(["xdg-open", str(p.parent)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        except OSError:
+            return self._json({"error": f"The folder could not be opened. The file is here: {p}"}, 500)
+        return self._json({"ok": True})
+
+    def _piece(self, d):
+        """The workbench: borders, cells, words and equations of one piece of a page."""
+        pid, do = str(d.get("id")), d.get("do")
+        if not re.fullmatch(r"[0-9a-f]{12}", pid) or not (self.out / "papers" / pid / "meta.json").exists():
+            return self._json({"error": "This file is no longer in the library."}, 404)
+        name = d.get("key")
+        if name is not None and not isinstance(name, str):
+            return self._json({"error": "The request could not be read."}, 400)
+        try:
+            with LOCK:
+                if do == "save":
+                    r = fixes.save(self.out, pid, name, d["change"])
+                elif do == "forget":
+                    r = fixes.forget(self.out, pid, name)
+                elif do == "cells":
+                    return self._json(fixes.read(self.out, pid, d["page"], d["box"], d.get("cols"), self._lang()))
+                elif do == "words":
+                    return self._json({"text": fixes.words(self.out, pid, d["page"], d["box"], int(d.get("turn") or 0))})
+                elif do == "alike":
+                    return self._json({"files": fixes.alike(self.out, pid, name, spells.Room(self.out).all)})
+                elif do == "spread":
+                    return self._json({"done": fixes.copy_to(self.out, pid, name, d["to"]), "fixed": fixes.everything(self.out)})
+                elif do == "same":
+                    return self._json({"found": self._same(pid, d)})
+                elif do == "excel":
+                    return self._json({"file": sheets.workbook(self.out, pid, d)})
+                elif do == "latex":
+                    return self._json(formulas.read(self.out, pid, d["page"], d["box"]))
+                else:
+                    return self._json({"error": "The request could not be read."}, 400)
+                with Index(self.out) as ix:
+                    ix.again(pid, read_json(self.user, {}).get(pid, {}), fixes.spoken(self.out).get(pid, ""))
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except Exception as e:
+            traceback.print_exc()
+            return self._json({"error": f"It could not be done ({type(e).__name__}). Your files are unchanged."}, 500)
+        return self._json(r)
+
+    def _lang(self):
+        return read_json(self.out / "source.json", {}).get("settings", {}).get("lang") or "eng+fra"
+
+    def _same(self, pid, d):
+        from PIL import Image
+
+        from .looks import look, same
+        room = spells.Room(self.out)
+        n = d.get("index")
+        if d.get("box"):
+            f = fixes.cut(self.out, pid, fixes.cut_name(d["page"], d["box"]))
+            if not f:
+                raise ValueError("The picture could not be cut.")
+            with Image.open(f) as im:
+                mine = look(im)
+        else:
+            m = room.get(pid)
+            mine = m["items"][n].get("look") if isinstance(n, int) and n < len(m["items"]) else m.get("sign")
+        if not mine:
+            raise ValueError("This picture has no fingerprint yet.")
+        return [x for x in same(mine, room.all, (pid, n if isinstance(n, int) else None)) if not room.of[x[0]].get("private")]
+
+    def _keep(self, d):
+        try:
+            if d.get("do") == "tidy":
+                keeper._target(spells.Room(self.out), d.get("path"))
+                WORK.start(keeper.tidy, self.out, d.get("path"))
+            elif d.get("do") == "backup":
+                keeper._target(spells.Room(self.out), d.get("path"))
+                WORK.start(keeper.backup, self.out, d.get("path"))
+            elif d.get("do") == "check":
+                WORK.start(keeper.check, self.out)
+            else:
+                return self._json({"error": "The request could not be read."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(WORK.state)
+
+    def _power(self, d):
+        """How hard each part may work."""
+        try:
+            if d.get("do") == "now":            # do not wait for the plug
+                power.now = True
+                if self.watcher:
+                    self.watcher.wake.set()
+            elif d.get("do") == "measure":
+                power.measure()
+            else:
+                power.choose(d.get("part"), d.get("level"))
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(power.about())
+
+    def _care_state(self):
+        return {"copies": vault.copies(self.out), "told": vault.told(self.out), "update": self.server.updates.about(), "place": str(self.out / vault.PLACE)}
+
+    def _care(self, d):
+        """Copies of what the reader wrote, new versions, and the report of a problem."""
+        up, do = self.server.updates, d.get("do")
+        try:
+            if do == "copy":
+                vault.copy(self.out, "yours")
+            elif do == "restore":
+                with LOCK:
+                    before = {*vault.load(self.user, {}), *fixes.load(self.out)}
+                    vault.restore(self.out, str(d["name"]))
+                    user, spoken = vault.load(self.user, {}), fixes.spoken(self.out)
+                    with Index(self.out) as ix:     # the search knows the notes too
+                        for pid in {*before, *user, *fixes.load(self.out)}:
+                            if re.fullmatch(r"[0-9a-f]{12}", pid) and (self.out / "papers" / pid).is_dir():
+                                ix.again(pid, user.get(pid, {}), spoken.get(pid, ""))
+                    write_topics(self.out)
+                if self.watcher:
+                    self.watcher.seen, self.watcher.moved = None, True
+                    self.watcher.wake.set()
+            elif do == "read":                  # the reader saw what was said there
+                vault.told(self.out, True)
+                up.seen()
+            elif do == "report":
+                state = self.watcher.state if self.watcher else {}
+                return self._json({"text": report.build(self.out, d.get("page"), {**state, "up": self.server.up}, "installed" if update.home() else "")})
+            elif do == "look":
+                up.ask()
+            elif do == "weekly":
+                up.weekly(d["on"] is True)
+            elif do == "fetch":
+                WORK.start(up.fetch)
+                return self._json(WORK.state)
+            elif do == "apply":
+                if not self.server.desk:
+                    raise ValueError("Start Papershelf from its icon, then update it.")
+                if WORK.state.get("busy") or self.watcher and self.watcher.state["busy"]:
+                    raise ValueError("The library is still working. Wait until it is done, then update.")
+                return self._json({"version": up.apply(self.server.server_address[1], self.server.desk.quit)})
+            else:
+                raise ValueError("The request could not be read.")
+        except KeyError:
+            return self._json({"error": "The request could not be read."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(self._care_state())
+
+    def _update(self):
+        """An update the reader has as a file."""
+        size = int(self.headers.get("Content-Length") or 0)
+        try:
+            return self._json({"update": self.server.updates.receive(self.rfile, size)})
+        except ValueError as e:
+            self.close_connection = True
+            return self._json({"error": str(e)}, 400)
+
+    def _phone(self, d):
+        """Let a phone in, or send one away. The door itself never shows anything of the library."""
+        ph, do = self.server.phones, d.get("do")
+        try:
+            if do == "code":
+                new = ph.invite(d.get("remember") is not False)
+                return self._json({**ph.state(), **new})
+            if do == "forget":
+                ph.forget(str(d["id"]))
+            elif do == "on":
+                ph.switch(d["on"] is True)
+            elif do == "here":                  # another network than the first time: the reader says it is fine
+                ph.move()
+            elif do == "stop":
+                ph.pair = None
+                ph.live.clear()
+                ph.tend()
+            else:
+                raise ValueError("The request could not be read.")
+        except KeyError:
+            return self._json({"error": "The request could not be read."}, 400)
+        except (ValueError, OSError) as e:
+            return self._json({"error": str(e)}, 409)
+        return self._json(ph.state())
+
+    def _topics(self, d):
+        try:
+            text = d.get("text")
+            if text is not None and not isinstance(text, str) or not isinstance(d.get("file", ""), str):
+                raise ValueError("The pack could not be read.")
+            file = save_pack(self.out, d.get("file", ""), text, d.get("on") if isinstance(d.get("on"), bool) else None, d.get("remove") is True)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        with LOCK:
+            data = write_topics(self.out)
+        return self._json({"file": file, "topics": data})
+
+    def do_POST(self):
+        if not self._own():
+            return self._send(403, b"{}")
+        if not self.server.gate.knows(self.headers):
+            self.close_connection = True
+            return self._send(401, b'{"error":"This window has no key. Open Papershelf from its icon."}')
+        try:
+            return self._post()
+        except vault.Busy as e:
+            return self._json({"error": str(e)}, 409)
+        except OSError as e:
+            if isinstance(e, ConnectionError):
+                raise
+            traceback.print_exc()
+            return self._json({"error": f"Nothing was saved. {moves._why(e)}"}, 500)
+
+    def _post(self):
+        # Browsers do not let another website send these types without asking first.
+        if self.path == "/api/add" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
+            return self._add()
+        if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
+            return self._update()
+        # A JSON content type cannot be sent by a form on another website.
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power") or "application/json" not in (self.headers.get("Content-Type") or ""):
+            return self._send(404, b"{}")
+        size = int(self.headers.get("Content-Length") or 0)
+        if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
+            return self._send(413, b"{}")
+        try:
+            d = json.loads(self.rfile.read(size))
+            if self.path == "/api/latex":
+                return self._latex(d["id"])
+            if self.path == "/api/bind":
+                return self._bind(d)
+            if self.path == "/api/spell":
+                return self._spell(d)
+            if self.path == "/api/keep":
+                return self._keep(d)
+            if self.path == "/api/phone":
+                return self._phone(d)
+            if self.path == "/api/care":
+                return self._care(d)
+            if self.path == "/api/power":
+                return self._power(d)
+            if self.path == "/api/show":
+                return self._show(d.get("id"))
+            if self.path == "/api/files":
+                return self._files(d)
+            if self.path == "/api/form":
+                return self._form(d)
+            if self.path == "/api/studio":
+                return self._studio(d)
+            if self.path == "/api/spirit":
+                return self._spirit(d)
+            if self.path == "/api/shelves":
+                keep = self.server.living
+                return self._json({"shelves": keep.drop(str(d["id"])) if d["do"] == "drop" else keep.keep(d["say"], d.get("name", ""))})
+            if self.path == "/api/equations":
+                try:
+                    WORK.start(eyes.fetch)
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 409)
+                return self._json(WORK.state)
+            if self.path == "/api/piece":
+                return self._piece(d)
+            if self.path == "/api/topics":
+                return self._topics(d)
+            pid, change = d["id"], d["change"]
+            if not re.fullmatch(r"[0-9a-f]{12}", pid) or not isinstance(change, dict) or set(change) - ALLOWED:
+                raise ValueError
+        except (ValueError, KeyError, TypeError):
+            return self._send(400, b"{}")
+        with LOCK:
+            user = vault.load(self.user, {})
+            entry = user.setdefault(pid, {})
+            for k, v in change.items():
+                if v in (None, "", [], False):
+                    entry.pop(k, None)
+                else:
+                    entry[k] = v
+            if not entry:
+                user.pop(pid)
+            vault.save(self.user, user)
+            with Index(self.out) as ix:
+                ix.again(pid, entry, fixes.spoken(self.out).get(pid, ""))
+        return self._send(200, b'{"ok":true}')
+
+
+class Server(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def handle_error(self, request, address):
+        """A window that is closed before its answer arrives is no fault, so it does not fill the log."""
+        if not isinstance(sys.exc_info()[1], ConnectionError):
+            traceback.print_exc()
+
+
+def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=None, key=None) -> ThreadingHTTPServer:
+    out = Path(out).resolve()
+    if not (out / "data" / "library.js").exists():
+        raise SystemExit(f"No library in {out}. Run 'papershelf build' first.")
+    if not (out / "data" / "facts.js").exists():   # an older library: its facts are collected after the start
+        (out / "data" / "facts.js").write_text('window.FACTS={"of":{},"ghosts":[]};', encoding="utf-8")
+    vault.check(out)
+    copy_web(out)  # a library made by an earlier version gets the current pages
+    srv = Server((host, port), partial(Handler, out=out, user=Path(user_file or out / "user.json"), watcher=watcher, exports=Exports(out)))
+    srv.gate, srv.updates, srv.up = Gate(out, key), update.Updates(out), time.time()
+    srv.disk, srv.books = disk.Disk(out), (None, {})
+    srv.disk.wake()
+
+    def allowed():
+        src = read_json(out / "source.json", {})
+        return [f for f in [src.get("folder"), *other_folders(out), *disk.personal(), *(srv.disk.state["roots"] if srv.disk.state["on"] else [])] if f]
+    srv.hands = moves.Hands(out, allowed)
+    srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
+    srv.phones = phone.Phones(out, watcher, WORK)
+    return srv

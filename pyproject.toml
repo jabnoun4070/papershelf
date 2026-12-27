@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "papershelf"
+version = "1.5.0"
+description = "A library with real shelves, built from any messy folder: documents, data, code, pictures and archives."
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Jihed Jabnoun" }]
+requires-python = ">=3.10"
+dependencies = ["pypdfium2>=5", "pikepdf>=9", "pillow>=10", "numpy>=1.26", "reportlab>=4", "openpyxl>=3.1", "sympy>=1.12"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+more = ["pyarrow", "pillow-heif"]
+
+[project.scripts]
+papershelf = "papershelf.cli:main"
+
+[project.urls]
+Homepage = "https://github.com/jabnoun4070/papershelf"
+
+[tool.setuptools]
+packages = ["papershelf"]
+
+[tool.setuptools.package-data]
+papershelf = ["subjects.json", "widths.json", "places.json", "show/*", "fonts/*", "packs/*.txt", "tessdata/*", "words/*", "web/*", "web/fonts/*", "web/types/*", "web/vendor/*", "web/vendor/gsap/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

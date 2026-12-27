@@ -1,0 +1,58 @@
+"""New kinds of books, written by anyone. A plugin is one Python file in the "plugins" folder of the library:
+
+    NAME = "Chess game"
+    ENDS = (".pgn",)
+
+    def read(path, sheet):
+        "Print the book on the sheet, and say what it is."
+        sheet.h("Moves")
+        sheet.p(path.read_text(encoding="utf-8"))
+        return {"title": path.stem, "kind": "Chess", "abstract": "One game."}
+
+Plugins are programs. They are only read from the library's own folder, never from the folder of files."""
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+
+from .sniff import Kind
+
+_loaded: dict = {}
+
+
+def load(out: Path) -> dict:
+    out = Path(out) / "plugins"
+    files = sorted(out.glob("*.py")) if out.is_dir() else []
+    key = (str(out), tuple((f.name, f.stat().st_mtime_ns) for f in files))
+    if _loaded.get("key") == key:
+        return _loaded["of"]
+    of, bad = {}, []
+    for f in files:
+        try:
+            spec = importlib.util.spec_from_file_location(f"papershelf_plugin_{f.stem}", f)
+            m = importlib.util.module_from_spec(spec)
+            spec.loader.exec_module(m)
+            if not callable(m.read) or not all(isinstance(e, str) and e.startswith(".") for e in m.ENDS):
+                raise ValueError("it needs NAME, ENDS and read(path, sheet)")
+            of[f.stem] = m
+        except Exception as e:                  # one bad plugin must not stop the library
+            bad.append(f"{f.name}: {type(e).__name__}: {e}")
+    _loaded.update(key=key, of=of, bad=bad)
+    return of
+
+
+def claim(out: Path, path: Path) -> Kind | None:
+    for n, m in load(out).items():
+        if path.name.lower().endswith(tuple(e.lower() for e in m.ENDS)):
+            return Kind(f"plugin:{n}", str(getattr(m, "NAME", n)), "")
+    return None
+
+
+def make(out: Path, kind: Kind, path: Path, target: Path, name: str) -> dict:
+    from . import editions, press
+    m = load(out)[kind.family.split(":", 1)[1]]
+    s = press.Sheet(editions.clean_name(name), str(getattr(m, "NAME", "")))
+    info = m.read(path, s) or {}
+    s.save(target)
+    return {"title": str(info.get("title") or editions.clean_name(name))[:200], "kind": str(info.get("kind") or getattr(m, "NAME", "Document"))[:40], "abstract": str(info.get("abstract") or "")[:900],
+            "facts": [str(x)[:300] for x in info.get("facts") or []][:12]}

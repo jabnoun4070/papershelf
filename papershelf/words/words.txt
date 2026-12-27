@@ -1,0 +1,252 @@
+# Words that mean the same in English, French and Arabic. One idea on each line: English = French = Arabic.
+# Add your own lines in the file words.txt of your library folder.
+# --- studies
+exam, examination, test = examen, épreuve, partiel, interrogation = امتحان, امتحانات, اختبار, اختبارات
+quiz, midterm, homework, assignment = devoir, devoir surveillé, ds, contrôle continu, devoir maison = فرض, فروض, واجب, فرض مراقبة
+makeup exam, resit, retake = rattrapage, session de rattrapage, session de contrôle = تدارك, دورة التدارك, دورة المراقبة, استدراك
+answer key, solution, correction = corrigé, correction, solution = إصلاح, حل, حلول, تصحيح
+exercise, problem = exercice, travaux dirigés, td = تمرين, تمارين, أشغال مسيرة
+lab, practical work = travaux pratiques, tp, atelier = أشغال تطبيقية, تطبيق, مخبر
+course, lesson, lecture = cours, leçon, séance = درس, دروس, محاضرة, محاضرات, حصة
+chapter = chapitre = فصل, باب
+curriculum, syllabus, program = programme, plan d'étude, plan de cours, maquette = برنامج, منهج, مخطط الدراسة
+mark, grade, score = note, notes, barème, moyenne = عدد, أعداد, علامة, معدل, درجة
+student = étudiant, élève, apprenant = طالب, طلبة, طلاب, تلميذ, تلاميذ
+teacher, professor, lecturer, instructor = enseignant, professeur, formateur, maître = أستاذ, أساتذة, معلم, مدرس, مدرسين
+school = école, établissement scolaire = مدرسة, مدارس
+high school = lycée = معهد, ثانوية
+university, college, faculty = université, faculté, institut, fac = جامعة, جامعات, كلية, معهد عالي
+department = département = قسم, أقسام
+semester, term = semestre, trimestre = سداسي, سداسيات, ثلاثي, فصل دراسي
+academic year, school year = année universitaire, année scolaire = سنة جامعية, السنة الجامعية, سنة دراسية
+timetable, schedule = emploi du temps, horaire, planning = جدول, جدول الأوقات, جداول الأوقات, توقيت
+calendar = calendrier, agenda = روزنامة, رزنامة, تقويم, مواعيد
+holiday, vacation, break, day off = vacances, congé, jour férié, permission = عطلة, عطل, إجازة, راحة
+registration, enrolment, enrollment = inscription, immatriculation = تسجيل, ترسيم, التسجيل
+degree, diploma, certificate = diplôme, certificat, attestation, brevet = شهادة, شهائد, شهادات, دبلوم
+transcript = relevé de notes, bulletin = كشف أعداد, بطاقة أعداد, كشف النقاط
+bachelor, licence = licence = إجازة, ليسانس
+master = master, mastère, magistère = ماجستير, ماستر
+phd, doctorate, doctoral = doctorat, doctorant, thèse = دكتوراه, دكتوراة
+thesis, dissertation = thèse, mémoire = أطروحة, رسالة, مذكرة
+graduation project, final year project, capstone = projet de fin d'études, pfe = مشروع ختم الدروس, مشروع التخرج, تخرج
+graduation = remise des diplômes, fin d'études = تخرج, التخرج, متخرج
+internship, placement, traineeship = stage, stagiaire = تربص, تربصات, تدريب
+training, workshop = formation, atelier, stage = تكوين, تدريب, ورشة, دورة تكوينية
+seminar, conference, talk = séminaire, conférence, colloque, journée d'étude = ندوة, ملتقى, مؤتمر, محاضرة
+scholarship, grant = bourse, bourse d'étude = منحة, منح
+defense, viva = soutenance = مناقشة, مناقشات
+jury, committee, board = jury, commission, comité = لجنة, لجان
+deliberation = délibération = مداولات, مداولة, تداول
+results = résultats, proclamation = نتائج, نتيجة, تصريح بالنتائج
+research = recherche, recherches = بحث, بحوث, أبحاث
+paper, article = article, publication, papier = مقال, مقالة, مقالات, ورقة علمية
+summary, abstract = résumé, synthèse, sommaire = ملخص, خلاصة
+guide, handbook, manual = guide, manuel, mode d'emploi, notice = دليل, أدلة, كتيب
+cheating, fraud = fraude, triche, plagiat = غش, تزوير, انتحال
+absence, absent = absence, absent, assiduité = غياب, غيابات, تغيب
+discipline, sanction = discipline, sanction, conseil de discipline = تأديب, عقوبة, مجلس التأديب
+# --- administration and work
+contract, agreement = contrat, convention, accord = عقد, عقود, اتفاقية, اتفاق
+invoice, bill = facture, factures, note de frais = فاتورة, فواتير
+receipt, proof of payment = reçu, quittance, justificatif = وصل, إيصال, وصولات
+payment, paid = paiement, règlement, payé, versement = دفع, خلاص, سداد, دفعة
+price, cost, amount = prix, coût, montant, tarif = ثمن, سعر, أسعار, تكلفة, مبلغ
+quote, estimate, quotation = devis = تسعيرة, عرض أسعار, تقدير
+purchase order, order = commande, bon de commande = طلبية, أمر شراء, طلب
+delivery, shipping = livraison, bon de livraison, expédition = تسليم, توصيل, شحن
+tax, taxes, vat = impôt, taxe, tva, fiscal = ضريبة, ضرائب, أداء, جباية
+salary, wage, payslip, pay slip = salaire, paie, bulletin de paie, fiche de paie, traitement = راتب, أجر, أجور, مرتب, بطاقة خلاص, جراية
+bank, account = banque, compte, relevé bancaire, rib = بنك, مصرف, حساب, كشف حساب
+loan, credit, debt = prêt, crédit, emprunt, dette = قرض, قروض, دين, ديون
+budget = budget = ميزانية, موازنة
+insurance = assurance = تأمين, ضمان
+social security = sécurité sociale, cnss, cnrps, cnam = ضمان اجتماعي, الضمان الاجتماعي, حيطة اجتماعية
+pension, retirement = retraite, pension = تقاعد, جراية التقاعد
+letter, mail = lettre, courrier = رسالة, رسائل, مراسلة, مكتوب, خطاب
+request, application = demande, candidature, requête = مطلب, مطالب, طلب, ترشح
+complaint, claim = réclamation, plainte = شكوى, تظلم, اعتراض
+form = formulaire, imprimé, fiche = استمارة, مطبوعة, جذاذة
+report = rapport, compte rendu = تقرير, تقارير, محضر
+minutes = procès-verbal, pv, compte rendu = محضر, محضر جلسة, محاضر
+meeting = réunion, rencontre, entretien = اجتماع, اجتماعات, جلسة, لقاء
+session = session, séance = جلسة, جلسات, دورة, حصة
+dialogue, discussion = dialogue, débat, échange = حوار, نقاش, تحاور
+decision, resolution = décision, arrêté, résolution = قرار, قرارات, مقرر
+circular, memo, notice = circulaire, note de service = منشور, مناشير, مذكرة, إعلام, بلاغ
+announcement, news = annonce, communiqué, avis, nouvelle = إعلان, إعلانات, بلاغ, خبر, أخبار
+law, regulation, rules = loi, règlement, droit, législation = قانون, قوانين, نظام, تشريع, ترتيب
+decree = décret, arrêté = أمر, مرسوم, أمر حكومي
+article of law, clause = article, clause, alinéa = فصل, بند, مادة
+signature, signed = signature, signé, visa = إمضاء, توقيع, ممضى
+stamp = cachet, tampon, timbre = ختم, طابع
+deadline, due date = échéance, date limite, délai = أجل, آجال, موعد, آخر أجل
+appointment = rendez-vous = موعد, مواعيد
+date = date = تاريخ, تواريخ
+job, position, employment = emploi, poste, travail, recrutement = عمل, شغل, وظيفة, انتداب, تشغيل
+recruitment, hiring = recrutement, embauche, concours = انتداب, توظيف, مناظرة
+competition, contest = concours = مناظرة, مسابقة
+cv, resume = cv, curriculum vitae = سيرة ذاتية, السيرة الذاتية
+employee, staff, worker = employé, personnel, agent, salarié, ouvrier = موظف, موظفون, أعوان, عون, عامل, أجير
+manager, director, head = directeur, responsable, chef, gérant = مدير, مسؤول, رئيس
+company, firm, business = entreprise, société, sarl = شركة, شركات, مؤسسة, مؤسسات
+customer, client = client, clientèle = حريف, حرفاء, زبون, عميل
+supplier, vendor = fournisseur, prestataire = مزود, مزودون, مورد
+list = liste = قائمة, قائمات, جدول
+identity card, id card = carte d'identité, cin = بطاقة تعريف, بطاقة التعريف الوطنية, هوية
+passport = passeport = جواز سفر, جواز
+visa = visa = تأشيرة
+birth certificate = acte de naissance, extrait de naissance = مضمون ولادة, شهادة ميلاد
+residence, address = résidence, adresse, domicile = إقامة, عنوان, سكن
+power of attorney = procuration = توكيل, وكالة
+minister, ministry = ministre, ministère = وزير, وزارة
+government, state = gouvernement, état = حكومة, دولة
+municipality, city hall = municipalité, mairie, commune = بلدية
+court, judge = tribunal, juge, cour = محكمة, قاضي
+lawyer = avocat, notaire = محامي, محام, عدل إشهاد
+police = police, gendarmerie = شرطة, أمن
+# --- home, family and life
+house, home, apartment, flat = maison, appartement, logement, villa = منزل, بيت, دار, شقة, مسكن
+rent, lease, tenant = loyer, bail, location, locataire = كراء, إيجار, متسوغ, مستأجر
+sale, buy, purchase = vente, achat, acheter = بيع, شراء, اقتناء
+land = terrain, terre = أرض, عقار
+electricity = électricité, steg, courant = كهرباء, الشركة التونسية للكهرباء والغاز
+gas = gaz = غاز
+water = eau, sonede = ماء, مياه, المياه
+phone, telephone, mobile = téléphone, portable, mobile = هاتف, جوال, محمول
+internet, network = internet, réseau, connexion = إنترنت, أنترنات, شبكة, شبكات
+car, vehicle = voiture, véhicule, automobile = سيارة, سيارات, عربة
+driving licence, driver's license = permis de conduire, permis = رخصة سياقة, رخصة
+repair, maintenance = réparation, entretien, maintenance = إصلاح, صيانة
+warranty, guarantee = garantie = ضمان
+family = famille = عائلة, أسرة
+marriage, wedding = mariage, noces = زواج, زفاف, عقد قران
+birth, child, baby = naissance, enfant, bébé = ولادة, طفل, أطفال, رضيع
+father = père = أب, والد
+mother = mère = أم, والدة
+health = santé = صحة
+doctor, physician = médecin, docteur = طبيب, أطباء, دكتور
+hospital, clinic = hôpital, clinique = مستشفى, مصحة
+prescription, medicine, drug = ordonnance, médicament, traitement = وصفة, دواء, أدوية, علاج
+analysis, medical test = analyse, bilan, examen médical = تحليل, تحاليل, فحص
+disability = handicap, invalidité = إعاقة, إعاقات
+food, recipe = nourriture, recette, cuisine, repas = طعام, أكل, وصفة, طبخ, غذاء
+travel, trip, journey = voyage, déplacement, mission = سفر, رحلة, تنقل, مهمة
+ticket, flight, reservation, booking = billet, vol, réservation = تذكرة, رحلة جوية, حجز
+hotel = hôtel, hébergement = فندق, نزل
+photo, picture, image = photo, image, photographie = صورة, صور
+video, film, movie = vidéo, film = فيديو, شريط, فيلم
+music, song = musique, chanson = موسيقى, أغنية, أغاني
+sport, match = sport, match = رياضة, مباراة
+prayer, religion = prière, religion = صلاة, دين
+poem, story, novel = poème, histoire, roman, conte = قصيدة, قصة, رواية
+book = livre, ouvrage, bouquin = كتاب, كتب, مؤلف
+library = bibliothèque = مكتبة
+newspaper, magazine = journal, revue, magazine = جريدة, صحيفة, مجلة
+language = langue, langage = لغة, لغات
+arabic = arabe = عربية, العربية
+french = français = فرنسية, الفرنسية
+english = anglais = إنجليزية, انقليزية, الإنجليزية
+translation = traduction = ترجمة
+history = histoire = تاريخ
+geography, map = géographie, carte, plan = جغرافيا, خريطة
+weather = météo, temps = طقس
+# --- computing and science
+computer = ordinateur, informatique, pc = حاسوب, كمبيوتر, إعلامية, حاسب
+computer science, computing = informatique = إعلامية, علوم الحاسوب, معلوماتية
+software, application, app = logiciel, application, programme = برمجية, برمجيات, تطبيق, برنامج
+code, programming = code, programmation, développement = برمجة, شيفرة, كود
+database = base de données, bdd, sgbd = قاعدة بيانات, قواعد البيانات
+data = données = بيانات, معطيات
+query = requête = استعلام, استعلامات
+algorithm = algorithme, algorithmique = خوارزمية, خوارزميات
+function = fonction = دالة, وظيفة
+class, object = classe, objet = صنف, كائن
+pointer, array = pointeur, tableau = مؤشر, مصفوفة
+loop = boucle = حلقة, تكرار
+file = fichier, dossier = ملف, ملفات
+folder = dossier, répertoire = مجلد
+server = serveur = خادم, خوادم
+security = sécurité = أمن, أمان, سلامة
+password = mot de passe = كلمة السر, كلمة المرور
+website, web page = site web, site, page web = موقع, موقع واب, صفحة
+artificial intelligence, ai = intelligence artificielle, ia = ذكاء اصطناعي, الذكاء الاصطناعي
+machine learning, learning = apprentissage automatique, apprentissage = تعلم آلي, تعلم الآلة, تعلم
+model, modeling = modèle, modélisation = نموذج, نماذج, نمذجة
+simulation = simulation = محاكاة
+system = système = نظام, منظومة, أنظمة
+image processing = traitement d'images = معالجة الصور
+speech, voice = parole, voix = كلام, صوت
+text = texte = نص, نصوص
+emotion, feeling = émotion, sentiment = عاطفة, عواطف, مشاعر, انفعال, انفعالات
+recognition = reconnaissance = تعرف, التعرف
+face = visage, facial = وجه, وجوه
+mathematics, math, maths = mathématiques, maths = رياضيات
+physics = physique = فيزياء
+chemistry = chimie = كيمياء
+biology = biologie = أحياء, بيولوجيا
+statistics = statistiques, statistique = إحصاء, إحصائيات
+probability = probabilité, probabilités = احتمال, احتمالات
+equation = équation = معادلة, معادلات
+matrix = matrice = مصفوفة, مصفوفات
+graph, chart, curve = graphe, graphique, courbe, diagramme = رسم بياني, منحنى, مخطط
+table = tableau, table = جدول, جداول
+number = nombre, numéro, chiffre = عدد, رقم, أرقام
+measure, measurement = mesure = قياس
+experiment = expérience, expérimentation = تجربة, تجارب
+method = méthode, approche = طريقة, منهجية, أسلوب
+project = projet = مشروع, مشاريع
+plan, planning = plan, planification = مخطط, خطة, تخطيط
+goal, objective = objectif, but = هدف, أهداف
+question = question = سؤال, أسئلة
+answer, reply = réponse = جواب, إجابة, رد
+error, mistake = erreur, faute = خطأ, أخطاء
+quality = qualité = جودة
+environment = environnement = بيئة, محيط
+energy, solar = énergie, solaire = طاقة, شمسية
+climate = climat, réchauffement = مناخ
+agriculture, farm = agriculture, ferme, agricole = فلاحة, زراعة, ضيعة
+industry, factory = industrie, usine = صناعة, مصنع
+mirror = miroir, glace = مرآة, مرايا
+light, lamp, led = lumière, lampe, éclairage = ضوء, إضاءة, مصباح
+stock, inventory = stock, inventaire = مخزون, جرد
+product, item = produit, article = منتج, منتوج, منتجات
+market, trade = marché, commerce = سوق, تجارة
+economy, finance = économie, finance, finances = اقتصاد, مالية
+management = gestion, management = تصرف, إدارة, تسيير
+accounting = comptabilité = محاسبة
+marketing, advertising = marketing, publicité = تسويق, إشهار
+security deposit, deposit = caution, acompte, avance = ضمان مالي, تسبقة
+password reset, recovery = récupération = استرجاع
+backup, archive = sauvegarde, archive, archives = نسخة احتياطية, أرشيف
+draft = brouillon = مسودة
+new = nouveau, nouvelle = جديد
+old = ancien, vieux = قديم
+final = final, définitif = نهائي, نهائية
+january = janvier = جانفي, يناير
+february = février = فيفري, فبراير
+march = mars = مارس
+april = avril = أفريل, أبريل
+may = mai = ماي, مايو
+june = juin = جوان, يونيو
+july = juillet = جويلية, يوليو
+august = août = أوت, أغسطس
+september = septembre = سبتمبر
+october = octobre = أكتوبر
+november = novembre = نوفمبر
+december = décembre = ديسمبر
+monday = lundi = الاثنين, الإثنين
+tuesday = mardi = الثلاثاء
+wednesday = mercredi = الأربعاء
+thursday = jeudi = الخميس
+friday = vendredi = الجمعة
+saturday = samedi = السبت
+sunday = dimanche = الأحد
+summer = été = صيف, صائفة
+winter = hiver = شتاء
+spring = printemps = ربيع
+autumn, fall = automne = خريف
+tunisia, tunisian = tunisie, tunisien = تونس, تونسي, التونسية
+country, national = pays, national = بلد, بلاد, وطني, وطنية
+city, town = ville = مدينة
+world, international = monde, international, mondial = عالم, دولي, عالمي

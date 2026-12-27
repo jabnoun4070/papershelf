@@ -1,0 +1,22 @@
+# Push a tag such as v1.4.0: the installer and the small update are made and added to the release. The Update button of the app looks there.
+name: windows installer
+on:
+  push: {tags: ["v*"]}
+  workflow_dispatch:
+permissions: {contents: write}
+jobs:
+  installer:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: pip install uv
+      - run: choco install nsis -y --no-progress
+      - run: python tools/installer.py
+      - uses: actions/upload-artifact@v4
+        with: {name: Papershelf-Setup, path: dist/}
+      - if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: gh release create "${{ github.ref_name }}" dist/Papershelf-Setup.exe dist/Papershelf-Update-*.zip --generate-notes
+        env: {GH_TOKEN: "${{ github.token }}"}

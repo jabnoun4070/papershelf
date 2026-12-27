@@ -1,0 +1,21 @@
+# Machine learning
+
+## Method
+Transformers and attention: transformer, self-attention, attention mechanism, BERT, ViT
+Language models: large language model, LLM, GPT, language model, modèle de langue
+Convolutional networks: convolutional neural network, CNN, ResNet, U-Net, réseau de neurones convolutif
+Recurrent networks: recurrent neural network, LSTM, GRU, RNN, réseau de neurones récurrent
+Generative models: diffusion model, generative adversarial network, GAN, variational autoencoder, VAE, normalizing flow
+Graph networks: graph neural network, GNN, graph convolutional
+Reinforcement learning: reinforcement learning, policy gradient, Q-learning, apprentissage par renforcement
+Classic methods: support vector machine, SVM, random forest, gradient boosting, XGBoost, logistic regression, k-means, decision tree, forêt aléatoire
+Probabilistic methods: Bayesian inference, Gaussian process, Markov chain Monte Carlo, MCMC, variational inference
+
+## Task
+Classification: image classification, text classification, classifier
+Detection and segmentation: object detection, semantic segmentation, instance segmentation
+Document understanding: document understanding, table structure recognition, layout analysis, OCR, optical character recognition
+Translation and speech: machine translation, speech recognition, speech synthesis, traduction automatique
+Question answering: question answering, reading comprehension, retrieval-augmented generation, RAG
+Forecasting: time series forecasting, forecasting model, weather prediction, prévision
+Generation: image generation, text generation, image synthesis

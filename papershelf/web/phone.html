@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Papershelf</title>
+<meta name="theme-color" content="#1d110b">
+<link rel="icon" href="/icon.png"><link rel="apple-touch-icon" href="/icon.png"><link rel="manifest" href="/app.webmanifest">
+<style nonce="{nonce}">
+*{box-sizing:border-box}html{background:#1d110b}body{margin:0;color:#f6ead0;font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh;padding:max(20px,env(safe-area-inset-top)) 18px calc(120px + env(safe-area-inset-bottom));max-width:34rem;margin-inline:auto}
+h1{font:600 25px/1.2 Georgia,"Noto Serif",serif;margin:0}h2{font:600 19px/1.3 Georgia,"Noto Serif",serif;margin:26px 0 10px}p{margin:6px 0}.soft{color:#cdb48a;font-size:15.500px}[hidden]{display:none!important}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:18px}.big{display:grid;place-items:center;gap:6px;text-align:center;background:#e0b25e;color:#24140b;font-weight:650;border-radius:8px;min-height:104px;padding:12px;position:relative}.big.b{background:#4a2d1b;color:#f6ead0}.big svg{width:34px;height:34px}.big:has(:focus-visible),button:focus-visible,label:has(input:focus-visible),input[type=text]:focus-visible{outline:3px solid #fff3d6;outline-offset:2px}
+.hide{position:absolute;opacity:0;width:1px;height:1px;pointer-events:none}
+#shots{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:14px 0 0;padding:0;list-style:none}#shots li{position:relative;aspect-ratio:3/4;background:#3a2416;border-radius:6px;overflow:hidden;display:grid;place-items:center;font-size:12.500px;text-align:center;overflow-wrap:anywhere;padding:4px}#shots img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}#shots b{position:absolute;left:4px;bottom:4px;background:#1d110bd9;border-radius:4px;padding:0 6px;font-size:13px}
+#shots button{position:absolute;right:0;top:0;width:44px;height:44px;background:none;border:0;padding:0;display:grid;place-items:start end}#shots button span{margin:4px;width:26px;height:26px;border-radius:50%;background:#1d110bd9;color:#fff;font-size:18px;line-height:25px}
+.way{display:grid;gap:8px}.way label{display:grid;grid-template-columns:24px 1fr;gap:4px 12px;align-items:start;padding:12px;border:1.500px solid #5d3d27;border-radius:8px;position:relative}.way label:has(:checked){border-color:#e0b25e;background:#2f1c11}.way input{width:20px;height:20px;margin:2px 0;accent-color:#e0b25e}.way b{display:block}.way label.no{opacity:.55}
+input[type=text]{width:100%;min-height:48px;border-radius:8px;border:1.500px solid #5d3d27;background:#2a1910;color:inherit;font:inherit;padding:8px 12px}label.f{display:block;margin-top:14px}label.f span{display:block;margin-bottom:5px}
+.go{position:fixed;left:0;right:0;bottom:0;background:#1d110bf2;padding:12px 18px calc(14px + env(safe-area-inset-bottom));border-top:1px solid #4a2d1b}.go button{display:block;width:100%;max-width:32rem;margin:auto}
+button,.btn{font:inherit;font-weight:650;min-height:48px;border:0;border-radius:8px;background:#e0b25e;color:#24140b;padding:10px 18px;text-decoration:none;display:inline-block;cursor:pointer}button:disabled{opacity:.5}
+.job{background:#2a1910;border-radius:8px;padding:14px;margin-bottom:10px}.job p{margin:0 0 8px}.job .btn{margin:4px 8px 0 0;max-width:100%;overflow-wrap:anywhere}.job.bad{border-left:4px solid #e07a5a}progress{width:100%;height:8px;accent-color:#e0b25e;display:block}
+@media (prefers-reduced-motion:no-preference){.job{transition:background .2s}}
+</style>
+</head>
+<body>
+<main id="main">
+<section id="out" hidden><h1>Papershelf</h1><p id="why">Open “From your phone” in the library on your computer, and point the camera at the code.</p></section>
+<section id="in" hidden>
+<h1 id="name"></h1><p class="soft" id="hint">Photos go straight to your computer, over your own Wi-Fi.</p>
+<div class="two">
+<label class="big"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.6"/></svg>Take a photo<input class="hide" id="cam" type="file" accept="image/*" capture="environment"></label>
+<label class="big b"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 5h16v14H4z"/><path d="m5 17 5-6 4 4 2-2 4 4"/><circle cx="15.5" cy="9" r="1.3"/></svg>Choose files<input class="hide" id="pick" type="file" multiple></label>
+</div>
+<div id="todo" hidden>
+<ul id="shots"></ul>
+<h2 id="q">What should they become?</h2>
+<div class="way" role="radiogroup" aria-labelledby="q">
+<label data-w="sheet"><input type="radio" name="w" value="sheet"><span><b>An exercise sheet</b><span class="soft">The exercises are read. You get a clean PDF, and a sheet to edit on the computer.</span></span></label>
+<label data-w="pdf"><input type="radio" name="w" value="pdf"><span><b>One PDF</b><span class="soft">Like a scanner: cut out, straight and white, in this order.</span></span></label>
+<label data-w="page"><input type="radio" name="w" value="page"><span><b>A page in real text</b><span class="soft">A printed page is built again, with its fonts and pictures.</span></span></label>
+<label data-w="keep"><input type="radio" name="w" value="keep"><span><b>Keep them as they are</b><span class="soft">They go on the shelf.</span></span></label>
+</div>
+<label class="f"><span>Name <span class="soft">(if you like)</span></span><input type="text" id="title" maxlength="80" autocomplete="off" enterkeyhint="done"></label>
+<div class="go"><button id="send" type="button">Send</button></div>
+</div>
+<p id="say" role="status" aria-live="polite"></p>
+<div id="jobs"></div>
+</section>
+</main>
+<script nonce="{nonce}">
+"use strict";
+const $ = i => document.getElementById(i), el = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) n.startsWith("on") ? e.addEventListener(n.slice(2), v) : v != null && v !== false && e.setAttribute(n, v); e.append(...k.filter(x => x != null && x !== false)); return e; };
+const PHOTO = /\.(jpe?g|png|webp|heic|heif|bmp|tiff?)$/i; let shots = [], sending = false, eyes = true, timer = 0, known = "";
+const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { } } };
+async function call(path, body) { let r; try { r = await fetch(path, body ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) } : {}); } catch { throw new Error("The computer does not answer. Is the library open, and is the phone on the same Wi-Fi?"); } const d = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(d.error || "It did not work. Try again."); e.code = r.status; throw e; } return d; }
+function show(inside, why) { $("in").hidden = !inside; $("out").hidden = inside; if (why) $("why").textContent = why; }
+function draw() {
+  $("todo").hidden = !shots.length; const all = shots.every(s => PHOTO.test(s.file.name) || s.file.type.startsWith("image/"));
+  $("shots").replaceChildren(...shots.map((s, n) => el("li", {}, s.url ? el("img", { src: s.url, alt: "" }) : s.file.name, el("b", {}, String(n + 1)), el("button", { type: "button", "aria-label": `Take off number ${n + 1}`, onclick: () => { if (s.url) URL.revokeObjectURL(s.url); shots.splice(n, 1); draw(); } }, el("span", {}, "×")))));
+  for (const l of document.querySelectorAll("[data-w]")) { const w = l.dataset.w, no = w !== "keep" && !all || (w === "sheet" || w === "page") && !eyes; l.classList.toggle("no", no); l.querySelector("input").disabled = no; }
+  const now = document.querySelector("[name=w]:checked"); if (!now || now.disabled) { const want = store.get("way"), l = [...document.querySelectorAll("[name=w]")].filter(i => !i.disabled); (l.find(i => i.value === want) || l[0]).checked = true; }
+  $("send").textContent = `Send ${shots.length} ${shots.length === 1 ? "file" : "files"}`;
+}
+function add(i) { for (const f of i.files) shots.push({ file: f, url: f.type.startsWith("image/") && !/hei[cf]/.test(f.type) ? URL.createObjectURL(f) : "" }); i.value = ""; $("say").textContent = ""; draw(); }
+$("cam").onchange = e => add(e.target); $("pick").onchange = e => add(e.target);
+function put(file, batch, tick) { return new Promise((ok, no) => { const x = new XMLHttpRequest(); x.open("POST", "/send"); x.setRequestHeader("Content-Type", "application/x-papershelf"); x.setRequestHeader("X-Batch", batch); x.setRequestHeader("X-Name", encodeURIComponent(file.name || "photo.jpg")); x.upload.onprogress = e => tick(e.loaded); x.onload = () => { let d = {}; try { d = JSON.parse(x.response); } catch { } x.status === 200 ? ok() : no(new Error(d.error || "It was not sent. Try again.")); }; x.onerror = x.ontimeout = () => no(new Error("The connection was lost. Your photos are still here: press Send again.")); x.send(file); }); }
+$("send").onclick = async () => {
+  if (sending) return; sending = true; $("send").disabled = true; const what = document.querySelector("[name=w]:checked").value, batch = [...crypto.getRandomValues(new Uint8Array(8))].map(b => b.toString(16).padStart(2, "0")).join(""), size = shots.reduce((a, s) => a + s.file.size, 0) || 1; let done = 0;
+  store.set("way", what);
+  try { for (const s of shots) { await put(s.file, batch, n => { $("send").textContent = `Sending, ${Math.min(99, Math.round((done + n) / size * 100))}%`; }); done += s.file.size; }
+    await call("/go", { batch, what, title: $("title").value }); shots.forEach(s => s.url && URL.revokeObjectURL(s.url)); shots = []; $("title").value = ""; $("say").textContent = ""; await look(); $("jobs").scrollIntoView({ behavior: "smooth" });
+  } catch (e) { $("say").textContent = e.message; } sending = false; $("send").disabled = false; draw();
+};
+async function look() {
+  clearTimeout(timer); let busy = false;
+  try { const d = await call("/state"); eyes = d.eyes; show(true); $("name").textContent = d.library; if ($("say").dataset.lost) { $("say").textContent = ""; delete $("say").dataset.lost; }
+    const j = JSON.stringify(d.jobs); busy = d.jobs.some(x => x.busy);
+    if (j !== known) { known = j; $("jobs").replaceChildren(...(d.jobs.length ? [el("h2", {}, "Sent from this phone")] : []), ...d.jobs.map(x => el("div", { class: "job" + (x.ok === false ? " bad" : "") }, x.title ? el("p", {}, el("b", {}, x.title)) : null, el("p", {}, x.say), x.busy && el("progress", x.total ? { max: x.total, value: x.done, "aria-label": "Progress" } : { "aria-label": "Progress" }), ...x.get.map((n, k) => el("a", { class: "btn", href: `/get/${x.id}/${k}`, target: "_blank" }, x.get.length > 1 ? n : "Open the PDF"))))); }
+  } catch (e) { if (e.code === 401) return show(false); if ($("in").hidden) show(false, e.message); else { $("say").textContent = e.message; $("say").dataset.lost = 1; } }
+  timer = setTimeout(look, busy ? 1200 : document.hidden ? 60000 : 8000);
+}
+(async () => {
+  const m = location.pathname.match(/^\/p\/([\w-]+)$/); let why = "";
+  if (m) { try { await call("/state"); } catch (e) { if (e.code === 401) try { await call("/pair", { code: m[1], name: /iPhone/.test(navigator.userAgent) ? "iPhone" : /iPad/.test(navigator.userAgent) ? "iPad" : /Android/.test(navigator.userAgent) ? (navigator.userAgent.match(/Android [\d.]+; ([^;)]{2,30})/)?.[1].replace(/^K$/, "Android phone") || "Android phone") : "Another device" }); } catch (x) { why = x.message; } } history.replaceState(null, "", "/"); }
+  await look(); if (why && $("in").hidden) $("why").textContent = why;
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && !$("in").hidden) look(); });
+})();
+</script>
+</body>
+</html>

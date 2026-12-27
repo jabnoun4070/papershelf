@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Shelve this page</title>
+<style>body{margin:0;background:#f1e6cb;color:#22180f;font:18px/1.45 system-ui,sans-serif;padding:26px}h1{font:700 25px/1.2 Georgia,serif;margin:0 0 10px}button{min-height:46px;padding:0 20px;font:inherit;font-weight:700;background:#28304f;color:#f4ecd8;border:0;border-radius:3px;cursor:pointer}p{overflow-wrap:anywhere}</style></head>
+<body><h1 id="t">Waiting for the page</h1><p id="u"></p><button id="b" hidden>Shelve it</button><p id="s" role="status"></p>
+<script>
+const $=i=>document.getElementById(i),esc=t=>String(t).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));let got=null;
+addEventListener("message",e=>{if(e.source!==opener||!e.data||e.data.papershelf!==1||got)return;got=e.data;$("t").textContent=got.title||"Web page";$("u").textContent=got.url;$("b").hidden=false;$("b").focus()});
+opener?.postMessage("ready","*");if(!opener)$("t").textContent="Open this window with the bookmark button";
+$("b").onclick=async()=>{$("b").disabled=true;const url=/^https?:/.test(got.url)?got.url:"",name=(got.title||"Web page").replace(/[^\p{L}\p{N} .,_-]/gu," ").replace(/\s+/g," ").trim().slice(0,90)+".html";
+const doc=`<!doctype html><html><head><meta charset="utf-8"><title>${esc(got.title)}</title><meta name="description" content="Saved from ${esc(url)} on ${new Date().toISOString().slice(0,10)}"></head><body><h1>${esc(got.title)}</h1><p>Saved from <a href="${esc(url)}">${esc(url)}</a></p>${got.html}</body></html>`;
+try{const r=await fetch("api/add",{method:"POST",headers:{"Content-Type":"application/x-papershelf","X-Name":encodeURIComponent(name)},body:new Blob([doc])});if(!r.ok)throw 0;$("s").textContent="It is on its way to the shelf.";setTimeout(()=>close(),1300)}catch{$("s").textContent="It could not be saved. Is the library open?";$("b").disabled=false}};
+</script></body></html>

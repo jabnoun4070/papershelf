@@ -1,0 +1,325 @@
+"""The desk for photographs: pages rebuilt from a photo, exercise sheets made of photos, and their PDF."""
+from __future__ import annotations
+
+import io
+import json
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import zipfile
+from pathlib import Path
+
+import pypdfium2 as pdfium
+from PIL import Image, ImageOps
+
+from . import cutout, eyes, sheet, spells, vault
+from .library import original, paper_file, read_json, write_json
+
+KEY = re.compile(r"[0-9a-f]{12}")
+PDFS, SHEETS = "Rebuilt pages", "Exercise sheets"
+
+
+def _need() -> None:
+    if not eyes.ready():
+        raise ValueError("The eyes are not on this computer yet. Get them first.")
+
+
+def picture(out, pid, page=1) -> Image.Image:
+    """The photo itself, or the picture of one page of a PDF."""
+    if not KEY.fullmatch(str(pid)):
+        raise ValueError("This book was not found.")
+    pdf, own = paper_file(Path(out), pid), original(Path(out), pid)
+    if own and own.suffix.lower() != ".pdf":
+        try:
+            with Image.open(own) as im:
+                im.seek(min(page - 1, getattr(im, "n_frames", 1) - 1))
+                return ImageOps.exif_transpose(im).convert("RGB")
+        except (OSError, ValueError):
+            if not pdf:
+                raise ValueError("This picture could not be opened.") from None
+    if not pdf:
+        raise ValueError("The file of this book was not found.")
+    with pdfium.PdfDocument(str(own if own and own.suffix.lower() == ".pdf" else pdf)) as d:
+        if not 1 <= page <= len(d):
+            raise ValueError("This page does not exist.")
+        p = d[page - 1]
+        return p.render(scale=min(4.5, 2300 / max(p.get_size()))).to_pil().convert("RGB")
+
+
+def pages(out, pid) -> int:
+    pdf = paper_file(Path(out), pid)
+    if not pdf:
+        return 1
+    with pdfium.PdfDocument(str(pdf)) as d:
+        return len(d)
+
+
+# ---------- a page rebuilt ----------
+def folder(out) -> Path:
+    p = Path(out) / "remade"
+    p.mkdir(exist_ok=True)
+    return p
+
+
+def place(out, pid, page) -> Path:
+    if not KEY.fullmatch(str(pid)) or not 1 <= int(page) <= 9999:
+        raise ValueError("This page was not found.")
+    return folder(out) / f"{pid}-{int(page)}.json"
+
+
+def done(out, pid) -> list[int]:
+    return sorted(int(f.stem.split("-")[1]) for f in folder(out).glob(f"{pid}-*.json")) if KEY.fullmatch(str(pid)) else []
+
+
+STEPS = ["Turning the page", "Making it flat", "Looking at its parts", "Reading its words", "Recognising its letters", "Drawing frames and ornaments"]
+
+
+def rebuild(out, pid, which, step) -> str:
+    from . import remake
+    _need()
+    todo = list(range(1, pages(out, pid) + 1)) if which == "all" else [int(which)]
+    bad = 0
+    for n, page in enumerate(todo):
+        tell = lambda s, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + s)
+        try:
+            seen = remake.see(picture(out, pid, page), tell)
+            model = remake.build(seen, tell)
+        except ValueError:
+            if len(todo) == 1:
+                raise
+            bad += 1
+            continue
+        x0, y0, x1, y1 = model.pop("view")
+        seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
+        model["first"] = True
+        write_json(place(out, pid, page), model)
+        said(out, pid, page, " ".join("".join(r["t"] for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
+    if bad == len(todo):
+        raise ValueError("No printed text was found on these pages.")
+    return "The page is rebuilt." if len(todo) == 1 else f"{len(todo) - bad} pages are rebuilt." + (f" {bad} had no printed text." if bad else "")
+
+
+def said(out, pid, page, text) -> None:
+    """What the eyes read is better than the first reading, so the search learns it."""
+    from . import fixes
+    from .search import Index
+    if next((m.get("private") for m in spells.Room(Path(out)).all if m["id"] == pid), True):
+        return
+    p = Path(out) / "said.json"
+    all_ = vault.load(p, {})
+    all_.setdefault(pid, {})[str(page)] = text[:20_000]
+    vault.save(p, all_)
+    with Index(Path(out)) as ix:
+        ix.again(pid, read_json(Path(out) / "user.json", {}).get(pid, {}), fixes.spoken(Path(out)).get(pid, ""))
+
+
+def load(out, pid, page) -> dict:
+    p = place(out, pid, page)
+    d = vault.load(p, {}) or None
+    return {"model": d, "photo": f"remade/{p.stem}.webp" if p.with_suffix(".webp").exists() else "", "done": done(out, pid), "pages": pages(out, pid)}
+
+
+def keep(out, pid, page, model) -> None:
+    if not isinstance(model, dict) or not isinstance(model.get("items"), list) or not model.get("w") or not model.get("h"):
+        raise ValueError("The page could not be saved.")
+    p = place(out, pid, page)
+    if not p.exists():
+        raise ValueError("This page was not rebuilt yet.")
+    model.pop("first", None)
+    vault.save(p, model)
+
+
+def print_pages(out, pid, which, notes=True, clean=False) -> Path:
+    from . import pdftext
+    room = spells.Room(Path(out))
+    m = room.open(pid)
+    todo = done(out, pid) if which == "all" else [int(which)]
+    data = {"pages": [read_json(place(out, pid, n), None) for n in todo], "notes": {k: bool(notes.get(k, True)) for k in ("mark", "line", "hand")} if isinstance(notes, dict) else bool(notes), "clean": bool(clean)}
+    if not todo or None in data["pages"]:
+        raise ValueError("This page was not rebuilt yet.")
+    p = room.shelve(f"{m['title'][:70]}, {'clean text' if clean else 'rebuilt'}.pdf", "remake", [pid], folder=PDFS)
+    to_pdf(Path(out), data, p, m["title"])
+    if not clean:
+        try:
+            pdftext.lines(p)
+        except Exception as e:                  # the page itself is fine: only copying from it is less easy
+            print(f"The text of {p.name} was not put together: {type(e).__name__}: {e}", flush=True)
+    return p
+
+
+# ---------- sheets ----------
+def gather(out, ids, sid, step) -> str:
+    """Read the exercises of these pictures and put them at the end of a sheet, in the order of their numbers."""
+    _need()
+    new, cut, bad = [], 0, 0
+    jobs = [(i, n) for i in ids for n in range(1, min(pages(out, i), 12) + 1)]
+    for k, (pid, page) in enumerate(jobs):
+        step(k * 10, len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}")
+        tell = lambda s, k=k: step(k * 10 + (6 if "formulas" in s else STEPS.index(s) + 1 if s in STEPS else 0), len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}: {s[0].lower()}{s[1:]}")
+        try:
+            got = sheet.read(picture(out, pid, page), tell)
+        except ValueError:
+            bad += 1
+            continue
+        cut += got["cut"]
+        for e in got["exercises"]:
+            e["from"] = [pid, page]
+            new.append(e)
+        said(out, pid, page, " ".join(re.sub(r"[$\\{}]", " ", f"{e['word']} {e['n']} {e['title']} {e['text']}") for e in got["exercises"]))
+    if not new:
+        raise ValueError("No exercise was found on these pictures.")
+    new.sort(key=lambda e: int(e["n"]) if str(e["n"]).isdigit() else 999)
+    d = sheet.load(out, sid)
+    d["items"] += new
+    if len(d["items"]) == len(new):
+        lang = "fr" if sum(len(re.findall(r"\b(?:le|la|les|des|est|que|une|dans|par|sur|montrer|calculer)\b", e["text"], re.I)) for e in new) > 3 else "en"
+        d["head"].setdefault("lang", lang)
+    sheet.save(out, d)
+    return f"{len(new)} {'exercise is' if len(new) == 1 else 'exercises are'} on the sheet." + (" A line at the edge of a photo was cut, so it is left out." if cut else "") + (" A figure is missing: the sheet asks you what to do." if any("missing" in e for e in new) else "") + (f" {bad} pictures could not be read." if bad else "")
+
+
+def print_sheet(out, sid) -> Path:
+    d = sheet.load(out, sid)
+    if not d["items"]:
+        raise ValueError("The sheet is still empty.")
+    room = spells.Room(Path(out))
+    title = d["head"].get("title") or "Exercise sheet"
+    p = room.shelve(f"{spells.safe(title, 80)}{', version ' + d['version'] if d.get('version') else ''}.pdf", "sheet", sorted({e["from"][0] for e in d["items"] if e.get("from")}), folder=SHEETS)
+    to_pdf(Path(out), {"sheet": d}, p, title)
+    return p
+
+
+def print_all(out, sid) -> list[Path]:
+    """Every version, and the answers."""
+    d = sheet.load(out, sid)
+    if d.get("of"):
+        d = sheet.load(out, d["of"])
+    return [print_sheet(out, i) for i in [d["id"], *[v["id"] for v in d.get("versions", [])]]] + [print_key(out, d["id"])]
+
+
+def print_key(out, sid) -> Path:
+    k = sheet.key(out, sid)
+    title = k["head"].get("title") or "Exercise sheet"
+    p = spells.Room(Path(out)).shelve(f"{spells.safe(title, 80)}, answers.pdf", "sheet", [], folder=SHEETS)
+    to_pdf(Path(out), {"key": k}, p, f"{title}, answers")
+    return p
+
+
+# ---------- from the page of the program to a PDF ----------
+def to_pdf(out: Path, data: dict, target: Path, title="") -> None:
+    """The browser of this computer prints the same page the reader edits, so both look alike."""
+    from .desk import browser
+    exe = browser()
+    if not exe:
+        raise ValueError("No Edge, Chrome or Brave was found to make the PDF. Use “Print” and choose “Save as PDF”.")
+    page = out / f"print-{target.stat().st_ino if target.exists() else int(time.time() * 1000):x}.html"
+    base = (out / "paper.html").read_text(encoding="utf-8")
+    raw = json.dumps({**data, "title": title}, ensure_ascii=False).replace("</", "<\\/").replace("\u2028", " ").replace("\u2029", " ")
+    page.write_text(base.replace("<!--data-->", f"<script>window.DATA={raw}</script>"), encoding="utf-8")
+    own = tempfile.mkdtemp(prefix="papershelf-print-")
+    pdf = Path(own) / "page.pdf"
+    ask = [exe, "--headless=new", "--disable-gpu", "--no-first-run", "--no-default-browser-check", "--disable-extensions", "--allow-file-access-from-files", f"--user-data-dir={Path(own) / 'browser'}", "--no-pdf-header-footer", "--virtual-time-budget=15000", f"--print-to-pdf={pdf}", page.resolve().as_uri()]
+    if sys.platform.startswith("linux"):
+        ask.insert(1, "--no-sandbox")
+    try:
+        flags = {"creationflags": 0x08000000} if sys.platform == "win32" else {}
+        subprocess.run(ask, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=120, **flags)
+        last = -1
+        for _ in range(150):                    # Edge may answer before the file is complete
+            now = pdf.stat().st_size if pdf.exists() else -1
+            if now > 0 and now == last:
+                break
+            last = now
+            time.sleep(.2)
+        if not pdf.exists() or not pdf.read_bytes()[:5] == b"%PDF-":
+            raise ValueError("The browser did not make the PDF. Use “Print” and choose “Save as PDF”.")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(pdf, target)
+    except subprocess.TimeoutExpired as e:
+        raise ValueError("The browser took too long to make the PDF. Try again.") from e
+    finally:
+        page.unlink(missing_ok=True)
+        shutil.rmtree(own, ignore_errors=True)
+
+
+# ---------- LaTeX ----------
+SPECIAL = {"\\": r"\textbackslash{}", "&": r"\&", "%": r"\%", "#": r"\#", "_": r"\_", "{": r"\{", "}": r"\}", "~": r"\textasciitilde{}", "^": r"\textasciicircum{}", "$": r"\$"}
+
+
+def _plain(t: str) -> str:
+    return "".join(SPECIAL.get(c, c) for c in t)
+
+
+def _line(t: str) -> str:
+    bits = re.split(r"(\$[^$]*\$)", t)
+    return "".join(b if b.startswith("$") and len(b) > 2 else _plain(b) for b in bits)
+
+
+def _paragraph(t: str) -> str:
+    t, deep = t.lstrip("\t"), t.startswith("\t")
+    if re.fullmatch(r"\s*\$[^$]+\$\s*", t):
+        return "\\[" + t.strip()[1:-1] + "\\]"
+    m = re.match(r"^(\d{1,2}[).]\s+[a-h]\)|\d{1,2}[).]|[a-h]\))\s+(.*)$", t, re.S)
+    if m:
+        return f"\\q{'q' if deep else ''}{{{_plain(m[1])}}}{{{_line(m[2])}}}"
+    return _line(t) + "\n"
+
+
+def tex(out, sid) -> tuple[str, bytes]:
+    d = sheet.load(out, sid)
+    H, L = d["head"], d["look"]
+    french = H.get("lang", "fr") == "fr"
+    P = lambda k: _plain(str(H.get(k) or ""))
+    total = sum(float(e["points"]) for e in d["items"] if re.fullmatch(r"\d+(\.\d+)?", str(e.get("points") or "")))
+    body, files = [], {}
+    for n, e in enumerate(d["items"], 1):
+        num = str(n) if L.get("renumber", True) else e.get("n") or ""
+        name = f"{e.get('word') or ('Exercice' if french else 'Exercise')} {num}".strip()
+        pts = f" ({e['points'].replace('.', ',' if french else '.')} {'pts' if e['points'] != '1' else 'pt'})" if e.get("points") else ""
+        body.append(f"\\exo{{{_plain(name)}{_plain(' : ' + e['title']) if e.get('title') else ''}}}{{{pts}}}")
+        for k, f in enumerate(e.get("figures", []), 1):
+            m = re.match(r"data:image/(\w+);base64,(.*)$", f.get("png") or f["src"], re.S)
+            if not m:
+                continue
+            import base64
+            im = cutout.white(Image.open(io.BytesIO(base64.b64decode(m[2]))))
+            b = io.BytesIO()
+            im.save(b, "PNG")
+            files[f"figure-{n}-{k}.png"] = b.getvalue()
+            w = max(.1, min(1, float(f.get("wide") or .4)))
+            if f.get("at", "right") in ("right", "left") and w <= .6:
+                body.append(f"\\begin{{wrapfigure}}{{{f.get('at', 'right')[0]}}}{{{w:.2f}\\linewidth}}\\centering\\includegraphics[width=\\linewidth]{{figure-{n}-{k}.png}}\\end{{wrapfigure}}")
+            else:
+                body.append(f"\\begin{{center}}\\includegraphics[width={w:.2f}\\linewidth]{{figure-{n}-{k}.png}}\\end{{center}}")
+        body += [_paragraph(t) for t in e["text"].split("\n") if t.strip()]
+        body.append("\\answers{%d}\n" % int(e.get("lines") or 0))
+    if d.get("version"):
+        H = {**H, "title": f"{H.get('title') or ''} (version {d['version']})".strip()}
+    head = f"""\\begin{{tabular}}{{|p{{.29\\linewidth}}|p{{.36\\linewidth}}|p{{.23\\linewidth}}|}}\\hline
+{P('school')} & \\centering\\textbf{{{P('title')}}}\\\\ {P('subject')} & {P('klass')}\\newline {P('time')}\\tabularnewline
+{P('teacher')} & \\centering {P('year')} & {f"/ {total:g}" if total else ""}\\tabularnewline\\hline
+\\end{{tabular}}\\par\\medskip"""
+    head = head.replace("\\\\ ", "\\newline ")
+    t = f"""% Made with Papershelf. Compile with XeLaTeX or LuaLaTeX.
+\\documentclass[{int(L.get('size') or 11)}pt,a4paper]{{article}}
+\\usepackage[margin=1.8cm]{{geometry}}
+\\usepackage{{amsmath,amssymb,graphicx,wrapfig,fontspec}}
+\\usepackage{'[french]' if french else '[english]'}{{babel}}
+\\setlength{{\\parindent}}{{0pt}}\\setlength{{\\parskip}}{{4pt}}
+\\newcommand{{\\exo}}[2]{{\\par\\bigskip\\textbf{{\\large #1}}#2\\par\\nopagebreak}}
+\\newcommand{{\\q}}[2]{{\\par\\hangindent=1.6em\\hangafter=1 #1 #2\\par}}
+\\newcommand{{\\qq}}[2]{{\\par\\leftskip=1.6em\\hangindent=1.6em\\hangafter=1 #1 #2\\par\\leftskip=0pt}}
+\\newcount\\k\\newcommand{{\\answers}}[1]{{\\k=#1\\loop\\ifnum\\k>0 \\par\\vspace{{4mm}}\\dotfill\\advance\\k by -1\\repeat\\par}}
+\\begin{{document}}
+{head}
+""" + "\n".join(body) + "\n\\end{document}\n"
+    b = io.BytesIO()
+    name = spells.safe(d["head"].get("title") or "sheet", 60) + (f", version {d['version']}" if d.get("version") else "")
+    with zipfile.ZipFile(b, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("sheet.tex", t)
+        for f, raw in files.items():
+            z.writestr(f, raw)
+    return name + ".zip", b.getvalue()

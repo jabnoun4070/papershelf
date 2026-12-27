@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{TITLE}}</title>
+<style>
+*{box-sizing:border-box}html,body{margin:0;height:100%;background:#0f1a16;color:#f1ecdf;font:18px/1.45 Georgia,"Times New Roman",serif;overflow:hidden}
+#hall{position:fixed;inset:0;perspective:900px;perspective-origin:50% 46%;overflow:hidden;touch-action:none}
+#world{position:absolute;left:50%;top:50%;transform-style:preserve-3d;will-change:transform}
+#world>*{position:absolute;backface-visibility:hidden}
+.wall{background:linear-gradient(#17291f,#2c4a3b 30%,#2c4a3b 78%,#1b2f25 84%,#0f1a14 84.5%,#14221b)}
+.floor{background:repeating-linear-gradient(90deg,#4a3222 0 78px,#3d281a 78px 80px,#523827 80px 158px,#3d281a 158px 160px)}
+.ceil{background:#0c1511}
+.art{cursor:pointer;border:0;padding:0;background:none;color:inherit;font:inherit;text-align:center}
+.art img{display:block;border:14px solid #f4efe2;outline:7px solid #7b5a2c;box-shadow:0 0 0 1px #000,0 18px 40px #000b;background:#fff}
+.art::before{content:"";position:absolute;left:-28%;right:-28%;top:-130px;bottom:-150px;background:radial-gradient(ellipse at 50% 35%,#ffe9b855,#ffe9b81c 45%,transparent 68%);z-index:-1;pointer-events:none}
+.art span{display:inline-block;margin-top:26px;max-width:320px;background:#f4efe2;color:#241a10;padding:7px 14px;font-size:17px;line-height:1.25}
+.art:focus-visible img{outline-color:#ffd98a}
+h1{position:fixed;left:28px;top:20px;margin:0;font-size:26px;font-weight:400;z-index:3;text-shadow:0 2px 12px #000}
+nav{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);display:flex;align-items:center;gap:4px;z-index:3;background:#0f1a16e0;border-radius:4px;white-space:nowrap}
+button{font:inherit;color:inherit;background:none;border:0;min-height:46px;min-width:46px;padding:0 16px;cursor:pointer}
+#near{position:fixed;inset:0;background:#0b130ff5;z-index:5;display:grid;grid-template-columns:minmax(0,1.5fr) minmax(280px,1fr);gap:44px;align-items:center;padding:64px 5vw;overflow:auto}
+#near[hidden]{display:none}#near img{max-width:100%;max-height:82vh;display:block;margin:auto;background:#fff;border:12px solid #f4efe2}
+#near h2{font-size:30px;line-height:1.2;font-weight:400;margin:0 0 6px}#near .by{color:#c9b98f;margin:0 0 18px}#near li{margin:0 0 12px}#near ul{padding-left:1.1em}
+#shut{position:fixed;right:16px;top:12px;background:#24382e;border-radius:4px;z-index:6}
+@media(max-width:820px){#near{grid-template-columns:1fr;padding:70px 20px 40px;gap:20px;align-items:start}#near img{max-height:52vh}}
+</style></head><body>
+<h1>{{TITLE}}</h1><div id="hall"><div id="world"></div></div>
+<nav><button id="b" aria-label="Previous work">‹</button><span id="w" aria-live="polite"></span><button id="f" aria-label="Next work">›</button></nav>
+<div id="near" hidden role="dialog" aria-label="Work"><button id="shut">Close</button><img id="ni" alt=""><div><h2 id="nt"></h2><p class="by" id="nb"></p><ul id="ns"></ul></div></div>
+<script>
+const P={{DATA}},$=i=>document.getElementById(i),W=1150,H=900,GAP=760,L=(Math.ceil(P.length/2)+1.6)*GAP,world=$("world"),still=matchMedia("(prefers-reduced-motion:reduce)").matches;
+function put(c,w,h,t){const e=document.createElement(c==="art"?"button":"div");e.className=c;e.style.cssText=`width:${w}px;height:${c==="art"?"auto":h+"px"};left:${-w/2}px;top:${-h/2}px;transform:${t}`;world.append(e);return e}
+const seg=Math.ceil(L/2000);for(let i=0;i<seg;i++){const z=-(i+.5)*2000+700;put("wall",2001,H,`translate3d(${-W/2}px,0,${z}px) rotateY(90deg)`);put("wall",2001,H,`translate3d(${W/2}px,0,${z}px) rotateY(-90deg)`);put("floor",2001,W,`translate3d(0,${H/2}px,${z}px) rotateX(90deg) rotateZ(90deg)`);put("ceil",W,2001,`translate3d(0,${-H/2}px,${z}px) rotateX(-90deg)`)}
+const end=-(seg*2000)+700;put("wall",W,H,`translate3d(0,0,${end}px)`);
+P.forEach((p,i)=>{const s=Math.min(440/p.w,430/p.h),w=p.w*s,h=p.h*s,left=i%2===0,z=-(Math.floor(i/2)+.55)*GAP-(left?0:GAP*.42),e=put("art",w+28,h+28,`translate3d(${left?-W/2+6:W/2-6}px,-50px,${z}px) rotateY(${left?90:-90}deg)`);const im=new Image();im.src=p.src;im.alt=p.t;im.style.width=w+28+"px";im.style.height=h+28+"px";const n=document.createElement("span");n.textContent=p.t.length>70?p.t.slice(0,68)+"…":p.t;e.append(im,n);p.z=z;p.s=left?-1:1;e.onclick=()=>{if(moved<8)open(i)};e.onfocus=()=>go(i)});
+let at=-1,x=0,z=420,r=0,tx=0,tz=420,tr=0,moved=0;
+function go(i){at=Math.max(-1,Math.min(P.length-1,i));if(at<0){tx=0;tz=420;tr=0;$("w").textContent=P.length+" works"}else{const p=P[at];tx=-p.s*190;tz=p.z+330;tr=p.s*58;$("w").textContent=(at+1)+" of "+P.length}$("b").style.opacity=at<0?.35:1;$("f").style.opacity=at>=P.length-1?.35:1;run()}
+let on=false;function run(){if(on)return;on=true;requestAnimationFrame(step)}
+function step(){const k=still?1:.075;x+=(tx-x)*k;z+=(tz-z)*k;r+=(tr-r)*k;world.style.transform=`translateZ(900px) rotateY(${r}deg) translate3d(${-x}px,0,${-z}px)`;if(Math.abs(tx-x)+Math.abs(tz-z)+Math.abs(tr-r)>.3)requestAnimationFrame(step);else on=false}
+function open(i){const p=P[i];go(i);$("ni").src=p.src;$("ni").alt=p.cap||p.t;$("nt").textContent=p.t;$("nb").textContent=p.by;$("ns").replaceChildren(...p.say.map(t=>{const l=document.createElement("li");l.textContent=t;return l}));$("near").hidden=false;$("shut").focus()}
+const shut=()=>{$("near").hidden=true};$("shut").onclick=shut;$("f").onclick=()=>go(at+1);$("b").onclick=()=>go(at-1);
+addEventListener("keydown",e=>{if(e.key==="Escape")shut();if(!$("near").hidden)return;if(e.key==="ArrowRight"||e.key==="ArrowUp")go(at+1);if(e.key==="ArrowLeft"||e.key==="ArrowDown")go(at-1)});
+let wait=0;addEventListener("wheel",e=>{if(!$("near").hidden)return;const n=Date.now();if(n-wait<340||Math.abs(e.deltaY)<6)return;wait=n;go(at+(e.deltaY>0?1:-1))},{passive:true});
+let sx=null;$("hall").addEventListener("pointerdown",e=>{sx=e.clientX;moved=0});addEventListener("pointermove",e=>{if(sx!=null)moved=Math.max(moved,Math.abs(e.clientX-sx))});addEventListener("pointerup",e=>{if(sx!=null&&Math.abs(e.clientX-sx)>50)go(at+(e.clientX<sx?1:-1));sx=null});
+go(-1);
+</script></body></html>

@@ -1,0 +1,36 @@
+/* The spirit of the library, asleep in a corner until she is called. */
+#warqa{position:fixed;right:18px;bottom:16px;z-index:8;width:112px;height:104px;border:0;background:none;padding:0;cursor:pointer;min-height:0;-webkit-tap-highlight-color:transparent;animation:wfloat 6.5s ease-in-out infinite}
+#warqa svg{width:100%;height:100%;overflow:visible;display:block;filter:drop-shadow(0 6px 9px rgb(20 10 30/.32))}
+#warqa:focus-visible{outline:3px solid #d9ab59;outline-offset:2px;border-radius:50%}
+#warqa.high{bottom:calc(92px + env(safe-area-inset-bottom))}
+#warqa .sleep,#warqa .up{transition:opacity .45s,transform .6s cubic-bezier(.3,1.3,.5,1);transform-box:fill-box;transform-origin:50% 80%}
+#warqa .up{opacity:0;transform:translateY(16px) scale(.86)}#warqa.on .up{opacity:1;transform:none}#warqa.on .sleep{opacity:0;transform:scale(.9)}
+#warqa .pillow{transition:transform .7s;transform-box:fill-box;transform-origin:50% 50%}#warqa.on .pillow{transform:translateY(5px) scaleX(.86)}
+#warqa .breath{animation:wbreath 4.2s ease-in-out infinite;transform-box:fill-box;transform-origin:50% 100%}
+#warqa .z{opacity:0;animation:wz 5.4s linear infinite;font:italic 700 15px Georgia,serif;fill:#8a6fb0}#warqa .z:nth-of-type(2){animation-delay:1.8s;font-size:12px}#warqa .z:nth-of-type(3){animation-delay:3.6s;font-size:10px}#warqa.on .z{animation:none}
+#warqa .leaves{opacity:0;transition:opacity .4s;transform-box:view-box;transform-origin:80px 70px}#warqa.think .leaves{opacity:1;animation:wturn 3.4s linear infinite}
+#warqa .lid{transform-box:fill-box;transform-origin:50% 0;animation:wblink 5s infinite}
+#warqa .mouth{transform-box:fill-box;transform-origin:50% 50%}#warqa.talk .mouth{animation:wtalk .34s ease-in-out infinite alternate}
+#warqa:hover .breath{animation-duration:2.2s}
+@keyframes wfloat{50%{translate:0 -7px}}@keyframes wbreath{50%{transform:scale(1.02,1.045)}}@keyframes wz{0%{opacity:0;transform:translate(0,0)}15%{opacity:.95}80%,100%{opacity:0;transform:translate(14px,-34px)}}@keyframes wturn{to{transform:rotate(360deg)}}@keyframes wblink{0%,94%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}@keyframes wtalk{to{transform:scale(1.25,1.9)}}
+#wq{position:fixed;right:18px;bottom:128px;z-index:9;width:min(25rem,calc(100vw - 24px));max-height:min(36rem,calc(100dvh - 150px));display:flex;flex-direction:column;background:#fffdf7;color:#2b2033;border-radius:16px 16px 4px 16px;box-shadow:0 12px 44px rgb(20 10 30/.42);font:400 1rem/1.45 Familjen,"Alegreya Sans",Amiri,system-ui,sans-serif;transform-origin:100% 100%;animation:wopen .28s cubic-bezier(.2,1.2,.4,1)}
+@keyframes wopen{from{opacity:0;transform:scale(.8)}}
+#wq header{position:static;display:flex;align-items:center;gap:.2rem;padding:.55rem .5rem .45rem 1rem;border:0;background:none;border-bottom:1px solid #e6dcec}#wq header b{font-size:1.08rem;margin-inline-end:auto}#wq header small{font-weight:400;color:#6a5b75;margin-inline-start:.5rem}
+#wq button{font:inherit;color:inherit;min-height:0;cursor:pointer}#wq header button{border:0;background:none;padding:.35rem .5rem;color:#5b3f78;text-decoration:underline;font-size:.92rem}
+#wq .log{overflow:auto;padding:.8rem 1rem;display:grid;gap:.7rem;align-content:start;flex:1;min-height:5rem;overscroll-behavior:contain}
+#wq .me{justify-self:end;background:#5b3f78;color:#fff;padding:.45rem .8rem;border-radius:12px 12px 3px 12px;max-width:88%;overflow-wrap:anywhere}#wq .she{overflow-wrap:anywhere;min-width:0}#wq .she p{margin:0 0 .4rem;white-space:pre-wrap;unicode-bidi:plaintext}
+#wq .she a{color:#5b3f78}#wq .soft{color:#6a5b75;font-size:.93rem}#wq .books{list-style:none;margin:.3rem 0 0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:.3rem}#wq .books a{display:block;padding:.45rem .65rem;background:#f3edf8;border-radius:8px;text-decoration:none;color:#2b2033}#wq .books a:hover,#wq .books a:focus-visible{background:#e6daf0}#wq .books small{display:block;color:#6a5b75;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wq details{margin-top:.3rem}#wq summary{cursor:pointer;color:#5b3f78}#wq sup a{text-decoration:none;font-weight:700;padding:0 .1rem}
+#wq .chips{display:flex;flex-wrap:wrap;gap:.35rem}#wq .chips button,#wq .do{border:1px solid #cbb8dc;background:#fff;border-radius:99px;padding:.32rem .75rem}#wq .do{border-radius:8px;margin:.35rem .35rem 0 0}#wq .do.main{background:#5b3f78;color:#fff;border-color:#5b3f78}#wq .do:disabled{opacity:.55}
+#wq form{display:flex;gap:.4rem;padding:.6rem .7rem .7rem;border-top:1px solid #e6dcec}#wq textarea{flex:1;min-width:0;resize:none;border:1px solid #cbb8dc;border-radius:10px;padding:.5rem .7rem;font:inherit;color:inherit;background:#fff;max-height:9rem}#wq form button{border:0;background:#5b3f78;color:#fff;border-radius:10px;padding:0 .95rem}
+#wq del{background:#fbdcd6;color:#7a2413;text-decoration-thickness:1px}#wq ins{background:#dcefd8;color:#1d5320;text-decoration:none}#wq .fixed{background:#f7f3fa;border-radius:8px;padding:.55rem .7rem;white-space:pre-wrap}
+#wq .mind{border:1px solid #dccfe6;border-radius:10px;padding:.6rem .75rem;margin-top:.45rem}#wq .mind b{display:block}#wq .mind em{font-style:normal;background:#ffe9a8;border-radius:4px;padding:0 .35rem;margin-inline-start:.4rem;font-weight:400;font-size:.88rem}#wq progress{width:100%;accent-color:#5b3f78}#wq input,#wq select{font:inherit;border:1px solid #cbb8dc;border-radius:8px;padding:.35rem .5rem;background:#fff;color:inherit;max-width:100%}
+.undo{margin-inline-end:120px}
+@media (max-width:40rem){#warqa{width:84px;height:78px;right:8px;bottom:10px}#warqa.high{bottom:88px}#wq{right:12px;bottom:94px;max-height:calc(100dvh - 116px)}#wq.high{bottom:170px;max-height:calc(100dvh - 190px)}.undo{margin-inline-end:0}}
+@media (prefers-reduced-motion:reduce){#warqa,#warqa *{animation:none!important}#wq{animation:none}}
+@media print{#warqa,#wq{display:none}}
+#warqa.room{bottom:58px}#wq.room{bottom:168px;max-height:min(36rem,calc(100dvh - 190px))}
+#wq .log p{margin:0}#wq .she p{margin:0 0 .4rem}
+/* On the plain pages she takes less room while she sleeps, and the end of a page can always be scrolled above her. */
+#warqa:not(.on):not(.room):not(.high){width:86px;height:80px;right:10px;bottom:10px}
+body:has(>#warqa:not(.room):not(.high)) #foot{padding-bottom:96px}

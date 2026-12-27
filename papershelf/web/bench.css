@@ -1,0 +1,22 @@
+/* The workbench of the Bindery, on the shelves and beside the plain list. */
+#bench{--paper:#f3e6c8;--ink2:#2a1a10;--soft2:#6b4f34;--rule:#2a1a1033;--wine:#5c1f1a;position:fixed;z-index:12;right:0;top:0;bottom:0;width:min(560px,100%);display:flex;flex-direction:column;background:var(--paper);color:var(--ink2);color-scheme:light;font:400 17px/1.4 "Alegreya Sans","Familjen",Amiri,system-ui,sans-serif;box-shadow:-20px 0 90px #000a}
+#bench h2,#bench h3,#bench h4{font-family:Alegreya,Literata,Amiri,serif;margin:0;color:inherit}#bench h2{font-size:26px}#bench h3{font-size:21px;margin:26px 0 8px}#bench h4{font-size:18px;line-height:1.25}
+#bench p{margin:0}#bench header{position:static;background:none;border:0;padding:10px 20px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--rule);max-width:none}
+#bench .scroll{flex:1;overflow:auto;padding:14px 20px 30px;background:none;overscroll-behavior:contain}
+#bench footer{max-width:none;margin:0;color:inherit;display:flex;gap:14px;align-items:center;justify-content:space-between;padding:12px 20px calc(12px + env(safe-area-inset-bottom));border-top:1px solid var(--rule);font-size:17px}
+#bench button{min-height:44px;border:1px solid var(--soft2);background:none;color:inherit;border-radius:3px;padding:0 14px;font:inherit;cursor:pointer}#bench button:disabled{opacity:.35;cursor:default}#bench button.quiet{border-color:transparent;text-decoration:underline;padding:0 6px}
+#bench button.main{background:var(--wine);border-color:var(--wine);color:#f8e8c8;font-weight:700;flex:none;padding:0 22px}
+#bench :focus-visible{outline:3px solid var(--wine);outline-offset:1px}
+#bench input:not([type=checkbox]),#bench select,#bench textarea{width:100%;min-height:44px;border:1px solid var(--soft2);border-radius:3px;background:#fffaf0;color:inherit;font:inherit;padding:0 10px}#bench textarea{padding:8px 10px;font:15px/1.45 ui-monospace,Consolas,monospace;resize:vertical}
+#bench .head,#bench .typed{display:grid;gap:10px}#bench label{display:grid;gap:3px}#bench label span{font-size:15px;color:var(--soft2)}#bench .row{display:grid;grid-template-columns:1fr 1.4fr;gap:10px}#bench .row>*{min-width:0}#bench .check{display:flex;gap:9px;align-items:center;min-height:44px}#bench .check input{width:20px;height:20px}
+#bench .chosen{list-style:none;margin:18px 0 0;padding:0}#bench .chosen li{border-top:1px solid var(--rule);padding:14px 0;display:grid;gap:7px}#bench .none{color:var(--soft2)}
+#bench .line{display:grid;grid-template-columns:22px 1fr 74px;gap:8px;align-items:center}#bench .line b{font:700 21px Alegreya,serif}#bench .line .t{font-weight:700}
+#bench .from{color:var(--soft2);font-size:15.5px}#bench .warn{background:#e9b44c55;border-left:4px solid #a8660b;padding:6px 10px}#bench .memory{background:#5c1f1a18;border-left:4px solid var(--wine);padding:6px 10px}
+#bench .warn button{min-height:32px;padding:0 10px;margin-left:4px;font-weight:700}
+#bench .print{background:#fff;border:1px solid var(--rule);max-height:210px;overflow:auto}#bench .print img,#bench .pool img{display:block;width:100%;height:auto}#bench .lead{border-bottom:1px dashed var(--soft2)}
+#bench .tools,#bench .more{display:flex;flex-wrap:wrap;gap:8px}#bench .more{border-top:1px solid var(--rule);padding-top:14px}
+#bench .pool{display:grid;gap:14px;margin-top:14px}#bench .pool article{border-top:1px solid var(--rule);padding-top:12px;display:grid;gap:6px}#bench .pool img{max-height:150px;object-fit:cover;object-position:top;border:1px solid var(--rule);background:#fff}#bench .pool button{justify-self:start}
+#bench .pages{display:grid;grid-template-columns:1fr 1fr;gap:10px}#bench .pages img{display:block;width:100%;height:auto;border:1px solid var(--rule);background:#fff}#bench .pages p{grid-column:1/-1;color:var(--soft2)}
+#bench [hidden]{display:none!important}
+.bench #scene{pointer-events:none}.bench main>*:not(canvas){visibility:hidden}
+@media(max-width:900px){#bench{width:100%}}

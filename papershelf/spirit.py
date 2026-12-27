@@ -1,0 +1,614 @@
+"""The spirit of the library: a small language model on this computer that sleeps until it is called.
+
+Simple wishes (open, find, go to a page, make a shelf, how much) are understood without the model. The model is woken for the
+rest: answers from the books with their pages, summaries, spelling, translation, file names. After a few quiet minutes its
+program is stopped and the memory is free again.
+
+The engine is llama.cpp (MIT), the minds are Qwen3.5 (Apache 2.0) in GGUF form. An Ollama that is already running can be used instead.
+"""
+from __future__ import annotations
+
+import atexit
+import json
+import os
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+import urllib.error
+import urllib.request
+import zipfile
+from pathlib import Path
+
+from . import eyes, power
+from .library import original, read_json, write_json
+from .metadata import fold
+from .search import Index, words
+
+BUILD = "b9860"
+ENGINE = {"win32": ("llama-b9860-bin-win-cpu-x64.zip", 17_479_443, "d33871623713345cd90b54e516ebada79039cab636e51b22c8c9feae72567837"),
+          "linux": ("llama-b9860-bin-ubuntu-x64.tar.gz", 15_851_454, "b68e8072eb88d1cc8b8e9d6ea8237aae87b34c6d8bbffda958c870e4dc949714"),
+          "darwin": ("llama-b9860-bin-macos-arm64.tar.gz", 11_136_850, "35a2e8c3528adc71db5044e7ad7de8d8b96a4221e737958915e31538a005f1d9")}
+HUB = "https://huggingface.co/unsloth/{0}-GGUF/resolve/main/{0}-Q4_K_M.gguf"
+MINDS = [{"id": "small", "file": "Qwen3.5-0.8B", "size": 533_000_000, "exact": 0, "sha": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "needs": 3, "say": "Light and quick. Good for finding things, weak at explaining."},
+         {"id": "medium", "file": "Qwen3.5-2B", "size": 1_280_835_840, "exact": 1_280_835_840, "sha": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "needs": 6, "say": "The middle way for a laptop without a graphics card."},
+         {"id": "large", "file": "Qwen3.5-4B", "size": 2_740_000_000, "exact": 0, "sha": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "needs": 12, "say": "Understands and writes best, but thinks slowly."}]
+REST = 300
+LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+OLLAMA = "http://127.0.0.1:11434"
+
+
+def home() -> Path:
+    return eyes.home().parent / "spirit"
+
+
+def memory() -> float:
+    """How much memory this computer has, in GB."""
+    return power.memory()[0]
+
+
+def advised() -> str:
+    return power.advised()
+
+
+class Spirit:
+    def __init__(self, out: Path):
+        self.out, self.lock, self.talk = Path(out), threading.RLock(), threading.Lock()
+        self.proc, self.port, self.key, self.used, self.state = None, 0, "", 0.0, "asleep"
+        self.file = home() / "spirit.json"
+        atexit.register(self.sleep)
+
+    # ---------- what is on this computer ----------
+    def settings(self) -> dict:
+        return read_json(self.file, {})
+
+    def keep(self, **more) -> dict:
+        home().mkdir(parents=True, exist_ok=True)
+        s = {**self.settings(), **more}
+        write_json(self.file, s)
+        return s
+
+    def mind(self, mid) -> Path:
+        return home() / f"{next(m for m in MINDS if m['id'] == mid)['file']}.gguf"
+
+    def server(self) -> Path | None:
+        return next(iter((home() / BUILD).rglob("llama-server.exe" if sys.platform == "win32" else "llama-server")), None) if (home() / BUILD).is_dir() else None
+
+    def ollama(self) -> list[str]:
+        try:
+            with LOCAL.open(OLLAMA + "/api/tags", timeout=.6) as r:
+                return [m["name"] for m in json.load(r).get("models", []) if not re.search(r"embed|bge|minilm", m["name"])]
+        except (OSError, ValueError, KeyError):
+            return []
+
+    def choice(self) -> dict | None:
+        """The mind that is used: {how: "own", file} or {how: "ollama", model}."""
+        s = self.settings()
+        if s.get("own"):                        # a file the reader pointed to
+            p = Path(s["own"])
+            if p.is_file() and self.server():
+                return {"how": "own", "file": str(p), "name": p.stem}
+        if s.get("ollama"):
+            return {"how": "ollama", "model": s["ollama"], "name": s["ollama"]}
+        for mid in [s.get("mind"), "medium", "large", "small"]:
+            if mid and self.server() and self.mind(mid).is_file():
+                return {"how": "own", "file": str(self.mind(mid)), "name": self.mind(mid).stem, "id": mid}
+        return None
+
+    def about(self, wide=False) -> dict:
+        c, s = self.choice(), self.settings()
+        got = {"ready": bool(c), "mind": c and c["name"], "state": self.state if c else "asleep", "name": s.get("name") or "Warqa"}
+        if wide:
+            got |= {"minds": [{"id": m["id"], "name": m["file"], "size": m["size"], "here": self.mind(m["id"]).is_file(), "used": bool(c and c.get("id") == m["id"]), "fits": memory() >= m["needs"], "advised": m["id"] == advised(), "say": m["say"]} for m in MINDS], "ollama": self.ollama(), "memory": round(memory()), "using": s.get("ollama", ""), "engine": sys.platform in ENGINE}
+        return got
+
+    def fetch(self, mid, step) -> str:
+        m = next((m for m in MINDS if m["id"] == mid), None)
+        if not m:
+            raise ValueError("This mind is unknown.")
+        if sys.platform not in ENGINE:
+            raise ValueError("The engine is not available for this system. Install Ollama and she will use it.")
+        home().mkdir(parents=True, exist_ok=True)
+        whole = ENGINE[sys.platform][1] + m["size"]
+        if shutil.disk_usage(home()).free < whole * 1.15:
+            raise ValueError(f"There is not enough room on the disk: about {whole / 1e9:.1f} GB are needed.")
+        self.engine(lambda n: step(n // 1_000_000, whole // 1_000_000))
+        if not self.mind(mid).is_file():
+            eyes.download(HUB.format(m["file"]), self.mind(mid), m["exact"], lambda n: step((ENGINE[sys.platform][1] + n) // 1_000_000, whole // 1_000_000), sha256=m["sha"])
+        self.sleep()
+        self.keep(mind=mid, ollama="", own="")
+        return "She has a mind now. Wake her up."
+
+    def engine(self, tick) -> None:
+        if self.server():
+            return
+        name, size, sha = ENGINE[sys.platform]
+        pack = home() / name
+        eyes.download(f"https://github.com/ggml-org/llama.cpp/releases/download/{BUILD}/{name}", pack, size, tick, sha256=sha)
+        new = home() / (BUILD + ".new")
+        shutil.rmtree(new, ignore_errors=True)
+        if name.endswith(".zip"):
+            with zipfile.ZipFile(pack) as z:
+                z.extractall(new)
+        else:
+            with tarfile.open(pack) as t:
+                t.extractall(new, filter="data")
+        shutil.rmtree(home() / BUILD, ignore_errors=True)
+        os.replace(new, home() / BUILD)
+        pack.unlink(missing_ok=True)
+
+    def forget(self, mid) -> None:
+        self.sleep()
+        self.mind(mid).unlink(missing_ok=True)
+
+    # ---------- waking and sleeping ----------
+    def wake(self) -> dict:
+        c = self.choice()
+        if not c:
+            raise ValueError("She has no mind yet. Choose one first.")
+        with self.lock:
+            self.used = time.monotonic()
+            if c["how"] == "ollama":
+                self.state = "awake"
+                return c
+            if self.proc and self.proc.poll() is None and self.file_now == c["file"]:
+                return c
+            self.sleep()
+            self.state = "waking"
+            with socket.socket() as s:
+                s.bind(("127.0.0.1", 0))
+                self.port = s.getsockname()[1]
+            self.key, self.file_now = secrets.token_hex(16), c["file"]
+            threads = power.plan()["mind"]["threads"]       # the rest of the computer stays quick
+            exe = self.server()
+            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(threads), "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}']
+            more = {"creationflags": 0x08000000 | 0x00004000} if sys.platform == "win32" else {}
+            log = open(home() / "engine.log", "wb")
+            try:
+                self.proc = subprocess.Popen(ask, stdin=subprocess.DEVNULL, stdout=log, stderr=log, cwd=str(exe.parent), env={**os.environ, "LLAMA_API_KEY": self.key}, **more)
+            except OSError as e:
+                self.state = "asleep"
+                raise ValueError(f"The engine did not start: {e}") from e
+            finally:
+                log.close()
+            end = time.monotonic() + 180
+            while time.monotonic() < end:
+                if self.proc.poll() is not None:
+                    self.proc, self.state = None, "asleep"
+                    raise ValueError("She could not wake up. The computer may have too little free memory: close some programs, or choose a lighter mind.")
+                try:
+                    with LOCAL.open(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
+                        if r.status == 200:
+                            break
+                except (OSError, urllib.error.URLError):
+                    time.sleep(.2)
+            else:
+                self.sleep()
+                raise ValueError("She did not wake up in time. Try a lighter mind.")
+            self.state = "awake"
+            threading.Thread(target=self._watch, args=(self.proc,), daemon=True).start()
+            return c
+
+    def _watch(self, proc):
+        while proc.poll() is None:
+            time.sleep(5)
+            if time.monotonic() - self.used > REST and not self.talk.locked():
+                self.sleep()
+                return
+
+    def sleep(self) -> None:
+        with self.lock:
+            p, self.proc, self.state = self.proc, None, "asleep"
+            if p and p.poll() is None:
+                p.terminate()
+                try:
+                    p.wait(5)
+                except subprocess.TimeoutExpired:
+                    p.kill()
+
+    # ---------- talking to the model ----------
+    def say(self, messages, most=400, shape=None, heat=.2):
+        """The words of the model, one after the other."""
+        c = self.wake()
+        with self.talk:
+            self.used = time.monotonic()
+            if c["how"] == "ollama":
+                url, head = OLLAMA + "/api/chat", {}
+                body = {"model": c["model"], "messages": messages, "stream": True, "think": False, "keep_alive": f"{REST}s", "options": {"temperature": heat, "num_predict": most, "num_ctx": 6144}, **({"format": shape} if shape else {})}
+            else:
+                url, head = f"http://127.0.0.1:{self.port}/v1/chat/completions", {"Authorization": f"Bearer {self.key}"}
+                body = {"messages": messages, "stream": True, "max_tokens": most, "temperature": heat, "repeat_penalty": 1.05, "cache_prompt": True, **({"response_format": {"type": "json_schema", "json_schema": {"name": "a", "strict": True, "schema": shape}}} if shape else {})}
+            try:
+                with LOCAL.open(urllib.request.Request(url, data=json.dumps(body).encode(), headers={"Content-Type": "application/json", **head}), timeout=240) as r:
+                    quiet = False
+                    for line in r:
+                        line = line.strip()
+                        if line.startswith(b"data:"):
+                            line = line[5:].strip()
+                        if not line or line == b"[DONE]":
+                            continue
+                        d = json.loads(line)
+                        t = (d.get("message") or {}).get("content") or "".join((x.get("delta") or {}).get("content") or "" for x in d.get("choices") or [])
+                        if "<think>" in t:
+                            quiet = True
+                        if not quiet and t:
+                            yield t
+                        if "</think>" in t:
+                            quiet, t = False, t.split("</think>")[-1]
+                            if t:
+                                yield t
+                        self.used = time.monotonic()
+            except urllib.error.HTTPError as e:
+                if e.code == 404 and c["how"] == "ollama":
+                    raise ValueError(f"Ollama no longer has the model {c['model']}. Choose another one.") from e
+                raise ValueError("She lost the thread. Ask again with fewer words.") from e
+            except (OSError, ValueError) as e:
+                raise ValueError("She fell asleep in the middle of the sentence. Ask again.") from e
+
+    def whole(self, *a, **k) -> str:
+        return "".join(self.say(*a, **k)).strip()
+
+
+# ---------- understanding a wish ----------
+PAGES = {"files": ("files", "fichiers", "ملفات"), "sheet": ("sheet", "sheets", "exercise sheet", "exercise sheets", "feuille d exercices", "feuilles d exercices", "exam", "examen"), "tables": ("tables", "tableaux", "جداول"), "figures": ("figures", "pictures", "images", "صور"), "equations": ("equations", "formulas", "formules"), "files?see=space": ("space", "disk", "espace", "disque"), "files?see=copies": ("duplicates", "equal files", "copies", "doublons"), "files?see=history": ("history", "historique"), "files?see=whole": ("programs", "apps"), "palace": ("palace", "memory palace", "palais"), "time": ("timeline", "frise"), "today": ("today", "aujourd hui"), "topics": ("topics", "themes"), "references": ("references", "bibliography", "bibliographie"), "": ("documents", "books", "all books", "tous les livres", "library")}
+V = r"(?:please |can you |could you |s il te plait |peux tu |tu peux |stp )?"
+RULES = [
+    ("fix", rf"^{V}(?:correct|fix|corrige[rz]?|صحح)(?: me| moi)?(?: the| les?| la| my| mes| mon)?(?: spellings?| mistakes?| fautes?| orthographe| text| texte| sentence| phrase)*(?: d orthographe)?(?: in| de| du| dans| of)?(?: this| ce| cette)?\s*[:\n]\s*"),
+    ("translate", rf"^{V}(?:translate|traduis|traduire|traduit|ترجم)\b.*?[:\n]\s*"),
+    ("summary", rf"^{V}(?:summari[sz]e|sum up|resume[rz]?|fais (?:un|le) resume (?:de|du)|make a summary of|give me a summary of|لخص)\s+"),
+    ("name", rf"^{V}(?:suggest|propose|find|give|trouve|donne)[\w ]*?\b(?:name|title|nom|titre)\b"),
+    ("shelf", rf"^{V}(?:make|create|add|build|cree[rz]?|fais|ajoute)(?: me| moi)? (?:a |an |une? )?(?:new |nouvelle |nouveau )?(?:shelf|etagere|rayon|رف)\s*(?:of|for|with|about|de|des|du|pour|avec|sur|:)?\s*"),
+    ("order", rf"^{V}(?:put|mets|range[rz]?|sort|tidy|trie[rz]?|organi[sz]e[rz]?|رتب)\b.*\b(?:order|ordre|files?|fichiers?|folder|dossier|downloads?|telechargements?|desktop|bureau|mess)\b"),
+    ("total", r"^(?:how much|combien|total\b|كم)"),
+    ("go", rf"^{V}(?:go to|show me|show|open|take me to|va (?:a|aux|dans)|montre(?: moi)?|affiche|ouvre|اذهب)(?: the| les?| la| my| mes)?\s+"),
+    ("open", rf"^{V}(?:open|read|ouvre[rz]?|lis|افتح)(?: me| moi)?(?: the| my| le| la| les| mon| ma)?(?: book| file| document| livre| fichier| cours)?\s+"),
+    ("find", r"^(?:i (?:want|need|would like|am looking for)|je (?:veux|voudrais|cherche)|j ai besoin (?:de|d)|j aimerais)(?: a| an| un| une| some| des)?(?: something| anything| quelque chose| book| books| livre| livres| file| files| fichiers?| documents?)?(?: about| on| for| sur| de| d)?\s+"),
+    ("find", rf"^{V}(?:find|search(?: for)?|look for|where (?:is|are)|show me|show|cherche[rz]?|trouve[rz]?|ou (?:est|sont)|montre(?: moi)?|ابحث عن|اين)(?: me| moi)?(?: the| my| le| la| les| mon| ma| mes| all| tous)?\s+"),
+]
+ASKS = re.compile(r"\?\s*$|؟\s*$|^(?:what|who|when|where|why|how|which|is|are|does|do|did|can|explain|tell me|quand|qui|quoi|que|quel|quelle|quels|quelles|pourquoi|comment|est ce|explique|dis moi|c est quoi|ما|من|متى|لماذا|كيف|هل|اشرح)\b")
+THIS = re.compile(r"^(?:this|ce|cet|cette|هذا)?\s*(?:book|file|document|page|paper|livre|fichier|cours|it|الكتاب)?\s*[.!?]*$")
+
+
+def _flat(t: str) -> str:
+    return re.sub(r"\s+", " ", re.sub(r"[’'\-]", " ", fold(t))).strip()
+
+
+def _cut(text: str, rule: str):
+    """What follows the first words of a wish, as it was typed."""
+    f = _flat(text) if "\n" not in text and ":" not in text else re.sub(r"[ \t]+", " ", re.sub(r"[’'\-]", " ", fold(text))).strip()
+    m = re.match(rule, f)
+    if not m:
+        return None
+    keep = len(re.findall(r"\S+", m[0]))
+    left = re.split(r"[\s’'\-]+", text.strip(), maxsplit=keep)
+    if re.search(r"[:\n]\s*$", m[0]):
+        return re.split(r"[:\n]\s*", text.strip(), maxsplit=1)[-1]
+    return left[keep] if len(left) > keep else ""
+
+
+def understand(text: str) -> dict | None:
+    """A wish that needs no model."""
+    for act, rule in RULES:
+        rest = _cut(text, rule)
+        if rest is None:
+            continue
+        rest = rest.strip(" .!?")
+        if act == "go":
+            page = next((k for k, names in PAGES.items() if _flat(rest) in names), None)
+            if page is None:
+                continue
+            return {"act": "go", "to": page}
+        if act == "total" and ASKS.search(_flat(text)) and not re.search(r"\b(?:cost|paid|pay|spent|spend|total|prices?|bills?|invoices?|receipts?|coute|paye|depenses?|factures?|recus?|prix|electricity|electricite)\b|20\d\d", _flat(text)):
+            continue
+        if act in ("find", "open") and (len(rest.split()) > 9 or not rest):
+            continue
+        return {"act": act, "text": rest if act not in ("total", "order") else text}
+    f = _flat(text)
+    if re.fullmatch(r"(?:hi|hello|hey|salut|bonjour|bonsoir|salam|marhba|عسلامة|مرحبا|السلام عليكم|coucou)[\s!.]*", f):
+        return {"act": "hello"}
+    if ASKS.search(f):
+        return {"act": "ask", "text": text}
+    return None
+
+
+SHAPE = {"type": "object", "properties": {"act": {"type": "string", "enum": ["find", "open", "ask", "summary", "talk"]}, "words": {"type": "string", "maxLength": 80}}, "required": ["act", "words"]}
+
+
+def lang(t: str) -> str:
+    if re.search(r"[\u0600-\u06ff]", t):
+        return "Arabic"
+    f = f" {_flat(t)} "
+    return "French" if len(re.findall(r" (?:le|la|les|des|du|de|un|une|est|que|qui|dans|pour|sur|mes|mon|ma|et|je|quand|comment|pourquoi|quel|quelle|avec) ", f.replace(" ", "  "))) > len(re.findall(r" (?:the|of|is|in|to|and|my|a|what|when|how|do|for|with|are|does|which) ", f.replace(" ", "  "))) else "English"
+
+
+# ---------- doing it ----------
+IDLE = set("what who when where why how which is are was were does do did can could would should the a an of in on to for and or my your me you i it this that there any some tell explain say says about end ends finish start begin happen "
+           "quand qui quoi que quel quelle quels quelles pourquoi comment est sont ce cet cette ces le la les un une des du de dans sur pour et ou mon ma mes ton ta tes moi je tu il elle dis explique dit parle finit fini termine commence expire expires combien y a t c "
+           "ما من متى لماذا كيف هل هو هي في على عن الى هذا هذه".split())
+
+
+def keys(q: str) -> str:
+    """The words of a question that carry it."""
+    w = [x for x in words(q) if x not in IDLE and fold(x) not in IDLE]
+    return " ".join(w) or q
+
+
+def books(out, room, query, most=6, speak="") -> list[dict]:
+    """Books that fit some words, the best first."""
+    query = keys(query)
+    with Index(out) as ix:
+        rows = ix.find(query)
+        sure = [r for r in rows if not r.get("some")]
+        more = ix.meaning(query, {r["id"] for r in sure}, out)
+    best: dict = {}
+    want = set(words(query))
+    for r in [*sure, *more] or rows:
+        m = room.of.get(r["id"])
+        if not m or m.get("private"):
+            continue
+        title = len(want & set(words(m["title"] + " " + m["file"]))) / max(1, len(want))
+        s = r["score"] * (.7 if r.get("mean") else 1) + 12 * title * title
+        if speak and lang(r["body"][:600]) == speak:
+            s *= 1.4
+        if r["id"] not in best or s > best[r["id"]]["score"]:
+            best[r["id"]] = {"id": r["id"], "title": m["title"], "file": m["file"], "kind": m["kind"], "page": r["page"], "score": s, "body": r["body"]}
+    got = sorted(best.values(), key=lambda b: -b["score"])
+    return got[:most]
+
+
+def passages(out, room, query, only="", most=4) -> list[dict]:
+    """The parts of the books that may hold an answer."""
+    asked, query = query, keys(query)
+    with Index(out) as ix:
+        rows = ix.find(query, 60)
+        sure = [r for r in rows if not r.get("some")]
+        rows = sure + ix.meaning(query, {r["id"] for r in sure}, out) + [r for r in rows if r.get("some")]
+    want_ = set(words(query))
+
+    def worth(r):                               # a book named like the question comes first
+        m = room.of.get(r["id"]) or {}
+        t = set(words(f"{m.get('title', '')} {m.get('file', '')}"))
+        return -(3 if not r.get("some") and not r.get("mean") else 2 if r.get("mean") else 0) - 4 * len(want_ & t) / max(1, len(want_))
+    want = [w[:6] for w in words(query) if len(w) > 2]
+    seen, got = {}, []
+    for r in sorted(rows, key=worth):
+        m = room.of.get(r["id"])
+        if not m or m.get("private") or only and r["id"] != only or seen.get(r["id"], 0) > 1:
+            continue
+        body = re.sub(r"\s+", " ", room.text(r["id"])[:6000] if r.get("kind") == "paper" else r["body"]).strip()      # the card of a book is not its text
+        low = fold(body)
+        spots = [i for w in want + [t[:6] for t in r.get("terms", [])] for i in [low.find(w)] if i >= 0]
+        at = max(0, sorted(spots)[len(spots) // 2] - 200) if spots and len(body) > 520 else 0
+        piece = body[at:at + 520]
+        if len(piece) < 25 or any(piece[:80] == g["text"][:80] for g in got):
+            continue
+        dates = room.facts(r["id"]).get("dates", [])[:4] if r["id"] not in seen and re.search(r"when|date|end|expire|until|quand|fin|jusqu|terme|متى|موعد|تاريخ", _flat(asked)) else []
+        if dates:
+            piece = "Dates in it: " + ", ".join(f"{x[0]}{' (end)' if x[1] else ''}" for x in dates) + ". " + piece[:440]
+        seen[r["id"]] = seen.get(r["id"], 0) + 1
+        got.append({"id": r["id"], "title": m["title"], "page": r["page"], "text": piece})
+        if len(got) == most:
+            break
+    return got
+
+
+ME = "You are {name}, the spirit of a personal library. You are kind and brief. "
+
+
+def respond(sp: Spirit, out: Path, ask: dict):
+    """The answer as a row of events: {act}, {say} (words), {books}, {from} (places in the books), {go}, {file}, {end}."""
+    from .spells import Room, total
+    text, here = str(ask.get("text") or "").strip()[:4000], str(ask.get("book") or "")
+    if not text:
+        return
+    room = Room(out)
+    here = here if here in room.of and not room.of[here].get("private") else ""
+    speak = lang(text)
+    fr, ar = speak == "French", speak == "Arabic"
+    T = lambda e, f, a=None: a if ar and a else f if fr else e
+    wish, minded = understand(text), bool(sp.choice())
+    if not wish and minded:
+        yield {"act": "thinking"}
+        try:
+            d = json.loads(sp.whole([{"role": "system", "content": 'You sort the wishes of a reader. find: look for books or files. open: open one book. ask: a question whose answer may be in the books. summary: sum up one book. talk: small talk. In "words", write the few key words of the wish, in its own language.'}, {"role": "user", "content": text[:500]}], 60, SHAPE, 0))
+            wish = {"act": d["act"], "text": d["words"] if d["act"] in ("find", "open") and d["words"].strip() else text}
+        except (ValueError, KeyError, TypeError):
+            wish = {"act": "ask", "text": text}
+    wish = wish or {"act": "find", "text": text}
+    act, body = wish["act"], wish.get("text", "")
+    if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
+        if act == "ask":
+            yield {"say": T("I can only point to the pages while I have no mind of my own. Look here:", "Sans esprit à moi, je peux seulement montrer les pages. Regarde ici :")}
+            yield {"from": passages(out, room, text, here)}
+        else:
+            yield {"say": T("For that I need a mind. It is a download that stays on this computer.", "Pour cela il me faut un esprit : un téléchargement qui reste sur cet ordinateur.")}
+        yield {"mind": True}
+        return
+    if act == "hello":
+        yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
+    elif act == "go":
+        yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
+    elif act == "order":
+        yield {"go": "files", "say": T("Open the folder that is in a mess and press “Put in order”. I propose a place for each file, and you decide.", "Ouvre le dossier en désordre et choisis « Put in order ». Je propose une place pour chaque fichier, et tu décides.")}
+    elif act == "shelf":
+        from .living import Living
+        if not body:
+            yield {"say": T("Say what the shelf should hold, for example: make a shelf of invoices from 2026.", "Dis-moi ce que l’étagère doit contenir, par exemple : fais une étagère des factures de 2026.")}
+            return
+        live = Living(out)
+        live.keep(body)
+        n = live.look(body)
+        found = n["books"]
+        yield {"say": T(f"The shelf “{body}” is ready with {len(found)} books. New files join it by themselves.", f"L’étagère « {body} » est prête avec {len(found)} livres. Les nouveaux fichiers s’y ajoutent seuls.")}
+        yield {"books": [{k: room.of[b["id"]][k] for k in ("id", "title", "file", "kind")} for b in found[:6] if b["id"] in room.of], "go": "", "shelf": True}
+    elif act == "total":
+        r = total(room, {"text": text})
+        if not r["rows"]:
+            yield {"say": T("I found no receipt that matches.", "Je n’ai trouvé aucun reçu qui correspond.")}
+            return
+        yield {"say": " + ".join(f"{v:,.2f} {c}" for c, v in r["sums"].items()) + T(f", from {len(r['rows'])} paper{'s' * (len(r['rows']) > 1)}. I added them up from the amounts in the files, so check the list.", f", d’après {len(r['rows'])} papier{'s' * (len(r['rows']) > 1)}. J’ai additionné les montants des fichiers : vérifie la liste.")}
+        yield {"from": [{"id": x["id"], "title": f"{x['title']} ({x['value']:,.2f} {x['cur']})", "page": x["page"], "text": T("no date in it, file of ", "sans date, fichier du ") * bool(x.get("by_file")) + x["day"]} for x in r["rows"][:8]]}
+    elif act in ("find", "open"):
+        got = books(out, room, body, speak=speak)
+        if act == "open" and got and (len(got) == 1 or got[0]["score"] > 1.5 * got[1]["score"] or set(words(body)) <= set(words(got[0]["title"] + " " + got[0]["file"])) and not set(words(body)) <= set(words(got[1]["title"] + " " + got[1]["file"]))):
+            yield {"open": got[0]["id"], "page": 1, "say": T(f"Here is “{got[0]['title']}”.", f"Voici « {got[0]['title']} ».")}
+            got = got[1:4]
+            if got:
+                yield {"books": got}
+            return
+        yield {"say": (T(f"I found {len(got)} books." if len(got) > 1 else "I found one book.", f"J’ai trouvé {len(got)} livres." if len(got) > 1 else "J’ai trouvé un livre.") if got else T(f"Nothing in the library speaks of “{body}”.", f"Rien dans la bibliothèque ne parle de « {body} »."))}
+        yield {"books": got}
+    elif act == "fix":
+        yield {"act": "thinking"}
+        yield {"fixed": correct(sp, body or text), "was": body or text}
+    elif act == "translate":
+        to = next((n for n, w in (("English", "english|anglais|الانجليزية"), ("French", "french|francais|الفرنسية"), ("Arabic", "arabic|arabe|العربية")) if re.search(rf"\b(?:{w})", _flat(text[:120]))), None) or ("English" if lang(body) != "English" else "French")
+        yield {"act": "thinking"}
+        for w in sp.say([{"role": "system", "content": f"Translate the text of the reader into {to}. Write only the translation."}, {"role": "user", "content": body[:2400]}], 900, heat=.1):
+            yield {"say": w}
+    elif act in ("summary", "name"):
+        pid = here if act == "name" or THIS.match(_flat(body)) else ""
+        if not pid and body and act == "summary":
+            pid = next((b["id"] for b in books(out, room, body, 1, speak)), "")
+        if not pid:
+            yield {"say": T("Open the book first, or tell me its title.", "Ouvre d’abord le livre, ou dis-moi son titre.")}
+            return
+        m, parts = room.of[pid], extract(room, pid)
+        if not parts:
+            yield {"say": T(f"“{m['title']}” holds no text I can read.", f"« {m['title']} » ne contient pas de texte que je puisse lire.")}
+            return
+        yield {"act": "thinking"}
+        if act == "name":
+            d = json.loads(sp.whole([{"role": "system", "content": f"Give this file a short clear name in the language of its text: 3 to 8 words, no date format, no file ending."}, {"role": "user", "content": parts[:1500]}], 60, {"type": "object", "properties": {"name": {"type": "string", "maxLength": 80}}, "required": ["name"]}, .1))
+            p = original(out, pid)
+            name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", d["name"]).strip(" .")
+            yield {"say": T("I would call it:", "Je l’appellerais :")}
+            yield {"file": {"path": str(p), "name": name + p.suffix, "was": p.name}} if p and name and not m.get("inside") else {"say": " " + name}
+            return
+        for w in sp.say([{"role": "system", "content": f"Sum up the text of the reader in {speak}, in 4 or 5 plain sentences. Say only what the text says."}, {"role": "user", "content": f"{m['title']}\n\n{parts}"}], 320):
+            yield {"say": w}
+        yield {"from": [{"id": pid, "title": m["title"], "page": 1, "text": ""}]}
+    elif act == "talk":
+        yield {"act": "thinking"}
+        past = [{"role": "assistant" if x.get("me") else "user", "content": str(x.get("t", ""))[:300]} for x in (ask.get("past") or [])[-4:]]
+        for w in sp.say([{"role": "system", "content": ME.format(name=sp.about()["name"]) + f"Answer in {speak} in one or two sentences. You can find books, answer from them, sum them up, correct spelling, translate, make shelves. You know nothing about the world outside the library."}, *past, {"role": "user", "content": text}], 120, heat=.5):
+            yield {"say": w}
+    else:
+        got = passages(out, room, text, here) or passages(out, room, text)
+        if not got:
+            yield {"say": T("I found nothing about this in your books, so I will not guess.", "Je n’ai rien trouvé là-dessus dans tes livres, et je ne veux pas inventer.", "لم أجد شيئا عن هذا في كتبك، ولا أريد أن أخمّن.")}
+            return
+        yield {"act": "thinking", "from": got}
+        given = "\n".join(f"[{n}] ({g['title'][:70]}, page {g['page']}) {g['text']}" for n, g in enumerate(got, 1))
+        said = held = ""
+        for w in sp.say([{"role": "system", "content": f"You answer from the numbered passages of the reader's own books, in {speak}, in at most 3 short sentences. After each fact, write the number of its passage, like [1]. If the passages do not hold the answer, write only: NOTHING"}, {"role": "user", "content": f"{given}\n\nQuestion: {text}"}], 260, heat=.1):
+            said += w
+            if "NOTHING".startswith(said.strip()[:7]):
+                continue
+            held += w
+            told, last = _sentences(said)
+            if last and any(t.startswith(last) for t in told) or not last and len(told) > 1 and told[-1] in told[:-1]:
+                if last in told or not last and held.strip():       # she says the same thing again: enough
+                    said = said[:len(said) - len(held)]
+                    held = ""
+                    break
+                continue                        # perhaps the same sentence again: wait before it is shown
+            yield {"say": held}
+            held = ""
+        if held.strip():
+            yield {"say": held}
+        if said.strip().startswith("NOTHING") or not said.strip():
+            yield {"say": T("These pages come close, but the answer is not in them.", "Ces pages s’en approchent, mais la réponse n’y est pas.")}
+        elif not re.search(r"\[\d\]", said) or lang(said) in {lang(g["text"]) for g in got} and not supported(said, got):
+            yield {"unsure": True}
+        elif re.search(r"^(?:when|quand)\b|what date|quelle date|متى|موعد", _flat(text)) and not re.search(r"\d{4}|\d{1,2}[/.\-:h]\d|(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", fold(said)):
+            yield {"say": T("\n\nBut no date answers your question on these pages.", "\n\nMais aucune date ne répond à ta question dans ces pages.")}
+        yield {"cited": sorted({int(n) for n in re.findall(r"\[(\d)\]", said) if int(n) <= len(got)})}
+
+
+def extract(room, pid, most=5200) -> str:
+    """The beginning of a book and the first lines of its sections."""
+    parts, size, seen = [], 0, set()
+    ps = room.passages(pid)
+    for n, t in enumerate(ps):
+        if t.get("r"):
+            continue
+        body = " ".join(x[4] for x in t["l"])
+        piece = body if n < 3 else body[:420] if t["s"] not in seen else ""
+        if piece:
+            head = f"{t['s']}: " if t["s"] and t["s"] not in seen else ""
+            seen.add(t["s"])
+            parts.append(head + piece)
+            size += len(parts[-1])
+        if size > most:
+            break
+    return "\n".join(parts)[:most]
+
+
+def correct(sp: Spirit, text: str) -> str:
+    """Spelling and grammar only. A piece whose numbers or formulas changed keeps its first form."""
+    out = []
+    for para in text[:12_000].split("\n"):
+        lead = re.match(r"\s*(?:\d{1,2}[).]\s*)?(?:[a-h]\)\s*)?", para)[0]
+        core = para[len(lead):]
+        if len(re.findall(r"[^\W\d_]{2,}", core)) < 2:
+            out.append(para)
+            continue
+        maths = re.findall(r"\$[^$]*\$", core)
+        plain = core
+        for n, f in enumerate(maths):
+            plain = plain.replace(f, f"⟦{n}⟧", 1)
+        how = {"French": ("Corrige les fautes d'orthographe et de grammaire de ce texte. Garde les mêmes mots et les signes comme ⟦0⟧. Écris seulement le texte corrigé.", "Texte", "Les élève a fini leur exercices hier.", "Les élèves ont fini leurs exercices hier."), "Arabic": ("صحح الأخطاء الإملائية والنحوية في هذا النص. حافظ على الكلمات نفسها وعلى العلامات مثل ⟦0⟧. اكتب النص المصحح فقط.", "النص", "ذهب الطلاب الي المدرسه", "ذهب الطلاب إلى المدرسة"), "English": ("Correct the spelling and grammar mistakes of this text. Keep the same words and signs like ⟦0⟧. Write only the corrected text.", "Text", "The student have finish there homework yesterday.", "The students finished their homework yesterday.")}[lang(core)]
+        got = sp.whole([{"role": "user", "content": f"{how[0]}\n\n{how[1]} : {how[2]}"}, {"role": "assistant", "content": how[3]}, {"role": "user", "content": f"{how[0]}\n\n{how[1]} : {plain}"}], max(80, len(plain) // 2), heat=0)
+        got = re.sub(r"^\s*[\"“«]|[\"”»]\s*$", "", got.split("\n")[0]).strip()
+        got = _mend(plain, re.sub(rf"^{how[1]}\s*:\s*", "", got))
+        for n, f in enumerate(maths):
+            got = got.replace(f"⟦{n}⟧", f)
+        out.append(lead + got)
+    return "\n".join(out)
+
+
+def _mend(old: str, new: str) -> str:
+    """The text of the reader with the corrected forms of its own words: the model may not take words away, add any, or put others."""
+    import difflib
+    a, b = re.findall(r"\S+|\s+", old), re.findall(r"\S+", new)
+    own = [k for k, w in enumerate(a) if not w.isspace()]
+    bare = lambda w: re.sub(r"^\W+|\W+$", "", w)
+    like = lambda x, y: difflib.SequenceMatcher(None, fold(bare(x)), fold(bare(y)), autojunk=False).ratio()
+    small = {fold(w) for w in "a à ont est et sont ai ais ait on ou où la là ce se ces ses c'est s'est is are was were has have do does did its it's their there they're your you're then than to too".split()}
+    for tag, i0, i1, j0, j1 in difflib.SequenceMatcher(None, [bare(a[k]) for k in own], [bare(w) for w in b], autojunk=False).get_opcodes():
+        if tag != "replace":
+            continue
+        used = j0
+        for k in own[i0:i1]:
+            best = max(range(used, j1), key=lambda j: like(a[k], b[j]), default=None)
+            if best is None:
+                break
+            x, y = bare(a[k]), bare(b[best])
+            if not x or not y or re.findall(r"\d+|⟦", x) != re.findall(r"\d+|⟦", y):
+                continue
+            near = like(x, y)
+            if near >= .6 or fold(x) in small and fold(y) in small and i1 - i0 == j1 - j0 and best - j0 == own.index(k) - i0:
+                a[k] = a[k].replace(x, y, 1)
+                used = best + 1
+    return "".join(a)
+
+
+def _sentences(t: str) -> tuple[list, str]:
+    """The finished sentences and the one that is being written, without the numbers of the pages."""
+    bits = re.split(r"(?<=[.!?؟])\s+", re.sub(r"\s*\[\d?\]?\s*", " ", t).strip())
+    bits = [_flat(b).strip(" .!?؟") for b in bits if b.strip()]
+    done = bool(re.search(r"[.!?؟]\s*(?:\[\d\]?\s*)?$", t))
+    return (bits, "") if done else (bits[:-1], bits[-1] if bits else "")
+
+
+def supported(said: str, got: list) -> bool:
+    """Do the words of the answer stand in the pages it was given? A small model sometimes invents."""
+    pages = {w[:6] for g in got for w in words(g["text"] + " " + g["title"])}
+    own = [w[:6] for w in words(re.sub(r"\[\d\]", " ", said)) if len(w) > 3 and w not in IDLE]
+    return not own or sum(w in pages for w in own) >= .6 * len(own)

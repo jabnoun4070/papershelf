@@ -1,0 +1,10 @@
+words.txt
+  Written for Papershelf. MIT licence, like the rest of the program.
+
+more.txt.gz
+  A list of words of similar meaning, computed from three open wordnets of the Open Multilingual Wordnet 1.4 (https://omwn.org):
+  - Arabic WordNet: Abouenour, Bouzoubaa and Rosso (2013), On the evaluation and improvement of Arabic WordNet coverage and usability. CC BY-SA 3.0.
+  - WOLF, Wordnet Libre du Français: Sagot and Fišer (2008), Building a free French wordnet from multilingual resources. CeCILL-C.
+  - Princeton WordNet 3.0: Fellbaum (1998), WordNet: An Electronic Lexical Database. WordNet licence, Copyright 2006 Princeton University.
+  Changes: only words with a counterpart in another of the three languages were kept, without accents or vowel signs, with at most three words for each language.
+  This file is shared under CC BY-SA 3.0. It is data that the program reads and is not part of the program itself.

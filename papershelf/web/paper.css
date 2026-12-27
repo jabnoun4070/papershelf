@@ -1,0 +1,30 @@
+/* An exercise sheet, on the screen and on paper. */
+.sheetp{color:#111;background:#fff;line-height:1.42;font-kerning:normal}
+.sheetp header{position:static;background:none;padding:0;border:0;z-index:auto}
+.sheetp h1,.sheetp h2{font-family:inherit;color:inherit}
+.sheetp h1{font-size:1.3em;line-height:1.2;font-weight:700;margin:0;text-align:center}
+.sheetp header.hx{border:.8pt solid #222;margin-bottom:1.1em;break-inside:avoid}
+.sheetp .hr{display:grid;grid-template-columns:1fr 1.45fr 1fr}
+.sheetp .hr>div{padding:.55em .7em;display:flex;flex-direction:column;justify-content:center;gap:.1em}
+.sheetp .hr>.b{border-inline:.8pt solid #222;text-align:center}
+.sheetp .nm{border-top:.8pt solid #222;padding:.65em .7em .5em;display:flex;gap:.6em;align-items:baseline;white-space:pre}
+.sheetp .nm i{flex:1;border-bottom:.7pt dotted #444}
+.sheetp header.hp{border-bottom:1pt solid #222;padding-bottom:.55em;margin-bottom:1em}.sheetp .hp p{margin:.25em 0 0;text-align:center;white-space:pre-wrap}
+.sheetp .ex{margin:0 0 1.15em;display:flow-root}
+.sheetp h2{font-size:1.1em;line-height:1.3;margin:0 0 .4em;font-weight:700;break-after:avoid}
+.sheetp h2 u{text-underline-offset:.16em;text-decoration-thickness:.07em}.sheetp .pts{font-weight:400}
+.sheetp .l{margin:.24em 0;break-inside:avoid;display:flex;gap:.4em;align-items:baseline}
+.sheetp .l>.t{flex:1;min-width:0}.sheetp .n1{min-width:1.15em}.sheetp .n2{min-width:1.05em}.sheetp .l.in{padding-inline-start:1.55em}
+.sheetp .eq{display:block;margin:.1em 0}.sheetp .eq .katex-display{margin:.25em 0}.sheetp .katex{font-size:1.08em}
+.sheetp .wrong{color:#a11;font-family:monospace;border-bottom:1px dashed #a11}
+.sheetp .fig{max-width:100%;height:auto;break-inside:avoid;display:block}.sheetp .fig.right{float:right;margin:0 0 .5em 1em}.sheetp .fig.left{float:left;margin:0 1em .5em 0}.sheetp .fig.centre{margin:.5em auto}
+.sheetp .two{columns:2;column-gap:1.8em;column-rule:.5pt solid #999}
+.sheetp .ans{margin-top:.5em}.sheetp .ans i{display:block;height:1.95em;border-bottom:.7pt dotted #555;break-inside:avoid}
+.sheetp .end{text-align:center;font-style:italic}
+.sheetp .ver{text-align:end;margin:0 0 .6em}.keyp .kn{font-size:1.2em;border-bottom:.8pt solid #222;margin:0 0 .6em;padding-bottom:.15em}.keyp .kv{margin-bottom:1.4em}.keyp .kv+.kv{break-before:page}.keyp .ex{margin-bottom:.8em}.keyp .gone{margin:.2em 0;color:#666;font-style:italic}
+.rpage{display:block}
+.sheetp .ex:has(.fig){break-inside:avoid}
+
+.cleanp{font:400 12pt/1.55 Newsreader,Amiri,serif;color:#161616;background:#fff}.cleanp h1{font:500 27pt/1.12 "Newsreader Display",Amiri,serif;margin:0 0 .15em;text-align:start;color:inherit}.cleanp .sub{font:italic 400 18pt/1.2 "Newsreader Display",Amiri,serif;margin:0 0 .9em}.cleanp h2{font:700 12.5pt/1.3 Arimo,Amiri,sans-serif;margin:1.1em 0 .35em;break-after:avoid;color:inherit}.cleanp p{margin:0 0 .7em;orphans:3;widows:3}.cleanp .mid{text-align:center}.cleanp aside .mid{text-align:start}
+.cleanp aside{border:.8pt solid #9aa7ad;border-radius:5pt;padding:.65em .9em;margin:.9em 0;break-inside:avoid}.cleanp aside>:first-child{margin-top:0}.cleanp aside>:last-child{margin-bottom:0}.cleanp ul{margin:.3em 0 .7em;padding-inline-start:1.3em}.cleanp li{margin:.2em 0}
+.cleanp figure{margin:1em 0;text-align:center;break-inside:avoid}.cleanp figure img{max-width:100%;height:auto}.cleanp figcaption{font-size:10pt;line-height:1.4;margin-top:.45em;color:#444}.cleanp footer{border:0;border-top:.7pt solid #9aa7ad;margin-top:1.3em;padding-top:.6em;font-size:9.5pt;line-height:1.4;position:static;background:none;color:#333}.cleanp footer p{margin:0 0 .25em}.cleanp mark{color:inherit;padding:0}.cleanp .marg p{font:400 14pt/1.35 Caveat,cursive;color:#34506b;margin:0 0 .4em}

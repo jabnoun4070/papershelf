@@ -1,0 +1,22 @@
+#rd{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;background:#17100b;color:#f3e4c4;font:400 16px/1.35 "Alegreya Sans",system-ui,sans-serif}
+#rd[hidden]{display:none}.rd-open{overflow:hidden}
+#rd header{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;padding:5px 10px;background:#241610;box-shadow:0 1px 0 #0008}
+#rd h2{margin:0;flex:1 1 180px;min-width:0;font:500 19px/1.25 Alegreya,Georgia,serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#rd button,#rd select,#rd input{font:inherit;color:inherit;background:none;border:0;border-radius:4px;min-height:40px;padding:0 11px;cursor:pointer}
+#rd button:hover{background:#ffffff14}#rd button[aria-pressed=true]{background:#d9ab59;color:#2a1a10}#rd :focus-visible{outline:2px solid #d9ab59;outline-offset:1px}
+.rd-tools,.rd-find{display:flex;align-items:center;margin:0}.rd-tools label{display:flex;align-items:center;gap:6px;color:#d9c6a0;white-space:nowrap}.rd-tools input{width:54px;text-align:right;background:#0005;cursor:text;padding:0 6px}
+.rd-tools output{min-width:46px;text-align:center;color:#d9c6a0;font-variant-numeric:tabular-nums}#rd select{max-width:170px;background:#0005}#rd option{background:#241610}
+.rd-find{background:#0005;border-radius:4px}.rd-find input{width:170px;cursor:text}.rd-find input::placeholder{color:#b9a47c}.rd-find output{min-width:62px;text-align:right;color:#d9c6a0;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rd-pages{flex:1;overflow:auto;position:relative;outline:0;overscroll-behavior:contain}.rd-sheet{position:relative}
+.rd-page{position:absolute;background:#efe8da;overflow:hidden;box-shadow:0 2px 14px #0009}.rd-page img{position:absolute;inset:0;width:100%;height:100%;display:block;user-select:none}
+.rd-none::after{content:"This page can only be shown while the library is open with its program.";position:absolute;inset:0;display:grid;place-items:center;padding:2em;color:#4b3a26;text-align:center}
+.rd-text{position:absolute;inset:0;color:transparent;line-height:1}.rd-text span{position:absolute;white-space:pre;transform-origin:0 0;font-family:sans-serif;cursor:text}.rd-text span[dir=auto]:dir(rtl){transform-origin:0 0}.rd-text ::selection{background:#2f7fd866}
+.rd-marks,.rd-doubt{position:absolute;inset:0;pointer-events:none}.rd-marks i{position:absolute;background:#ffd93d73;mix-blend-mode:multiply}.rd-marks .rd-on{background:#ff9d2e99}
+.rd-doubt{display:none}.rd-doubts .rd-doubt{display:block}.rd-doubt i{position:absolute;border-bottom:2px dotted #b3401f;background:#e8743b1f;pointer-events:auto}
+@media(max-width:700px){#rd h2{order:-1;flex:1 1 50%}#rd button{padding:0 9px}.rd-find{flex:1}.rd-find input{width:100%;min-width:0}.rd-tools{overflow-x:auto;max-width:100%;scrollbar-width:none}}
+
+.rd-spots i{position:absolute;pointer-events:none;border-radius:3px}#rd .rd-spots button{position:absolute;right:0;top:0;transform:translateY(-100%);pointer-events:auto;border:0;background:#0b5563;color:#f4fafb;height:auto;min-width:0;font:500 .82rem/1 Familjen,Amiri,system-ui,sans-serif;padding:.32rem .55rem;border-radius:3px 3px 0 0;cursor:pointer;opacity:.5}
+.rd-spots button:hover,.rd-spots button:focus-visible,.rd-page:hover #rd .rd-spots button{opacity:1}.rd-spots i:has(button:hover),.rd-spots i:has(button:focus-visible){outline:2px solid #0b5563}
+.tellbar{position:fixed;left:50%;top:.8rem;transform:translateX(-50%);z-index:60;display:flex;flex-wrap:wrap;gap:.3rem 1rem;align-items:center;max-width:min(94vw,46rem);padding:.7rem 1rem;background:#12262c;color:#f4fafb;border-radius:4px;font:500 1rem/1.4 Familjen,Amiri,system-ui,sans-serif;overflow-wrap:anywhere}.tellbar a{color:#ffe45c;padding:.3rem 0}.tellbar button{border:1px solid #6d858c;background:none;color:inherit;font:inherit;min-height:2.3rem;padding:0 .8rem;border-radius:3px;cursor:pointer}
+#work .link{background:none;border:0;color:inherit;font:inherit;text-decoration:underline;cursor:pointer;padding:.2rem .4rem}
+#work:has(button){white-space:normal}
