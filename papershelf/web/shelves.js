@@ -547,7 +547,15 @@ function showSort() {
   $("sort").replaceChildren(...modesNow().map(m => { const e = document.createElement("button"); e.textContent = m; e.setAttribute("aria-pressed", m === mode); e.onclick = () => { if (!busy && m !== mode) { leaning.forEach(b => lean(b, false)); leaning = []; setMode(m); } }; return e; }));
   $("sort").querySelector("[aria-pressed=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" });
 }
-function showRooms() { $("room").hidden = rooms.length < 2; requestAnimationFrame(() => document.body.style.setProperty("--side", $("side").offsetWidth + "px")); $("room").replaceChildren(...rooms.map((r, i) => new Option(`${r.name} (${r.list.length})`, i, false, i === room))); }
+/* The words that arrange the shelves take the room between the name and the buttons: in the middle when they fit, and never cut while there is place. */
+const edge = () => { const s = $("sort"), at = Math.abs(s.scrollLeft); s.style.setProperty("--l", at > 4 ? "#0002" : "#000"); s.style.setProperty("--r", at + s.clientWidth < s.scrollWidth - 4 ? "#0002" : "#000"); };
+function bar() {
+  const s = $("sort"); s.style.cssText = ""; s.classList.remove("cut"); if (innerWidth <= 900 || s.hidden) return;
+  const n = document.querySelector("h1").getBoundingClientRect(), b = $("side").getBoundingClientRect(), a = Math.min(n.right, b.right) + 18, z = Math.max(n.left, b.left) - 14; s.style.cssText = "max-width:none;width:max-content;transform:none;left:0";
+  const w = Math.ceil(s.getBoundingClientRect().width), fits = w <= z - a; s.style.width = Math.min(w, z - a) + "px"; s.style.left = (fits ? Math.min(Math.max((innerWidth - w) / 2, a), z - w) : a) + "px"; s.classList.toggle("cut", !fits); if (!fits) { const p = s.querySelector("[aria-pressed=true]"); if (p) s.scrollLeft = p.offsetLeft - (z - a - p.offsetWidth) / 2; edge(); }
+}
+{ const o = new ResizeObserver(() => requestAnimationFrame(bar)); o.observe($("side")); o.observe(document.querySelector("h1")); new MutationObserver(() => requestAnimationFrame(bar)).observe($("sort"), {childList: true, characterData: true, subtree: true, attributes: true, attributeFilter: ["hidden"]}); addEventListener("resize", bar); document.fonts?.ready.then(bar); $("sort").addEventListener("scroll", edge, {passive: true}); $("sort").addEventListener("wheel", e => { if (!e.deltaX) $("sort").scrollLeft += e.deltaY; }, {passive: true}); }
+function showRooms() { $("room").hidden = rooms.length < 2; $("room").replaceChildren(...rooms.map((r, i) => new Option(`${r.name} (${r.list.length})`, i, false, i === room))); }
 $("room").onchange = e => !busy && enter(+e.target.value);
 $("listbtn").onclick = () => { const on = $("list").hidden; $("list").hidden = !on; $("listbtn").setAttribute("aria-expanded", on); if (on) fillList(); };
 $("ask").onsubmit = e => { e.preventDefault(); $("q").blur(); ask($("q").value); };

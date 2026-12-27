@@ -86,6 +86,32 @@ def test_sorting(box):
             post.book(box.out, box.folder, box.mail(s)["id"])
 
 
+def test_notices_of_a_machine_take_one_line(box):
+    git = "GitHub <notifications@github.example>"
+    for n, c in enumerate(("90ef0f7", "90ef0f7", "7f6b1e0")):
+        box.put(mail(git, ME, f"[ada/lamps] Run failed: tests - main ({c})", "All jobs have failed.", head={"List-Id": "<lamps.ada.github.example>"}), days=n / 10)
+    for w in ("one", "two"):
+        box.put(mail(ADA, ME, "The plan", w))
+    box.join()
+    rows = post.listing(box.out)["rows"]
+    top = next(r for r in rows if "Run failed" in r["subj"])
+    assert top["kind"] == "alert" and not top["big"] and "90ef0f7" in top["subj"] and len(top["again"]) == 2
+    assert len(rows) == 3, "two letters of a person stay two"
+    assert [len(r.get("again", [])) for r in post.listing(box.out, addr="notifications@github.example")["rows"]] == [1, 0], "all of one sender: only what came twice"
+    a, b = [{"id": i, "addr": "a@b.example", "kind": "personal", "subj": "Hi", "at": 5} for i in (1, 2)]
+    assert [r["id"] for r in post.fold([a, b], ["<m1>", "<m1>"])] == [1], "the same letter in two mailboxes"
+
+
+def test_mail_read_before_is_sorted_again_once(box):
+    box.put(mail("GitHub <notifications@github.example>", ME, "Run failed: tests", "x", head={"List-Id": "<l.example>"}))
+    box.join()
+    with post.store(box.out) as db:
+        db.execute("UPDATE msg SET kind='subscription'")
+        db.execute("PRAGMA user_version=0")
+    box.look()
+    assert box.mail("Run failed: tests")["kind"] == "alert"
+
+
 def test_teaching_holds_for_what_comes(box):
     box.put(mail(SHOP, ME, "One", "Sale"), days=1)
     box.join()
@@ -222,7 +248,9 @@ def test_two_accounts_and_leaving(box):
     post.add(box.out, "second@gmail.com", KEY)
     box.look(1)
     first, second = post.state(box.out)["accounts"]
-    assert len(post.listing(box.out)["rows"]) == 2 and len(post.listing(box.out, acc=second["id"])["rows"]) == 1
+    rows = post.listing(box.out)["rows"]
+    assert len(rows) == 1 and len(rows[0]["again"]) == 1, "the same letter in both, on one line"
+    assert len(post.listing(box.out, acc=second["id"])["rows"]) == 1
     box.post.leave(second["id"], forget=True)
     assert locker.get(box.out, "mail-" + second["id"]) in ("", None) and len(post.listing(box.out)["rows"]) == 1
     box.post.leave(first["id"], forget=False)

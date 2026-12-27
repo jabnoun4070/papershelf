@@ -21,6 +21,7 @@ BRANDS = {"paypal": "paypal", "amazon": "amazon", "apple": "apple", "microsoft":
 CODE = re.compile(r"\b(verification code|security code|one.time (?:code|password|pass)|login code|sign.?in code|confirmation code|passcode|\botp\b|2fa|code de (?:verification|securite|confirmation|connexion|validation)|code a usage unique|votre code)\b|رمز (?:التحقق|الامان|الدخول|التاكيد)|كود التحقق", re.I)
 DIGITS = re.compile(r"(?<![\w.,:/-])(?:[A-Z]{1,3}-)?(\d{4,8}|\d{3}[ -]\d{3})(?![\w.,:/-]*\w)")
 ALERT = re.compile(r"(new sign.?in|new login|new device|security alert|unusual (?:activity|sign)|password (?:was |has been )?(?:changed|reset)|suspicious (?:activity|login)|recovery (?:e-?mail|phone)|nouvelle connexion|alerte de securite|activite (?:inhabituelle|suspecte)|mot de passe (?:a ete )?(?:modifie|change|reinitialise)|connexion (?:inhabituelle|suspecte)|تنبيه امان|تسجيل دخول جديد|تغيير كلمه (?:السر|المرور))", re.I)
+FAIL = re.compile(r"\b(?:run|runs|build|deploy(?:ment)?|pipeline|workflow|job|backup|sync|synchroni[sz]ation|test|tests|check|checks)\b.{0,40}\b(?:failed|failing|failure)\b|\b(?:failed|broken) (?:run|build|deployment|pipeline|workflow|job|backup)\b|\bechec (?:de |du |d.)(?:la |l.)?(?:build|compilation|deploiement|pipeline|sauvegarde|synchronisation|tache)", re.I)
 BANK = re.compile(r"\b(bank|banque|bancaire|account statement|releve (?:de compte|bancaire)|virement|wire transfer|carte (?:bancaire|bleue)|credit card|debit card|iban|solde (?:de votre|du) compte|prelevement|mandat minute)\b|بنك|المصرف|تحويل بنكي|كشف حساب|البطاقه البنكيه", re.I)
 BANKS = re.compile(r"(?:^|[.@-])(?:\w*bank\w*|\w*banque\w*|bnpparibas|societegenerale|creditagricole|labanquepostale|boursorama|revolut|wise|n26|biat|stb|bna|bh|uib|attijari\w*|amen|zitouna\w*|albaraka\w*|ubci|bfi)\.", re.I)
 TRADE = re.compile(r"\b(invoice|receipt|order (?:number|confirm|no)|your order|shipped|shipping|delivery|tracking|booking|reservation|payment received|facture|recu|commande|livraison|expedi|colis|reservation|paiement|devis|abonnement|billet)\b|فاتوره|وصل|طلبيه|توصيل|شحنه|حجز", re.I)
@@ -134,6 +135,8 @@ def judge(m: dict, ctx: dict) -> tuple[str, bool, list[str]]:
             return "code", False, ["It holds a code to sign in or confirm"]
         if ALERT.search(s) or ALERT.search(t[:600]) and (robot or bulk):
             return "alert", True, ["It speaks of a sign-in or a password"]
+        if FAIL.search(s) and (robot or bulk) and not known:
+            return "alert", False, ["Something that runs by itself did not succeed"]
         if BANKS.search(addr) or BANK.search(s) and not known and not bulk or len(BANK.findall(t)) > 2 and robot:
             kind, why = "bank", ["The sender or the words belong to a bank"]
         elif bulk and not known:

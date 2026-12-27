@@ -433,6 +433,11 @@ class Reader:
             if sent:                            # first whom the reader writes to, since that decides who is known
                 self.box(sent, "sent")
             self.box("INBOX", "in")
+            if db.execute("PRAGMA user_version").fetchone()[0] < 1:         # mail read before 2.0.1 did not know the notices of a failure
+                for m in db.execute("SELECT * FROM msg WHERE mine=0 AND kind IN ('subscription','company','normal')").fetchall():
+                    if sorter.FAIL.search(sorter.fold(m["subj"] or "")):
+                        resort(self, m)
+                db.execute("PRAGMA user_version=1")
             db.commit()
         return self.new
 
@@ -766,6 +771,24 @@ def row(r, files=0) -> dict:
     return d
 
 
+def fold(rows: list[dict], mids: list[str], all_=False) -> list[dict]:
+    """The same mail in two mailboxes, and the notices a machine sends again and again, take one line. The others are kept in it."""
+    first, out = {}, []
+    for r, mid in zip(rows, mids):
+        same = [("mid", mid)] if mid else []
+        if not all_ and r["kind"] in ("subscription", "alert", "company"):
+            same.append((r["addr"], r["kind"], re.sub(r"\((?=[0-9a-f]*\d)[0-9a-f]{7,40}\)", "()", r["subj"] or "").strip().lower()))
+        top = next((first[k] for k in same if k in first), None)
+        if top is None or not r["subj"] or top["at"] - r["at"] > 7 * 86400:
+            top = None
+            out.append(r)
+        else:
+            top.setdefault("again", []).append(r)
+        for k in same:
+            first[k] = top or r
+    return out
+
+
 def listing(out, kind="", acc="", q="", addr="", before=0, n=60) -> dict:
     if not any_(out):
         return {"rows": [], "count": {}, "more": False}
@@ -800,7 +823,7 @@ def listing(out, kind="", acc="", q="", addr="", before=0, n=60) -> dict:
         have = dict(db.execute(f"SELECT msg, COUNT(*) FROM att WHERE msg IN ({','.join(str(r['id']) for r in rows) or 0}) GROUP BY msg").fetchall())
         count = {k: c for k, c in db.execute(f"SELECT kind, COUNT(*) FROM msg WHERE {base} GROUP BY kind", vals)}
         count["big"], count["new"] = db.execute(f"SELECT SUM(big), SUM(seen=0 AND read=0) FROM msg WHERE {base}", vals).fetchone()
-        return {"rows": [row(r, have.get(r["id"], 0)) for r in rows[:n]], "count": {k: c or 0 for k, c in count.items()}, "more": len(rows) > n}
+        return {"rows": fold([row(r, have.get(r["id"], 0)) for r in rows[:n]], [r["mid"] for r in rows[:n]], bool(addr)), "count": {k: c or 0 for k, c in count.items()}, "more": len(rows) > n, "last": rows[:n][-1]["at"] if rows else 0}
 
 
 def one(out, i: int, look=True) -> dict:

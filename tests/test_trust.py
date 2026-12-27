@@ -175,6 +175,13 @@ def test_other_pages_are_refused(shut):
     assert ask(srv, "/api/user", "POST", b'{"id":"000000000000","change":{}}', Sec_Fetch_Site="cross-site", Sec_Fetch_Mode="navigate", Sec_Fetch_Dest="document", **ok)[0] == 403
 
 
+def test_a_refusal_is_heard(shut):
+    """What came with it is taken first. Otherwise Windows cuts the line, and the answer is lost."""
+    srv, out = shut
+    for more, code in (({}, 401), ({"X_Papershelf_Key": gate.key(out), "Origin": "https://evil.example"}, 403)):
+        assert ask(srv, "/api/user", "POST", b"x" * 900_000, **more)[0] == code
+
+
 def test_only_what_the_pages_need_is_given(shut):
     srv, out = shut
     ok = {"X_Papershelf_Key": gate.key(out)}

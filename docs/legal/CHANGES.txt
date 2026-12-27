@@ -1,5 +1,17 @@
 # What changed
 
+## 2.0.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.0.1-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Mended
+- Warqa is no longer hidden behind her own panel when the window was opened small and made bigger afterwards.
+- The words at the top of the shelves use all the room between the name and the buttons. Nothing is cut while there is place.
+- The same notice sent again and again, or the same mail in two mailboxes, takes one line in the mail. The others open under it.
+- Notices that a build, a backup or a test failed are now under **Alerts**, not under **Subscriptions**.
+- What a notebook cell prints on Windows ends its lines as everywhere else.
+- On Windows, a refused request always gets its answer.
+
 ## 2.0.0
 
 **New here?** Download `Papershelf-Setup.exe`. **Already have 1.5 or later?** The same installer keeps your library, or take the small update: **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.0.0-parts1.zip`.

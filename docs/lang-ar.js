@@ -3840,5 +3840,7 @@ Lang.add({
 "{}, advised for this computer": "{}، موصى به لهذا الحاسوب",
 "{}, too heavy here": "{}، ثقيل هنا",
 "Continue": "متابعة",
+"{} times": "{} مرات|{} مرة|مرتان",
+"Something that runs by itself did not succeed": "شيء يعمل من تلقاء نفسه لم ينجح",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });

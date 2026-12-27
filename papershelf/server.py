@@ -1616,10 +1616,23 @@ class Handler(SimpleHTTPRequestHandler):
             data = write_topics(self.out)
         return self._json({"file": file, "topics": data})
 
+    def _hear(self):
+        """What came with a refused request is taken and dropped. Windows cuts the line when words are left unread, and the answer is lost."""
+        try:
+            left = int(self.headers.get("Content-Length") or 0)
+            self.close_connection = self.close_connection or left > 1_000_000
+            left = min(left, 1_000_000)
+            while left > 0 and (b := self.rfile.read(min(left, 65536))):
+                left -= len(b)
+        except (OSError, ValueError):
+            self.close_connection = True
+
     def do_POST(self):
         if not self._own():
+            self._hear()
             return self._send(403, b"{}")
         if not self.server.gate.knows(self.headers):
+            self._hear()
             self.close_connection = True
             return self._send(401, b'{"error":"This window has no key. Open Papershelf from its icon."}')
         try:
@@ -1642,6 +1655,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
         if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready") or "application/json" not in (self.headers.get("Content-Type") or ""):
+            self._hear()
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):

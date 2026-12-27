@@ -74,7 +74,7 @@ def main():
     os.dup2(os.open(os.devnull, os.O_RDONLY), 0)
     ends = [(1, catch(1, "out")), (2, catch(2, "err"))]
     for n, fd in (("stdout", 1), ("stderr", 2)):
-        setattr(sys, n, open(fd, "w", encoding="utf-8", errors="replace", buffering=1, closefd=False))
+        setattr(sys, n, open(fd, "w", encoding="utf-8", errors="replace", newline="\n", buffering=1, closefd=False))
     ns = {"__name__": "__main__", "__builtins__": builtins, "display": lambda *v: [show.value(x, emit) for x in v] and None}
     builtins.input = no_input
 

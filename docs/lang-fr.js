@@ -3840,5 +3840,7 @@ Lang.add({
 "{}, advised for this computer": "{}, conseillé pour cet ordinateur",
 "{}, too heavy here": "{}, trop lourd ici",
 "Continue": "Continuer",
+"{} times": "{} fois",
+"Something that runs by itself did not succeed": "Quelque chose qui tourne tout seul a échoué",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

@@ -29,7 +29,7 @@
 @media (max-width:40rem){#warqa{width:84px;height:78px;right:8px;bottom:10px}#warqa.high{bottom:88px}#wq{right:12px;bottom:94px;max-height:calc(100dvh - 116px)}#wq.high{bottom:170px;max-height:calc(100dvh - 190px)}.undo{margin-inline-end:0}}
 @media (prefers-reduced-motion:reduce){#warqa,#warqa *{animation:none!important}#wq{animation:none}}
 @media print{#warqa,#wq{display:none}}
-#warqa.room{bottom:58px}#wq.room{bottom:168px;max-height:min(36rem,calc(100dvh - 190px))}
+#warqa.room{bottom:58px}#wq.room{bottom:172px;max-height:min(36rem,calc(100dvh - 186px))}@media (min-width:40.01rem){#wq.high{bottom:206px;max-height:min(36rem,calc(100dvh - 220px))}}
 #wq .log p{margin:0}#wq .she p{margin:0 0 .4rem}
 /* On the plain pages she takes less room while she sleeps, and the end of a page can always be scrolled above her. */
 #warqa:not(.on):not(.room):not(.high){width:86px;height:80px;right:10px;bottom:10px}
