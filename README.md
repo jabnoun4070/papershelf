@@ -4,6 +4,10 @@ Point it at a messy folder. Every file becomes a book on real shelves: documents
 
 **[Open the live demo](https://jabnoun4070.github.io/papershelf/)**
 
+[![A five-minute tour of Papershelf, with narration](assets/tour.jpg)](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4)
+
+**Five-minute tour:** [play it in the browser](https://jabnoun4070.github.io/papershelf/tour.mp4) or [download it](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4). Everything in it is invented or under an open licence.
+
 ![Books on wooden shelves, grouped by subject](assets/shelves.png)
 
 ![A paper open at the page that answers the request, with the words marked](assets/open.png)
@@ -229,7 +233,7 @@ Papershelf finds the exercises inside your worksheets and exams. Ask for "SQL ex
 
 ## Start
 
-**Windows:** download `Papershelf-Setup.exe` from the [releases](https://github.com/jabnoun4070/papershelf/releases) and open it. Nothing else has to be installed: Python and the reader of scans (French, English, Arabic) are inside. It is installed for you only, so no administrator is needed, and no black window opens.
+**Windows:** download [`Papershelf-Setup.exe`](https://github.com/jabnoun4070/papershelf/releases/latest/download/Papershelf-Setup.exe) (about 100 MB) and open it. Nothing else has to be installed: Python and the reader of scans (French, English, Arabic) are inside. It is installed for you only, so no administrator is needed, and no black window opens.
 
 The file is not signed, so Windows may show "Windows protected your PC". Press **More info**, then **Run anyway**. From version 1.4, the page **Safety and updates** brings later versions as a small file. The installer of a new version also works over the old one, and keeps your library. It is removed like any program, in the settings of Windows; your files and your library stay.
 
@@ -439,7 +443,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Push a tag such as `v1.4.0` and GitHub makes both and adds them to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.5.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
