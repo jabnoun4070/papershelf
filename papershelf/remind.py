@@ -291,8 +291,8 @@ def _rest(raw, cut) -> str:
 
 
 # ---------- the watch ----------
-SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel."},
-        "ar": {"A date in your files": "تاريخ في ملفاتك", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", ", and {} more": "، و{} غيرها", "This is how a reminder looks.": "هكذا يبدو التذكير."}}
+SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel.", "A mail account needs a new key": "Un compte mail a besoin d’une nouvelle clé"},
+        "ar": {"A date in your files": "تاريخ في ملفاتك", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", "This is how a reminder looks.": "هكذا يبدو التذكير.", "A mail account needs a new key": "حساب بريد يحتاج إلى مفتاح جديد"}}
 
 
 def tongue(out) -> str:

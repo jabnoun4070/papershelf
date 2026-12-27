@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import disk, remind, scholar, vault
+from . import disk, post, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -123,6 +123,8 @@ def _tips(c, out, s) -> list[dict]:
         add("compare", "compare", "I can show what changed between two versions of a file.", f"{c['versions']} files have an older version.", "Compare two files", "quick?task=compare")
     if c["langs"].get("ar") and (c["langs"].get("fr") or c["langs"].get("en")):
         add("meaning", "search", "Ask in one language and I also find the files in the others.", "Your files speak more than one language.", "Try a search", "search?q=" + "contract")
+    if not post.state(out)["accounts"]:
+        add("mail", "mail", "I can read your mail and tell you what matters in it.", "Only on this computer, and only reading. Each account needs a key, which takes a minute.", "Connect the mail", "mail")
     add("phone", "phone", "Your phone can send photos here, and I can send files to it.", "Both on the same Wi-Fi, without any cable or account.", "Connect the phone", "phone")
     add("living", "shelf", "A shelf can fill itself: say “invoices of 2026” once.", "New files that fit come by themselves.", "Make a shelf", "shelf")
     if not s["disk"]:
@@ -133,6 +135,24 @@ def _tips(c, out, s) -> list[dict]:
         add("cards", "cards", "A course can become question cards.", f"{n(c['long'])} long books are here.", "Learn from a book", "play")
     add("share", "share", "Any file can go to a mail, WhatsApp, the printer or your phone from its page.", "Look for “Share”.", "See a book", "")
     return t
+
+
+def _mail(out) -> list[dict]:
+    """What the mail has to say: a key that broke, what is important and new, who waits, days that could be reminders."""
+    if not post.any_(out):
+        return []
+    rows = [{"key": f"key-{a['id']}-{a.get('last', 0) // 86400}", "kind": "due", "icon": "lock", "say": f"The mail of {a['address']} needs a new key.", "why": "The mail service does not accept the old one any more.", "act": ["Get a new key", "mail/accounts"]} for a in post.state(out)["accounts"] if a.get("state") == "key"]
+    new = [m for m in post.listing(out, "big", n=30)["rows"] if not m["seen"] and not m["read"] and time.time() - m["at"] < 5 * 86400]
+    who = lambda m: m["name"] or m["addr"]
+    if new:
+        rows.append({"key": f"mail-{new[0]['id']}", "kind": "mail", "icon": "mail", "say": f"{who(new[0])[:50]} wrote: “{(new[0]['subj'] or '…')[:80]}”." if len(new) == 1 else f"{len(new)} important messages are new.", "why": new[0]["start"][:140] if len(new) == 1 else f"The newest is from {who(new[0])[:60]}.", "act": ["Read it", f"mail/{new[0]['id']}"] if len(new) == 1 else ["Read them", "mail?see=big"]})
+    me = [m for m in post.waiting(out)["me"] if m["id"] not in [n["id"] for n in new]]
+    if me:
+        rows.append({"key": f"answer-{me[0]['id']}", "kind": "mail", "icon": "chat", "say": f"{who(me[0])[:50]} waits for your answer.", "why": (me[0]["subj"] or me[0]["start"])[:140], "act": ["Look", f"mail/{me[0]['id']}"]})
+    h = post.hints(out)
+    if h:
+        rows.append({"key": f"hints-{h[0]['id']}", "kind": "mail", "icon": "clock", "say": "A day in your mail could become a reminder." if len(h) == 1 else f"{len(h)} days in your mail could become reminders.", "why": f"{h[0]['say'][:120]}", "act": ["See them", "mail/todo"]})
+    return rows
 
 
 def _nice(at: str) -> str:
@@ -153,6 +173,7 @@ def brief(out, on_disk=False) -> dict:
         if n <= 14:
             rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
     rows = rows[:8]
+    rows += _mail(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
         k = sum(f["news"] for f in news)
@@ -211,6 +232,14 @@ def understand(text: str, flat: str, here: str) -> dict | None:
     r = remind.understand(text)
     if r:
         return {"act": "remind", **r}
+    bare = " ".join(re.sub(r"[^\w\s@]+", " ", flat).split())
+    if re.search(r"^(?:(?:do i have|is there|any|check|read|show|open)? ?(?:me )?(?:my |the |any )?(?:new )?(?:(?:e ?)?mails?|inbox|messages)|(?:ai je|est ce que j ai|voir|ouvre|lis|y a t il)? ?(?:de |des |mes |les )?(?:nouveaux? )?(?:(?:e ?)?mails?|messages|courriels?)|بريدي|هل (?:عندي|لدي|وصل) (?:بريد|رسا\w+)(?: جديد\w*)?)$", bare):
+        return {"act": "go", "to": "mail"}
+    if re.search(r"^(?:who (?:is waiting|waits) for (?:my|an) (?:answer|reply)|who do i (?:have to|need to) answer|a qui dois je repondre|qui attend (?:ma|une) reponse|من ينتظر رد\w*)$", bare):
+        return {"act": "go", "to": "mail/todo"}
+    m = re.search(r"^(?:show|find|open|read)(?: me)? (?:the |my |all )?(?:(?:e ?)?mails?|messages) (?:from|of|about|on|by) (.{2,60})$|^what did (.{2,50}) (?:write|send)(?: me| to me)?$|^(?:montre|cherche|trouve|lis)(?: moi)? (?:les |mes )?(?:(?:e ?)?mails?|messages|courriels?) (?:de|sur) (.{2,60})$|^(?:اعرض |ابحث عن )?رسا\w+ (?:من|حول|عن) (.{2,60})$", bare)
+    if m:
+        return {"act": "go", "to": "mail?q=" + _quote(next(x for x in m.groups() if x))}
     if re.search(r"^(?:what (?:do i have|have i got|should i do|is due|must i do)|what s (?:new|due|up)|anything (?:new|due)|brief me|my day|quoi de neuf|qu est ce que j ai|que dois je faire|qu ai je a faire|ما الجديد|ماذا عندي|شنوه عندي|شنو عندي)", flat):
         return {"act": "brief"}
     if re.search(r"^(?:what can you do|what can (?:i|papershelf) do|help(?: me)?$|how do(?:es)? (?:this|it) work|que (?:peux|sais) tu faire|aide(?: moi)?$|comment ca marche|ماذا تستطيعين|ماذا يمكنك|مساعده$|ساعديني$)", flat):

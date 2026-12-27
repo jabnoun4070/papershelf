@@ -45,6 +45,18 @@ On the shelves every tool opens in its own panel beside the books. Move the pane
 - **Follow a subject,** and Warqa tells you about new papers once a week.
 - Only words, titles and numbers are sent, and only when you ask. See [privacy](PRIVACY.md).
 
+### Mail: what matters, and the files on the shelves
+
+![The mail page: sorted messages with their kinds and counts](assets/mail.png)
+
+Connect one or several accounts (Gmail, or any service that offers IMAP). Papershelf reads them on your computer and sorts what comes: work, personal, bank, companies, subscriptions, alerts, codes, suspicious. It always says why, and learns when you correct it.
+
+- **The key.** Type the address, press **Get my key**, copy it from Google, press **Paste**. It is a password for Papershelf alone, one for each account. It is tried at once, locked by Windows, and never part of a copy. **Disconnect** erases it and opens the page where you delete it at Google too.
+- **Attachments.** Documents and pictures from people you write to land in the folder “From mail” and on your shelves. Each is checked first: its real type, macros, PDFs that start something, and the virus scanner of Windows if it is on. Strangers, packages and large files ask. Programs never come.
+- **Reminders.** “Please answer before 15 January” is offered as a reminder. **To do** lists who waits for you, and for whom you wait.
+- **Traps.** A sender that borrows a name, or a link that shows one address and leads to another, closes the links and files of that mail.
+- **Only reading.** The connection is opened for reading only. Nothing is sent, moved, marked or deleted, and no picture in a mail is loaded.
+
 ### Share, and choose what goes in
 
 - **Share** any file by mail, WhatsApp, the printer, or to your phone over your own Wi-Fi. Papershelf sends nothing by itself.
@@ -499,7 +511,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.8.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v1.9.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

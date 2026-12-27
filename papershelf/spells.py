@@ -28,7 +28,8 @@ ASK = set("everything all about my mine our me i know knowledge want book write 
 
 
 def safe(name: str, most=90) -> str:
-    return re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*]', " ", str(name))).strip(". ")[:most].strip() or "New book"
+    n = re.sub(r"\s+", " ", re.sub(r'[\x00-\x1f<>:"/\\|?*]', " ", str(name))).strip(". ")[:most].strip() or "New book"
+    return "_" + n if re.fullmatch(r"(?i)(?:con|prn|aux|nul|com\d|lpt\d)(?:\..*)?", n) else n     # names that Windows keeps for itself
 
 
 def fresh(folder: Path, name: str) -> Path:

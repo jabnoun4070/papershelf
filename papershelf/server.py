@@ -19,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, order, phone, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, aide, bundles, choose, cutout, disk, eyes, fixes, formulas, geometry, keeper, letters, living, locker, meaning, moves, order, phone, post, power, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -248,6 +248,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(letters.everything(self.out))
         if path == "/api/research":
             return self._json(self._desk())
+        if path == "/api/mail":
+            return self._json(self.server.post.about())
         m = re.fullmatch(r"/api/research/([0-9a-f]{12})", path)
         if m:                                   # a list that was checked before
             return self._json(read_json(scholar.place(self.out, m[1]), {}))
@@ -988,6 +990,70 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
 
+    def _mail(self, d):
+        """The mail of the reader. It is only read: nothing here can send, move or delete a mail over there."""
+        do, out, p = d.get("do"), self.out, self.server.post
+        folder = self.watcher.folder if self.watcher else None
+        try:
+            if do == "list":
+                return self._json({**post.listing(out, str(d.get("kind") or ""), str(d.get("acc") or ""), str(d.get("q") or "")[:200], str(d.get("addr") or ""), int(d.get("before") or 0)), "wait": len([f for f in post.files(out) if f["state"] == "ask"]), "todo": len(post.hints(out)) + len(post.waiting(out)["me"])})
+            if do == "one":
+                return self._json(post.one(out, int(d["id"])))
+            if do == "todo":
+                return self._json({"hints": post.hints(out), **post.waiting(out)})
+            if do == "files":
+                return self._json({"rows": post.files(out)})
+            if do == "people":
+                return self._json({"rows": post.people(out), "senders": post.senders(out)})
+            if do == "add":
+                a = post.add(out, d.get("address"), d.get("key"), d.get("host") or "", int(d.get("port") or 0))
+                p.wake.set()
+                return self._json({**p.about(), "added": a["id"]})
+            if do in ("pause", "go"):
+                post.change(out, str(d["id"]), paused=do == "pause", last=0)
+                p.wake.set()
+            elif do == "remove":
+                p.leave(str(d["id"]), bool(d.get("forget")))
+            elif do == "now":
+                p.now()
+            elif do == "set":
+                post.settings(out, d.get("change") or {})
+                p.now()
+            elif do == "teach":
+                post.teach(out, int(d["id"]), str(d.get("kind") or ""), bool(d.get("whole")))
+                return self._json(post.one(out, int(d["id"])))
+            elif do == "trust":
+                ids = post.trust(out, str(d["addr"]), d.get("on") is not False)
+                if ids and folder:
+                    self.server.study.start(post.fetch, out, folder, ids)
+                return self._json({"files": len(ids), "work": self.server.study.state})
+            elif do == "take":
+                if not folder:
+                    raise ValueError("Start the library with its folder first.")
+                self.server.study.start(_mail_files, out, folder, [int(i) for i in (d.get("ids") or [])[:50]])
+                return self._json({"work": self.server.study.state})
+            elif do == "leave":                 # a file that is not wanted
+                with post.store(out) as db:
+                    db.executemany("UPDATE att SET state='left' WHERE id=? AND state IN ('ask','bad','here')", [(int(i),) for i in (d.get("ids") or [])[:200]])
+            elif do == "hint":
+                h = post.settle(out, int(d["id"]), "taken" if d.get("yes") else "left")
+                if h and d.get("yes"):
+                    r = remind.add(out, (h["say"] if h["meet"] or len(h["say"]) > 25 else f"{h['subj']}: {h['say']}")[:180] + (f" ({h['who']})" if h["who"] else ""), str(d.get("at") or post.when(h)))
+                    return self._json({"reminder": r})
+            elif do == "book":
+                if not folder:
+                    raise ValueError("Start the library with its folder first.")
+                return self._json({"file": post.book(out, folder, int(d["id"]))})
+            elif do == "drop":
+                post.drop(out, int(d["id"]))
+            else:
+                raise ValueError("The request could not be read.")
+        except (KeyError, TypeError):
+            return self._json({"error": "The request is incomplete."}, 400)
+        except ValueError as e:
+            return self._json({"error": str(e)}, 400)
+        return self._json(p.about())
+
     def _desk(self):
         """What the reader follows, keeps and has checked, without asking anybody."""
         s, done = scholar.state(self.out), []
@@ -1285,7 +1351,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/templates", "/api/share", "/api/research", "/api/mail") or "application/json" not in (self.headers.get("Content-Type") or ""):
             return self._send(404, b"{}")
         size = int(self.headers.get("Content-Length") or 0)
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
@@ -1314,6 +1380,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._templates(d)
             if self.path == "/api/share":
                 return self._share(d)
+            if self.path == "/api/mail":
+                return self._mail(d)
             if self.path == "/api/research":
                 return self._research(d)
             if self.path == "/api/look":
@@ -1373,6 +1441,16 @@ class Server(ThreadingHTTPServer):
             traceback.print_exc()
 
 
+def _mail_files(out, folder, ids, step):
+    """Attachments the reader asked for. A closed door becomes a sentence for the page."""
+    try:
+        return post.fetch(out, folder, ids, step, own=True)
+    except post.Refused:
+        raise ValueError("The mail service does not accept the key any more. Get a new one under “Accounts”.") from None
+    except post.Later:
+        raise ValueError("The mail service could not be reached. Is this computer connected to the internet?") from None
+
+
 def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=None, key=None) -> ThreadingHTTPServer:
     out = Path(out).resolve()
     if not (out / "data" / "library.js").exists():
@@ -1393,6 +1471,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
     srv.phones = phone.Phones(out, watcher, WORK)
     srv.tray = tray.Tray(out)
+    srv.post = post.Post(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))), lambda: watcher.folder if watcher else None)
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

@@ -1,5 +1,22 @@
 # What changed
 
+## 1.9.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.9.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Mail.** Several accounts in one place. Every mail is sorted, with the reason: work, personal, bank, companies, subscriptions, alerts, codes, suspicious. Correct a sender once, and it holds for all that comes.
+- **An easy key.** Type the address, press **Get my key**, copy it from Google, press **Paste**. It is tried at once, and Warqa tells you when it stops working. Each account has its own card: pause, change the key, disconnect.
+- **Files on the shelves.** Documents and pictures from people you write to come by themselves, after a check. Everyone else, packages and large files ask first. Programs never come.
+- **Nothing forgotten.** Last days and meetings in the mail become reminders when you say yes. You see who waits for your answer, and whose answer you wait for.
+- **People.** Who writes to you, whom you write to, and which lists you never open.
+- Warqa understands "any new mail?", "show mails from Ada" and "who waits for my answer", in three languages.
+
+### Good to know
+- Papershelf only reads. To answer, a button opens the mail in Gmail.
+- Google gives such a key only when two-step verification is on. Accounts of a school or a company often forbid it. Outlook and Hotmail cannot be connected.
+- No picture and no page of a mail is loaded, so a sender does not learn that you read it.
+
 ## 1.8.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-1.8.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

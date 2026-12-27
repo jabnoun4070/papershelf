@@ -18,6 +18,7 @@ The law of some countries does not let this be excluded completely, for example 
 ## Results can be wrong
 
 - Text read from photos and scans, tables, dates, sums, summaries, translations, corrected texts, answers to exercises and everything a language model writes can be wrong. Check them before you rely on them.
+- The sorting of mail and the warnings about suspicious mail and files are a help, not a protection. A harmful message or attachment can be missed. Keep your virus scanner on, and check with the sender when in doubt.
 - Reminders come only while Papershelf runs. Do not trust them alone for a medicine, a payment, a court date or anything else where a miss does harm.
 - The templates of letters, certificates and invoices are examples of form. They are not legal, tax, accounting or medical advice. What your office or your country asks for may differ.
 

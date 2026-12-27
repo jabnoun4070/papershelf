@@ -125,6 +125,7 @@ def _door(out, port, watch=True, locked=True):
             if watch:
                 srv.phones.start()
                 srv.bell.start()
+                srv.post.start()
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
             _after(5, power.measure)

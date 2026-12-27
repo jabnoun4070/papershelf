@@ -15,9 +15,9 @@ import zipfile
 from datetime import date, datetime
 from pathlib import Path
 
-FILES = ("words.txt", "user.json", "fixes.json", "shelves.json", "me.json", "folders.json", "said.json", "spells.json", "recipes.json", "look.json", "templates.json", "reminders.json", "aide.json", "scholar.json", "journal.jsonl")
+FILES = ("words.txt", "user.json", "fixes.json", "shelves.json", "me.json", "folders.json", "said.json", "spells.json", "recipes.json", "look.json", "templates.json", "reminders.json", "aide.json", "scholar.json", "mail.json", "journal.jsonl")
 FOLDERS = {"sheets": "*.json", "topics": "*.txt", "plugins": "*.py", "remade": "*.json"}
-NAMES = {"scholar.json": "the papers and subjects you follow", "templates.json": "your templates", "reminders.json": "your reminders", "aide.json": "what the spirit noticed", "recipes.json": "your recipes", "look.json": "your settings", "user.json": "your notes and tags", "fixes.json": "your corrections", "shelves.json": "your shelves", "me.json": "your details for forms", "folders.json": "your choice of folders", "said.json": "what the eyes read", "spells.json": "the books you made", "updates.json": "the settings of updates", "sheets": "an exercise sheet", "remade": "a rebuilt page"}
+NAMES = {"mail.json": "your mail accounts, without their keys", "scholar.json": "the papers and subjects you follow", "templates.json": "your templates", "reminders.json": "your reminders", "aide.json": "what the spirit noticed", "recipes.json": "your recipes", "look.json": "your settings", "user.json": "your notes and tags", "fixes.json": "your corrections", "shelves.json": "your shelves", "me.json": "your details for forms", "folders.json": "your choice of folders", "said.json": "what the eyes read", "spells.json": "the books you made", "updates.json": "the settings of updates", "sheets": "an exercise sheet", "remade": "a rebuilt page"}
 PLACE, DAMAGED = "copies", "damaged"
 NAME = re.compile(r"^\d{4}-\d{2}-\d{2}(?: \d{2}\.\d{2}\.\d{2} (?:yours|before))?\.zip$")
 MOST = 200_000_000

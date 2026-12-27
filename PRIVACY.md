@@ -6,6 +6,7 @@ Papershelf works on your computer. The author receives nothing: no files, no nam
 
 - The content of the files in the folders that you add to the library. You choose which kinds and sizes.
 - If you switch it on, the names, sizes and dates of the files of the whole computer, to find them by name. System folders, programs and hidden folders are left out.
+- If you connect a mail account, the mail of the last months in its inbox, and to whom you wrote in the last year. It only reads: nothing is sent, moved, marked or deleted there. Attachments are fetched as you set it, and programs never.
 
 ## What it keeps, and where
 
@@ -14,7 +15,8 @@ Everything is kept in the folder `Papershelf` in your user folder:
 - the library: text, pictures of pages, and details of your files
 - your notes, highlights, templates and reminders
 - your own details for forms and letters (such as name and address), if you type them
-- the papers and subjects you follow, and keys you gave for other services. Windows locks these keys for your account, and they are left out of every copy
+- the papers and subjects you follow, and keys you gave for other services and mail accounts. Windows locks these keys for your account, and they are left out of every copy
+- the text of the mail of the accounts you connected, who wrote it and when, in the part `mail`. Codes to sign in are made unreadable before they are kept. This part is in no copy. “Disconnect and forget the mail” erases it
 - which parts of the program you have used, so that a tip you do not need is not shown
 
 Apart from the keys, this folder is not encrypted. Whoever can use your account on this computer can read it. To remove it, quit Papershelf and delete the folder. Your own files are elsewhere and stay.
@@ -32,6 +34,7 @@ Only for the things in this list, and only after you ask for them:
 | Look for papers, or follow a subject | Crossref, arXiv, DBLP, OpenAlex: the ones you tick | the words you typed |
 | Check references | Crossref, DataCite, arXiv, OpenAlex | the text of each reference, its title and number |
 | Get a free PDF | the website that offers it | what every website receives |
+| Connect a mail account | the mail service of that account, every few minutes | your address and the key you made for Papershelf |
 | Share by mail or WhatsApp | your mail program, WhatsApp | the title of the file, and what you attach and send yourself |
 | Allow online voices | the maker of your browser | the words that are said aloud |
 | Use a language model of your own choice, or connect an assistant | the one you set up | your question and the passages it needs |
