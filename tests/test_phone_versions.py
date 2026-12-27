@@ -1,4 +1,5 @@
 """The door for the phone, and the versions of an exam. The answers are checked here with plain fractions, not with the code that made them."""
+import importlib.util
 import json
 import random
 import re
@@ -14,6 +15,8 @@ import pytest
 from PIL import Image, ImageDraw
 
 from papershelf import phone, sheet, variants
+
+needs_cv2 = pytest.mark.skipif(not importlib.util.find_spec("cv2"), reason="opencv comes with the eyes, which are optional")
 
 FN = "Soit $f(x)=x^{2}-4x+3$\n1) Calculer $f(0)$ puis $f(1)$\n2) Résoudre l'équation $f(x)=0$\n3) Montrer que $f(x)=(x-2)^{2}-1$"
 TRI = "ABC est un triangle tel que $AB=10,AC=6$ et $BC=8$.\n1) Montrer que ABC est rectangle en C.\n2) Soit H le projeté orthogonal du point C sur la droite (AB).\n\ta) Montrer que $CH=\\frac{24}{5}$\n\tb) En déduire AH."
@@ -200,6 +203,7 @@ def test_files_from_the_phone(door):
     assert not list(door.watcher.folder.parent.glob("*.txt")) and door.watcher.wake.is_set()
 
 
+@needs_cv2
 def test_photos_become_one_pdf_that_only_its_phone_can_take(door):
     me, other = let_in(door), let_in(door, "Other")
     send(door, me, "b" * 16, ("p1.jpg", photo()), ("p2.jpg", photo()))

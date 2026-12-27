@@ -1,4 +1,5 @@
 """Folders kept whole, exercise sheets, rebuilt pages, and the spirit of the library."""
+import importlib.util
 import http.server
 import json
 import re
@@ -12,6 +13,8 @@ from PIL import Image
 
 from papershelf import bundles, desk, eyes, geometry, library, pdftext, sheet, spirit, studio
 from papershelf.search import Index
+
+needs_cv2 = pytest.mark.skipif(not importlib.util.find_spec("cv2"), reason="opencv comes with the eyes, which are optional")
 
 
 def put(p: Path, t="x"):
@@ -253,6 +256,7 @@ def test_other_figures():
     assert geometry.propose("Soit la suite définie par $U_0=6$") is None and not geometry.wanted("Calculer la limite.")
 
 
+@needs_cv2
 def test_a_cut_figure_is_asked_for_not_printed():
     im = Image.new("RGB", (1000, 800), "white")
     __import__("PIL.ImageDraw").ImageDraw.Draw(im).line((880, 100, 999, 600), "black", 6)

@@ -636,7 +636,7 @@ class Exporter:
         for n, (title, body) in enumerate(f for f in files if f[1]):
             slug = re.sub(r"[^a-z0-9]+", "-", fold(title))[:40].strip("-") or "start"
             name = f"{n:02d}-{slug}"
-            (self.dir / "sections" / f"{name}.tex").write_text("\n".join(body).strip() + "\n", encoding="utf-8")
+            (self.dir / "sections" / f"{name}.tex").write_text("\n".join(body).strip() + "\n", encoding="utf-8", newline="\n")
             inputs.append(f"\\input{{sections/{name}}}")
         self._references()
         self._main(inputs, book)
@@ -712,7 +712,7 @@ class Exporter:
         if not i.get("rows"):
             self.stats["table_pictures"] += 1
             return f"{head}\\caption{{{cap}}}\n{pic}\n{end}"
-        (self.dir / "tables" / f"{n}.tex").write_text(self._tabular(i["rows"], i.get("spans") or [], i.get("head", 1)), encoding="utf-8")
+        (self.dir / "tables" / f"{n}.tex").write_text(self._tabular(i["rows"], i.get("spans") or [], i.get("head", 1)), encoding="utf-8", newline="\n")
         sure = (i.get("mine") or i.get("confidence", 0) >= .85) and max(len(r) for r in i["rows"]) <= 14
         if not sure:
             self.stats["table_pictures"] += 1
@@ -767,8 +767,8 @@ class Exporter:
             f.append(("note", esc(x)))
             bib.append(f"@misc{{{key},\n" + ",\n".join(f"  {a} = {{{b}}}" for a, b in f) + "\n}\n")
         width = "99" if len(rows) < 100 else "999"
-        (self.dir / "references.tex").write_text(f"\\begin{{thebibliography}}{{{width}}}\n\\sloppy\n\n" + "\n".join(rows) + "\n\\end{thebibliography}\n", encoding="utf-8")
-        (self.dir / "references.bib").write_text("% Read automatically: only the first author is filled in. The note holds the printed text.\n\n" + "\n".join(bib), encoding="utf-8")
+        (self.dir / "references.tex").write_text(f"\\begin{{thebibliography}}{{{width}}}\n\\sloppy\n\n" + "\n".join(rows) + "\n\\end{thebibliography}\n", encoding="utf-8", newline="\n")
+        (self.dir / "references.bib").write_text("% Read automatically: only the first author is filled in. The note holds the printed text.\n\n" + "\n".join(bib), encoding="utf-8", newline="\n")
 
     def _main(self, inputs, book):
         m = self.meta
@@ -793,7 +793,7 @@ class Exporter:
         if book:
             out += ["\\tableofcontents", ""]
         out += inputs + ([] if not self.refs else ["", "\\input{references}"]) + ["", "\\end{document}", ""]
-        (self.dir / "main.tex").write_text("\n".join(out), encoding="utf-8")
+        (self.dir / "main.tex").write_text("\n".join(out), encoding="utf-8", newline="\n")
 
 
 def _plain(c):
@@ -885,7 +885,7 @@ def export_latex(pdf_path: Path, meta: dict, refs: list, target: Path, log=lambd
         share, missing = compared(folder, x)
         info = {**x.stats, "bits": x.bits, "pages": pages, "original_pages": len(meta["pages"]), "error": error, "words": round(share, 4), "missing": missing,
                 "compiled": bool(pages), "engine": engine() or "", "lost": sum(x.lost.values()), "references": len(refs), "name": name}
-        (folder / "report.txt").write_text(report(info, meta, x), encoding="utf-8")
+        (folder / "report.txt").write_text(report(info, meta, x), encoding="utf-8", newline="\n")
         for f in folder.iterdir():
             if f.suffix in (".aux", ".log", ".out", ".toc", ".lof", ".lot"):
                 f.unlink()

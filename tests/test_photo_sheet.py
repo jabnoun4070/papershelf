@@ -1,9 +1,12 @@
 """Reading exercises from photos, and the background of pictures. Everything here is drawn or invented for the test; no model is needed."""
+import importlib.util
 import numpy as np
 import pytest
 from PIL import Image, ImageDraw
 
 from papershelf import cutout, remake, sheet
+
+needs_cv2 = pytest.mark.skipif(not importlib.util.find_spec("cv2"), reason="opencv comes with the eyes, which are optional")
 
 
 class Ln:
@@ -31,6 +34,7 @@ def logo(paper=(250, 250, 250), shade=0, size=(300, 160)):
     return im
 
 
+@needs_cv2
 @pytest.mark.parametrize("paper,shade", [((250, 250, 250), 0), ((238, 236, 230), 0), ((248, 248, 248), .06)])
 def test_paper_around_a_logo_goes_away(paper, shade):
     r = cutout.clear(logo(paper, shade))
@@ -40,6 +44,7 @@ def test_paper_around_a_logo_goes_away(paper, shade):
     assert np.abs(np.asarray(cutout.white(r)).astype(int)[5:20] - 255).max() == 0
 
 
+@needs_cv2
 def test_a_photograph_keeps_its_background():
     x, y = np.meshgrid(np.arange(300), np.arange(200))
     im = Image.fromarray(np.stack([80 + x // 3, 60 + y // 2, 120 + 0 * x], -1).astype(np.uint8))
@@ -100,6 +105,7 @@ def page(draw):
     return im, remake.ink(np.asarray(im))
 
 
+@needs_cv2
 def test_a_figure_is_found_and_the_pencil_is_not():
     def draw(d):
         d.line([500, 300, 850, 300, 850, 500, 500, 500, 500, 300], fill="#303030", width=5)      # printed
@@ -129,6 +135,7 @@ def test_lines_cut_by_the_edge_are_left_out():
     assert cut and good == [b, d]
 
 
+@needs_cv2
 def test_a_graph_without_the_sentence_under_it():
     def draw(d):
         d.line([200, 300, 800, 300], fill="black", width=4)
