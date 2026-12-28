@@ -1,5 +1,15 @@
 # What changed
 
+## 2.1.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.1-parts1.zip`.
+
+- Warqa answers questions about your calendar in any words, in English, French and Arabic, also misspelt: "what's on my calander", "am I free on thursday", "do I have an exam next week". Before, only a few exact sentences worked and the rest was looked for in the books.
+- When your calendar is still empty, she shows the calendars that she found among your files and offers to mark their dates.
+- "Put the exam on my calendar on 12 January at 9" marks the date at once, with Undo.
+- Calendar has its own place in the bar at the top.
+- Her panel stays below the bar, so Close, Sleep and Mind can always be reached. A long answer opens at its start.
+
 ## 2.1.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

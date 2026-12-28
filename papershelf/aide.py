@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import agenda, disk, hubs, post, ready, remind, scholar, vault
+from . import agenda, disk, hubs, mine, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -272,6 +272,8 @@ def understand(text: str, flat: str, here: str) -> dict | None:
     m = re.search(r"^(?:when (?:is|are|s)(?: the| my| our)?|quand (?:est|sont|a lieu|ont lieu|commence\w*|finit)(?: le| la| les| l| mes| mon| ma)?|(?:c est )?quand (?:le|la|les|mes|mon|ma|l)|متي) (.{3,80})$", bare)
     if m:
         return {"act": "when", "text": text}
+    if not re.search(r"\b(?:to do|a faire)\b", bare) and (own := mine.understand(bare)):
+        return {**own, "text": text} if own["act"] in ("mark", "days") else own
     if re.search(r"^(?:what (?:do i have|have i got|should i do|is due|must i do)|what s (?:new|due|up)|anything (?:new|due)|brief me|my day|quoi de neuf|qu est ce que j ai|que dois je faire|qu ai je a faire|ما الجديد|ماذا عندي|شنوه عندي|شنو عندي)", flat):
         return {"act": "brief"}
     if re.search(r"^(?:is (?:everything|all) ready|(?:is )?(?:something|anything) missing|what is missing|(?:check|test) (?:the |my |all )?(?:keys?|everything)|(?:est ce que )?tout est pret|que manque t il|(?:verifie|teste) (?:mes |les )?cles?|هل كل شيء جاهز|ماذا ينقص|تحقق من المفاتيح)$", bare):

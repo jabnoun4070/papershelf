@@ -13,7 +13,7 @@
 #warqa .mouth{transform-box:fill-box;transform-origin:50% 50%}#warqa.talk .mouth{animation:wtalk .34s ease-in-out infinite alternate}
 #warqa:hover .breath{animation-duration:2.2s}
 @keyframes wfloat{50%{translate:0 -7px}}@keyframes wbreath{50%{transform:scale(1.02,1.045)}}@keyframes wz{0%{opacity:0;transform:translate(0,0)}15%{opacity:.95}80%,100%{opacity:0;transform:translate(14px,-34px)}}@keyframes wturn{to{transform:rotate(360deg)}}@keyframes wblink{0%,94%,100%{transform:scaleY(0)}97%{transform:scaleY(1)}}@keyframes wtalk{to{transform:scale(1.25,1.9)}}
-#wq{position:fixed;right:18px;bottom:128px;z-index:9;width:min(25rem,calc(100vw - 24px));max-height:min(36rem,calc(100dvh - 150px));display:flex;flex-direction:column;background:#fffdf7;color:#2b2033;border-radius:16px 16px 4px 16px;box-shadow:0 12px 44px rgb(20 10 30/.42);font:400 1rem/1.45 Familjen,"Alegreya Sans",Amiri,system-ui,sans-serif;transform-origin:100% 100%;animation:wopen .28s cubic-bezier(.2,1.2,.4,1)}
+#wq{position:fixed;right:18px;bottom:128px;z-index:9;width:min(25rem,calc(100vw - 24px));max-height:min(36rem,calc(100dvh - 140px - var(--bar,0px)));display:flex;flex-direction:column;background:#fffdf7;color:#2b2033;border-radius:16px 16px 4px 16px;box-shadow:0 12px 44px rgb(20 10 30/.42);font:400 1rem/1.45 Familjen,"Alegreya Sans",Amiri,system-ui,sans-serif;transform-origin:100% 100%;animation:wopen .28s cubic-bezier(.2,1.2,.4,1)}
 @keyframes wopen{from{opacity:0;transform:scale(.8)}}
 #wq header{position:static;display:flex;align-items:center;gap:.2rem;padding:.55rem .5rem .45rem 1rem;border:0;background:none;border-bottom:1px solid #e6dcec}#wq header b{font-size:1.08rem;margin-inline-end:auto}#wq header small{font-weight:400;color:#6a5b75;margin-inline-start:.5rem}
 #wq button{font:inherit;color:inherit;min-height:0;cursor:pointer}#wq header button{border:0;background:none;padding:.35rem .5rem;color:#5b3f78;text-decoration:underline;font-size:.92rem}
@@ -26,7 +26,7 @@
 #wq del{background:#fbdcd6;color:#7a2413;text-decoration-thickness:1px}#wq ins{background:#dcefd8;color:#1d5320;text-decoration:none}#wq .fixed{background:#f7f3fa;border-radius:8px;padding:.55rem .7rem;white-space:pre-wrap}
 #wq .mind{border:1px solid #dccfe6;border-radius:10px;padding:.6rem .75rem;margin-top:.45rem}#wq .mind b{display:block}#wq .mind em{font-style:normal;background:#ffe9a8;border-radius:4px;padding:0 .35rem;margin-inline-start:.4rem;font-weight:400;font-size:.88rem}#wq progress{width:100%;accent-color:#5b3f78}#wq input,#wq select{font:inherit;border:1px solid #cbb8dc;border-radius:8px;padding:.35rem .5rem;background:#fff;color:inherit;max-width:100%}
 .undo{margin-inline-end:120px}
-@media (max-width:40rem){#warqa{width:84px;height:78px;right:8px;bottom:10px}#warqa.high{bottom:88px}#wq{right:12px;bottom:94px;max-height:calc(100dvh - 116px)}#wq.high{bottom:170px;max-height:calc(100dvh - 190px)}.undo{margin-inline-end:0}}
+@media (max-width:40rem){#warqa{width:84px;height:78px;right:8px;bottom:10px}#warqa.high{bottom:88px}#wq{right:12px;bottom:94px;max-height:calc(100dvh - 106px - var(--bar,0px))}#wq.high{bottom:170px;max-height:calc(100dvh - 190px)}.undo{margin-inline-end:0}}
 @media (prefers-reduced-motion:reduce){#warqa,#warqa *{animation:none!important}#wq{animation:none}}
 @media print{#warqa,#wq{display:none}}
 #warqa.room{bottom:58px}#wq.room{bottom:172px;max-height:min(36rem,calc(100dvh - 186px))}@media (min-width:40.01rem){#wq.high{bottom:206px;max-height:min(36rem,calc(100dvh - 220px))}}
@@ -34,3 +34,5 @@
 /* On the plain pages she takes less room while she sleeps, and the end of a page can always be scrolled above her. */
 #warqa:not(.on):not(.room):not(.high){width:86px;height:80px;right:10px;bottom:10px}
 body:has(>#warqa:not(.room):not(.high)) #foot{padding-bottom:96px}
+/* a low window: the panel sits beside her, not above */
+@media (max-height:34rem) and (min-width:40.01rem){#wq:not(.room,.high){bottom:12px;right:128px;max-height:calc(100dvh - 24px - var(--bar,0px));border-radius:16px 16px 4px 16px}}

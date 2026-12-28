@@ -335,7 +335,7 @@ def lang(t: str, tie="English") -> str:
         return "Arabic"
     f = f" {_flat(t)} ".replace(" ", "  ")
     a = len(re.findall(r" (?:le|la|les|des|du|de|d|l|un|une|est|que|qui|dans|pour|sur|mes|mon|ma|moi|et|je|j|quand|comment|pourquoi|quel|quelle|avec|au|aux|ce|cette|demain|rappelle|envoie|fais|ecris|trouve|imprime|convertis|cherche) ", f))
-    b = len(re.findall(r" (?:the|of|is|in|to|and|my|me|what|when|how|do|for|with|are|does|which|this|find|write|make|send|print|convert|remind|tomorrow) ", f))
+    b = len(re.findall(r" (?:the|of|is|in|to|and|my|me|what|when|how|do|for|with|are|does|which|this|find|write|make|send|print|convert|remind|tomorrow|any|new|open|have|show|anything|something|am) ", f))
     return "French" if a > b else "English" if b > a else tie
 
 
@@ -441,6 +441,14 @@ def respond(sp: Spirit, out: Path, ask: dict):
             yield {"say": T("From your calendar:", "D’après ton calendrier :", "من تقويمك:"), "days": days}
             return
         wish = {"act": "ask", "text": text}
+    if wish["act"] == "days" and wish.get("what"):      # "do I have exams next week": the exams among the dates of the week
+        from . import agenda
+        days = [e for e in agenda.find(out, wish["what"]) if e["from"] <= wish["to"] and e["to"] >= wish["from"]]
+        if days:
+            yield {"say": T("From your calendar:", "D’après ton calendrier :", "من تقويمك:"), "days": sorted(days, key=lambda e: (e["from"], e.get("time") or ""))}
+            return
+        if not agenda.kind(wish["what"]):       # not a thing of a calendar: a file is meant
+            wish = {"act": "have" if re.match(r"(?:do i have|have i got|ai je|is there)", _flat(text)) else "ask", "text": wish["what"] if re.match(r"(?:do i have|have i got|ai je|is there)", _flat(text)) else text}
     act, body = wish["act"], wish.get("text", "")
     if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
         if act == "ask":
@@ -454,7 +462,7 @@ def respond(sp: Spirit, out: Path, ask: dict):
         yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
     elif act == "go":
         yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
-    elif act in ("remind", "days", "brief", "tour", "recall", "have", "convert", "share", "template"):
+    elif act in ("remind", "days", "mark", "brief", "tour", "recall", "have", "convert", "share", "template"):
         yield from _do(out, room, wish, here, T)
     elif act == "order":
         yield {"go": "files", "say": T("Open the folder that is in a mess and press “Put in order”. I propose a place for each file, and you decide.", "Ouvre le dossier en désordre et choisis « Put in order ». Je propose une place pour chaque fichier, et tu décides.")}
@@ -546,6 +554,11 @@ def respond(sp: Spirit, out: Path, ask: dict):
         if held.strip():
             yield {"say": held}
         if said.strip().startswith("NOTHING") or not said.strip():
+            from . import agenda
+            days = agenda.find(out, text)
+            if days:
+                yield {"say": T("The books do not say it, but your calendar does:", "Les livres ne le disent pas, mais ton calendrier oui :", "الكتب لا تذكره، لكن تقويمك يذكره:"), "days": days}
+                return
             yield {"say": T("These pages come close, but the answer is not in them.", "Ces pages s’en approchent, mais la réponse n’y est pas.")}
         elif not re.search(r"\[\d\]", said) or lang(said) in {lang(g["text"]) for g in got} and not supported(said, got):
             yield {"unsure": True}
@@ -571,12 +584,33 @@ def _do(out, room, wish, here, T):
         from . import agenda
         l = agenda.between(out, wish["from"], wish["to"])
         due = [r for r in remind.load(out)["list"] if wish["from"] <= r["at"][:10] <= wish["to"]]
+        open_ = wish.get("open")
         if not l and not due:
-            yield {"say": T("Nothing is in your calendar for these days.", "Il n’y a rien dans ton calendrier pour ces jours.", "لا شيء في تقويمك لهذه الأيام.")}
+            new = [c for c in aide.brief(out)["rows"] if c["kind"] == "agenda"] if not agenda.load(out)["events"] else []
+            if new:
+                yield {"say": T("Your calendar is still empty, but I found one among your files. Shall I mark its dates?", "Ton calendrier est encore vide, mais j’en ai trouvé un dans tes fichiers. Dois-je marquer ses dates ?", "تقويمك ما زال فارغا، لكني وجدت تقويما بين ملفاتك. هل أسجّل تواريخه؟"), "cards": new}
+            elif open_:
+                yield {"say": T("Nothing is coming in your calendar. Say for example: put the exam on my calendar on 12 January at 9.", "Rien à venir dans ton calendrier. Dis par exemple : mets l’examen dans mon calendrier le 12 janvier à 9h.", "لا شيء قادم في تقويمك. قل مثلا: ضع الامتحان في تقويمي 12 جانفي الساعة 9.")}
+            elif wish.get("what"):
+                yield {"say": T("I see none in your calendar for these days.", "Je n’en vois pas dans ton calendrier pour ces jours.", "لا أرى شيئا من ذلك في تقويمك لهذه الأيام.")}
+            else:
+                yield {"say": T("Nothing is in your calendar for these days.", "Il n’y a rien dans ton calendrier pour ces jours.", "لا شيء في تقويمك لهذه الأيام.")}
         else:
-            yield {"say": T("This is in your calendar:", "Voici ce qu’il y a dans ton calendrier :", "هذا ما في تقويمك:"), "days": l[:20]}
+            most, more = 10 if open_ else 20, ""
+            if len(l) > most:
+                more = T(f" The next {most} of {len(l)}:", f" Les {most} prochaines sur {len(l)} :", f" أقرب {most} من {len(l)}:")
+            yield {"say": T("I see no such date then, but this is in your calendar:", "Je ne vois pas cela à ces dates, mais voici ce qu’il y a dans ton calendrier :", "لا أرى ذلك في هذه الأيام، لكن هذا ما في تقويمك:") if wish.get("what") else T("This is in your calendar:", "Voici ce qu’il y a dans ton calendrier :", "هذا ما في تقويمك:") if not more else T("This comes next in your calendar.", "Voici ce qui arrive dans ton calendrier.", "هذا ما هو قادم في تقويمك.") + more, "days": l[:most], "whole": True}
             for r in due[:6]:
                 yield {"reminder": r}
+    elif act == "mark":
+        from . import agenda
+        e = agenda.said(wish["text"])
+        if not e:
+            yield {"say": T("On which day? Say for example: put the exam on my calendar on 12 January at 9.", "Quel jour ? Dis par exemple : mets l’examen dans mon calendrier le 12 janvier à 9h.", "في أي يوم؟ قل مثلا: ضع الامتحان في تقويمي 12 جانفي الساعة 9.")}
+            return
+        n = agenda.add(out, [e])
+        got = next(x for x in agenda.load(out)["events"] if agenda._key(x) == agenda._key(agenda._clean(e)))
+        yield {"say": T("It is in your calendar:", "C’est dans ton calendrier :", "هو الآن في تقويمك:") if n else T("It was in your calendar already:", "C’était déjà dans ton calendrier :", "كان في تقويمك من قبل:"), "marked" if n else "days": got if n else [got]}
     elif act == "brief":
         b = aide.brief(out)
         rows = [x for x in b["rows"] if x["kind"] != "tip"]

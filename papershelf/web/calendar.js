@@ -20,7 +20,7 @@ function edit(e, then) {
 
 /* ---------- the page ---------- */
 async function calendar(a, o = {}) {
-  header("reminders"); if (a[1] === "from" && a[2]) return choose(a[2]);
+  header("calendar"); if (a[1] === "from" && a[2]) return choose(a[2]);
   const here = location.hash; let s; try { s = await ask(); } catch (e) { return location.hash === here && put(tabs("calendar"), note(why(e))); } if (location.hash !== here) return;
   const v = {day: /^\d{4}-\d\d-\d\d$/.test(o.day || "") ? o.day : today(), look: load("papershelf-calendar", "month"), hide: new Set(load("papershelf-calendar-off", []))}; v.month = v.day.slice(0, 7);
   const draw = n => { if (n) s = n; page(); };

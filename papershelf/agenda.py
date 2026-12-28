@@ -392,6 +392,31 @@ def find(out, text: str) -> list[dict]:
     return [r[4] for r in sorted(rows, key=lambda r: r[:4])][:12]
 
 
+def kind(text: str) -> bool:
+    """Whether these words name a thing that stands in calendars: an exam, a holiday, a meeting."""
+    return any(set(re.findall(r"\w+", fold(text))) & s for s in SAME)
+
+
+def said(text: str) -> dict | None:
+    """ "Put the exam on my calendar on 12 January at 9" as an event; None without a day."""
+    from . import mine, remind
+    t = " ".join(str(text).replace("’", "'").strip(" .!?").split())
+    t = re.sub(r"^(?:please |can you |could you |peux[- ]tu |s'il te pla[iî]t )?(?:add|put|mark|write|note|save|ajoute[rz]?|mets|mettre|marque[rz]?|inscris|note[rz]?|[أا]ضف|ضع|س[جّ]+ل)\s+", "", t, flags=re.I)
+    words = t.split()
+    k = next((i for i in range(len(words) - 1, 0, -1) if mine.mend(fold(words[i].split("'")[-1].strip(",.;"))) in mine.CAL), 0)
+    if not k:
+        return None
+    j = k                                       # "on my calendar", "dans le calendrier", "في تقويمي"
+    while j > 1 and fold(words[j - 1]) in {"my", "the", "our", "mon", "le", "notre", "to", "on", "in", "into", "dans", "sur", "a", "في", "الى", "على"}:
+        j -= 1
+    rest = " ".join(words[:j] + words[k + 1:])
+    r = remind.understand("remind me to " + rest)
+    if not r or not r["at"] or not r["say"] or not mine.span(" ".join(re.sub(r"[^\w\s/.]+", " ", fold(rest)).split())) and not re.search(r"\d[/.-]\d|\b(?:in|dans) \w+ (?:day|week|jour|semaine)|بعد", fold(rest)):
+        return None
+    hour = re.search(r"\d\s*(?:h\b|h\d|:\d|am\b|pm\b|heures?)|\b(?:at|a) \d|noon|midi|الساعه|morning|matin|evening|soir|afternoon|apres midi", fold(rest))
+    return {"say": r["say"][:1].upper() + r["say"][1:], "from": r["at"][:10], "time": r["at"][11:16] if hour else ""}
+
+
 def between(out, a: str, b: str) -> list[dict]:
     return sorted((e for e in load(out)["events"] if e["from"] <= b and e["to"] >= a), key=lambda e: (e["from"], e.get("time") or ""))
 
