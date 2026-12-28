@@ -33,7 +33,7 @@ def load(out: Path) -> dict:
         try:
             spec = importlib.util.spec_from_file_location(f"papershelf_plugin_{f.stem}", f)
             m = importlib.util.module_from_spec(spec)
-            spec.loader.exec_module(m)
+            exec(compile(f.read_bytes(), str(f), "exec"), m.__dict__)       # always the text that is there: Python's own cache would keep an older one of the same second
             if not callable(m.read) or not all(isinstance(e, str) and e.startswith(".") for e in m.ENDS):
                 raise ValueError("it needs NAME, ENDS and read(path, sheet)")
             of[f.stem] = m

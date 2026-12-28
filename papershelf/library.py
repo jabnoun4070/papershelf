@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, ocr, plugins, power, pulse, refs, topics
+from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, ocr, plugins, power, pulse, refs, together, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -261,6 +261,8 @@ def _describe(meta, data, info, kind, path, name) -> str:
     read = dict(meta)
     if info.get("maybe") and re.sub(r"\W", "", meta["title"].lower()) == re.sub(r"\W", "", editions.clean_name(name).lower()):
         meta["title"] = info["maybe"]
+    if (end := Path(name).suffix) and meta["title"].lower().endswith(end.lower()) and len(meta["title"]) > len(end):
+        meta["title"] = meta["title"][:-len(end)]
     if info.get("title") and not (info.get("scan") and RTL.search(meta["title"])):
         meta["title"] = info["title"]
     if not pages:
@@ -630,6 +632,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
                 if by_file[f]["kind"] == "Magic book":
                     top = [x["subject"] for x in src]
                     by_file[f]["subject"] = max(set(top), key=top.count)
+        ties += together.ties(by_file, lambda f: Path(source) / f)
         odd = write_facts(out, papers, entries, spare, db)
     db.extra({m["id"]: {k: m[k] for k in DECIDED if m.get(k)} for m in papers})
     papers.sort(key=lambda m: fold(m["title"]))

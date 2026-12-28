@@ -292,7 +292,8 @@ def group(papers: list, text, memo=None) -> dict:
                 tie(m["id"], best["id"], "answers", 3)
     # ---- projects: a named folder, the links, and names that match
     for m in papers:
-        parts = list(Path(P[m["inside"]]["file"] if m.get("inside") in P else m["file"]).parts[:-1])
+        o = P[m["inside"]] if m.get("inside") in P else m
+        parts = list(Path(o.get("folder") or "").parts) if Path(o["file"]).is_absolute() else list(Path(o["file"]).parts[:-1])      # from another folder: its name and what lies in it, not the disk
         m["project"] = next((p for p in parts if not DULL.match(p)), "")
     rare = Counter(w for m in solid for w in set(words[m["id"]]))
     homes = defaultdict(list)

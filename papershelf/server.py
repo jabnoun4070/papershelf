@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, talk, vault, wishes
+from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -241,6 +241,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self.server.living.look(ask["say"][:200]) if ask.get("say") else {"shelves": self.server.living.all()})
         if path == "/api/work":
             return self._json(WORK.state)
+        if path == "/api/together":
+            return self._json(together.state(self.out))
         if path == "/api/ready":
             return self._json({**ready.about(self.server, self.out), "work": self.server.study.state if "check" in ask else None})
         if path == "/api/spirit":
@@ -1640,6 +1642,21 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": str(e)}, 400)
         return self._json(power.about())
 
+    def _together(self, d):
+        """The drawing program beside this one."""
+        try:
+            if d.get("do") == "open":
+                p = original(self.out, str(d.get("id")))
+                if not p or not p.is_file():
+                    raise ValueError("This file was not found.")
+                together.open_drawing(p)
+                return self._json({"ok": True})
+            if d.get("do") not in ("join", "leave"):
+                return self._json({"error": "The request could not be read."}, 400)
+            return self._json((together.join if d["do"] == "join" else together.leave)(self.out, self.watcher))
+        except (ValueError, OSError) as e:
+            return self._json({"error": str(e) if isinstance(e, ValueError) else "It could not be opened."}, 400)
+
     def _care_state(self):
         return {"copies": vault.copies(self.out), "told": vault.told(self.out), "update": self.server.updates.about(), "place": str(self.out / vault.PLACE)}
 
@@ -1777,7 +1794,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -1825,6 +1842,8 @@ class Handler(SimpleHTTPRequestHandler):
                 except ValueError as e:
                     return self._json({"error": str(e)}, 400)
                 return self._json({**ready.about(self.server, self.out), "work": self.server.study.state})
+            if self.path == "/api/together":
+                return self._together(d)
             if self.path == "/api/research":
                 return self._research(d)
             if self.path == "/api/look":

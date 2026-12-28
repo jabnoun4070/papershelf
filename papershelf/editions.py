@@ -65,7 +65,7 @@ def make(path: Path, kind, target: Path, name="") -> dict:
 
 def clean_name(name: str) -> str:
     """A title from a file name."""
-    t = re.sub(r"(\.tar)?\.[A-Za-z0-9]{1,8}$", "", name)
+    t = re.sub(r"(\.tar)?\.[A-Za-z0-9]{1,10}$", "", name)
     t = re.sub(r"[_]+", " ", t)
     t = re.sub(r"\s+\(\d+\)$|(?<=\d)x(?=\s*$)|@\dx", "", t)
     t = re.sub(r"\s+", " ", t).strip(" .-")

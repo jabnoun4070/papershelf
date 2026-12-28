@@ -10,7 +10,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, eyes, hubs, lab, locker, minds, ocr, pen, post, spirit, vault
+from . import __version__, eyes, hubs, lab, locker, minds, ocr, pen, post, spirit, together, vault
 
 LOCK = threading.RLock()
 USES = ("study", "research", "office", "mail", "code", "photos")
@@ -234,6 +234,9 @@ def rows(srv, out) -> list[dict]:
     add("phone", "phone", "Your phone", "Photos come from it to the shelves, and files go back.", "ok" if phones else "add", "phone", "" if phones else "Connect the phone", n=phones, wanted="photos" in uses)
     on = srv.disk.state["on"]
     add("names", "search", "Every file name of this computer", "Any file is found while you type. Only names, sizes and dates are read.", "ok" if on else "add", "files?see=find", "" if on else "Switch it on")
+    fc = together.state(out)
+    if fc["here"] or fc["on"]:
+        add("flowcraft", "pen", "FlowCraft, for drawings", "Your diagrams and posters stand on the shelves as books, and open there again.", "ok" if fc["on"] else "add", "together", "" if fc["on"] else "Put my drawings on the shelves", version=fc.get("version", ""))
     copies = vault.copies(out)
     add("copies", "shield", "A copy of your own work", "Your notes, corrections and texts, copied on every day you change something.", "ok" if copies else "add", "care", "" if copies else "Make a copy now")
     return r

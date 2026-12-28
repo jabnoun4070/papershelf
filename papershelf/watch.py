@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import facts, plugins, power, vault
+from . import facts, plugins, power, together, vault
 from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
@@ -219,8 +219,13 @@ class Watcher:
         return False
 
     def _run(self):
-        before, notice, last, cost, near = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0, 0.0
+        before, notice, last, cost, near, asked = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0, 0.0, 0.0
+        together.renew(self.out)
         while not self.stop.is_set():
+            if time.monotonic() - asked > 1.5:      # a question of the drawing program
+                asked = time.monotonic()
+                if together.asks(self.out, self):
+                    self.state["version"] += 1
             if self.moved:                      # the reader chose other folders
                 self.moved = False
                 notice, before = Notices([self.folder, *other_folders(self.out)], self.out), None

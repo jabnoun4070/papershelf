@@ -123,6 +123,8 @@ def _door(out, port, watch=True, locked=True):
         if not p or not _taken(p):
             srv = make_server(out, p, watcher=Watcher(out).start() if watch else None, key=key(out) if locked else None)
             if watch:
+                from .together import show_card
+                show_card(out)
                 srv.phones.start()
                 srv.bell.start()
                 srv.post.start()

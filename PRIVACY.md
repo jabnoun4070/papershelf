@@ -65,6 +65,10 @@ Their own privacy rules apply there.
 
 Phone and computer talk over your home network, only while you have switched it on, and only with a phone that has scanned the code. This traffic is not encrypted: use it on a network that you trust, not in a café.
 
+## FlowCraft
+
+When the drawing program FlowCraft is on the same computer and you said yes, Papershelf reads the folder of your drawings. The two leave each other small files on this computer that say where they are. Nothing of this goes over the internet.
+
 ## Problem reports
 
 A report is written only when you press the button. It holds versions and error messages, without the names or content of your files. You read it first, and you send it yourself.
@@ -73,4 +77,4 @@ A report is written only when you press the button. It holds versions and error 
 
 If your files hold details of other people, such as students or clients, you are the one who decides about them. The rules of your country, such as the GDPR in the European Union or the law on personal data in Tunisia, may ask something of you. Papershelf marks papers that look private and asks again before it shares them, but it cannot recognise all of them.
 
-Last changed: 27 December 2026
+Last changed: 28 December 2026

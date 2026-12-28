@@ -1,5 +1,20 @@
 # What changed
 
+## 2.4.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.4.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Together with FlowCraft
+[FlowCraft](https://github.com/jabnoun4070/flowcraft) 2.1 is a separate program for diagrams, posters and pictures. Each of the two works alone. When both are there:
+- Your drawings stand on the shelves as books, with their picture and words. The files stay in FlowCraft's own folder.
+- **Open in FlowCraft** on the page of a drawing. After a change there, the book is read again, and your notes stay.
+- In FlowCraft, **Put on my shelves** adds a PDF, a PowerPoint or a picture of a drawing. The copy knows from which drawing it comes.
+- Nothing begins without your yes, given once in either program. **Is everything ready?** shows the state, and takes the drawings off again.
+- What the two may ask of each other is written down in `docs/TOGETHER.md`.
+
+### Repaired
+- Files from another folder of the library were all filed under the name of the disk as one project. They now belong to their folder.
+
 ## 2.3.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.1-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
