@@ -626,6 +626,9 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
     if act == "hello":
         yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
     elif act == "go":
+        if wish.get("say") == "draw":
+            yield {"go": wish["to"], "say": T("I draw it on its page: once for the students, once with the answers. Check it there.", "Je le dessine sur sa page : une fois pour les élèves, une fois avec les réponses. Vérifie-le là.", "أرسمه في صفحته: مرة للتلاميذ ومرة مع الأجوبة. تحقق منه هناك.")}
+            return
         yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
     elif act in ("remind", "days", "mark", "brief", "tour", "recall", "have", "convert", "share", "template"):
         yield from _do(out, room, wish, here, T, ctx if ctx.get("text") else {"draft": talk.draft(out), **ctx})

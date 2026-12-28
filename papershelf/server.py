@@ -246,6 +246,16 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._send(200, together.picture(self.out, "flowcraft:" + m[1], keep=False)["png"], "image/png")
             except (ValueError, OSError):
                 return self._send(404, b"{}")
+        if path == "/together/maker.js":
+            f = together.maker(self.out)
+            return self._send(200, f.read_bytes(), "text/javascript; charset=utf-8") if f.is_file() else self._send(404, b"")
+        if m := re.fullmatch(r"/together/exam/([0-9a-f]{12})\.(png|json)", path):
+            try:
+                if m[2] == "json":
+                    return self._json({k: v for k, v in vault.load(together.exam_file(self.out, m[1]), {}).items() if k != "png"})
+                return self._send(200, together.picture(self.out, "exam:" + m[1])["png"], "image/png")
+            except (ValueError, OSError):
+                return self._send(404, b"{}")
         if path == "/api/together":
             return self._json(together.state(self.out))
         if path == "/api/ready":
@@ -1684,6 +1694,20 @@ class Handler(SimpleHTTPRequestHandler):
                     except ValueError:
                         got[ref] = None
                 return self._json({"rows": got})
+            if d.get("do") == "maker":          # the reader lets FlowCraft draw in this page
+                together.lend(self.out)
+                return self._json(together.state(self.out))
+            if d.get("do") == "exam":
+                return self._json({"ref": together.exam_keep(self.out, d)})
+            if d.get("do") == "sendexam":
+                together.send_exam(self.out, d)
+                return self._json({"ok": True})
+            if d.get("do") == "words":          # a request the rules of the maker did not understand: her mind writes the text of the figure
+                r = d.get("rule") if isinstance(d.get("rule"), dict) else {}
+                m = [{"role": "system", "content": f"You turn what a person writes into {str(r.get('what'))[:400]}.\nAnswer with these lines only: no greeting, no explanation, no code fence.\nUse only what the person said, and what is plainly part of it.\n{str(r.get('how'))[:2000]}"}]
+                for x in list(r.get("shows") or [])[:6]:
+                    m += [{"role": "user", "content": str(x[0])[:600]}, {"role": "assistant", "content": str(x[1])[:600]}]
+                return self._json({"text": self.server.spirit.whole([*m, {"role": "user", "content": str(d.get("ask"))[:3000]}], 400, None, .1, need="light", books=False)})
             if d.get("do") == "edit":
                 together.edit(str(d.get("ref")))
                 return self._json({"ok": True})

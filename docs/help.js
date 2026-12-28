@@ -22,7 +22,8 @@ const ALL = [
     ["Correct the mistakes in a text", "The writing desk marks them in red, with the proposal in green.", "writing", 1],
     ["Write an email or a letter", "Tell Warqa what it must say. She writes it, and you send it.", "ask:Write an email to ", 1],
     ["Fill in a certificate, a request or an invoice", "Templates already hold your details.", "templates", 1],
-    ["Make an exam or an exercise sheet from pictures", "An exercise sheet to edit and print, also as versions A and B.", "sheet", 1]]],
+    ["Make an exam or an exercise sheet from pictures", "An exercise sheet to edit and print, also as versions A and B.", "sheet", 1],
+    ["Draw a circuit, logic gates, an automaton, a graph or a tree", "Say it in a few words. You get one figure for the students and one with the answers. FlowCraft has to be on this computer.", "figure", 1]]],
   ["Put my files in order", [
     ["Put a messy folder in order", "Open the folder in Files and press “Put in order”. Nothing moves before you agree.", "files", 1],
     ["Find files that I have twice", "Files, then Equal files.", "files?see=copies", 1],

@@ -893,6 +893,6 @@ def key(out, sid) -> dict:
     if d.get("of"):
         d = load(out, d["of"])
     all_ = [d, *[load(out, v["id"]) for v in d.get("versions", [])]]
-    if not any(e.get("answer") for x in all_ for e in x["items"]):
+    if not any(e.get("answer") or any(f.get("key") for f in e.get("figures") or []) for x in all_ for e in x["items"]):
         raise ValueError("There is no answer yet. Press “Work out the answers”, or write them in the exercises.")
-    return {"head": d["head"], "look": d["look"], "versions": [{"name": x.get("version") if len(all_) > 1 else "", "items": [{k: e.get(k) for k in ("word", "n", "title", "points", "answer", "src")} for e in x["items"]]} for x in all_]}
+    return {"head": d["head"], "look": d["look"], "versions": [{"name": x.get("version") if len(all_) > 1 else "", "items": [{k: e.get(k) for k in ("word", "n", "title", "points", "answer", "src")} | {"figures": [f["key"] for f in e.get("figures") or [] if f.get("key")]} for e in x["items"]]} for x in all_]}

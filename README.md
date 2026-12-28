@@ -160,6 +160,10 @@ Choose the pictures, or press **Exercise sheet from its pictures** in a folder. 
 
 When a photo cuts a figure off, or the text speaks of a figure that is not there, nothing half goes on the sheet: Papershelf asks whether to draw it. The drawing board starts from the words of the exercise in French or English (triangles, squares, points on a segment, midpoints, projections, perpendiculars, circles), with only what is given or with the points of the questions. Then you move, add or erase points, lines, circles, right angles and lengths. A figure drawn this way is sharp at any size and can be changed later.
 
+### Figures for an exam, from a few words
+
+“A circuit with a 12 V battery, R1 = 4 Ω in series with R2 = 6 Ω and R3 = 3 Ω in parallel”, “un automate qui accepte les mots qui se terminent par ab”, “شجرة بحث بالقيم 50 30 70”: one figure for the students, one with the answers. The answers are calculated from the figure: currents, truth tables, transitions, shortest ways, orders of a tree. Hide the values, the letters or single parts, put the figure into a sheet or a text, and versions B, C and D get other values. The drawing is done by [FlowCraft](https://github.com/jabnoun4070/flowcraft), which has to be on the same computer.
+
 ### Versions A, B, C and D of an exam, with the answers
 
 In an exercise sheet, open **Versions and answers** and press **Make the versions**. The exercises change places, the choices of a multiple-choice question are mixed, and the numbers change where the program can prove that the exercise stays true.
@@ -570,7 +574,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.8.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.9.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

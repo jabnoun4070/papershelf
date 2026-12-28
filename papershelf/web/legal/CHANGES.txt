@@ -1,5 +1,23 @@
 # What changed
 
+## 2.9.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.9.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`. The new figures also need [FlowCraft](https://github.com/jabnoun4070/flowcraft) 2.5 or newer on the same computer.
+
+### Figures for exams, from a few words
+Circuits, logic gates, automata, graphs and binary trees. Say what you need in French, English or Arabic, or write the figure as a short text. You get **one figure for the students and one with the answers**.
+- **The answers are worked out, not guessed:** resistance, currents and voltages; truth table and short formula; transitions, words that are accepted or refused; shortest ways and spanning tree; the orders of a tree. They are printed in the teacher's answer sheet.
+- **You choose what is hidden:** what stands in `{ }` in the text, all values, all letters, or the whole figure, which the students then draw themselves.
+- **Common requests need no model.** For the others Warqa's mind writes the text of the figure, and says so.
+- **Versions B, C and D** get figures with other values and their own answers, as long as the words of the exercise do not name the old ones.
+
+They stand in exercise sheets, in texts of the writing desk, and as PNG or SVG. In FlowCraft every part can be moved. You can also just tell Warqa: “draw a circuit with …”.
+
+FlowCraft draws them. Papershelf borrows that part from it. If your FlowCraft projects already stand on your shelves, that yes counts here too; otherwise you are asked once. Nothing goes over the internet.
+
+### Not for these
+Circuits that are not made of series and parallel parts (a bridge), sources inside branches, transistors, and more than 24 parts or circles in one figure. The text of the figure is shown beside it: compare it with your request before you print.
+
 ## 2.8.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.8.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

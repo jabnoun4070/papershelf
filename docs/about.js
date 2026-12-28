@@ -1,7 +1,7 @@
 /* About Papershelf: what it is, which version, who made it, under which licence. */
 "use strict";
 (() => {
-const A = window.App, {h, main, route, header} = A, VERSION = "2.8.0", HOME = "https://github.com/jabnoun4070/papershelf";
+const A = window.App, {h, main, route, header} = A, VERSION = "2.9.0", HOME = "https://github.com/jabnoun4070/papershelf";
 const sheet = (...k) => h("section", {class: "sheet"}, k), out = (href, t, main) => h("a", {class: main ? "btn main" : "btn", href, target: "_blank", rel: "noopener"}, t), DOES = [
   ["book", "Reads", "PDF, Word, slides, tables, pictures, scans, code and more, each as a book on the shelves."],
   ["search", "Finds", "One search in English, French and Arabic, by words and by meaning, with the page."],

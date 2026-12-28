@@ -67,7 +67,7 @@ def partner() -> dict | None:
         return None
     if not all(Path(x).is_file() for x in start if os.path.isabs(x)) or not Path(plug).is_file() or Path(plug).name != "papershelf_plugin.py":
         return None
-    return {"version": str(c.get("version") or "")[:20], "start": start, "plugin": Path(plug), "folder": Path(folder), "does": [x for x in c["does"] if isinstance(x, str)] if isinstance(c.get("does"), list) else []}
+    return {"version": str(c.get("version") or "")[:20], "start": start, "plugin": Path(plug), "maker": m if isinstance(m := c.get("maker"), str) and Path(m).name == "flowcraft-exam.js" and Path(m).is_file() else "", "folder": Path(folder), "does": [x for x in c["does"] if isinstance(x, str)] if isinstance(c.get("does"), list) else []}
 
 
 def _owned() -> bool:
@@ -95,8 +95,30 @@ def _seen(out: Path, folder: Path) -> bool:
 def state(out: Path) -> dict:
     p, plug = partner(), Path(out) / "plugins" / "flowcraft.py"
     if not p:
-        return {"here": False, "opens": _owned(), "on": plug.is_file(), "site": SITE}
-    return {"does": p["does"], "here": True, "opens": True, "version": p["version"], "folder": str(p["folder"]), "on": plug.is_file() and _seen(out, p["folder"]), "site": SITE}
+        return {"here": False, "opens": _owned(), "on": plug.is_file(), "maker": "on" if maker(out).is_file() else "", "site": SITE}
+    return {"does": p["does"], "maker": "on" if maker(out).is_file() else "ask" if p["maker"] else "", "here": True, "opens": True, "version": p["version"], "folder": str(p["folder"]), "on": plug.is_file() and _seen(out, p["folder"]), "site": SITE}
+
+
+def maker(out: Path) -> Path:
+    """FlowCraft's drawing of circuits, automata, graphs and trees, taken from its card after the reader said yes. It runs in the page of this program."""
+    return Path(out) / "together" / "maker.js"
+
+
+def lend(out: Path) -> bool:
+    """Take FlowCraft's maker of figures, or a newer one. True when it changed."""
+    p = partner()
+    if not p:
+        raise ValueError("FlowCraft was not found on this computer. Open it once, then try again.")
+    if not p["maker"]:
+        raise ValueError("This needs FlowCraft 2.5 or newer. Update it, open it once, then try again.")
+    new = Path(p["maker"]).read_bytes()
+    if maker(out).is_file() and maker(out).read_bytes() == new:
+        return False
+    maker(out).parent.mkdir(parents=True, exist_ok=True)
+    t = maker(out).with_name(".maker.part")
+    t.write_bytes(new)
+    os.replace(t, maker(out))
+    return True
 
 
 def _plugin(out: Path, p: dict) -> bool:
@@ -119,6 +141,8 @@ def join(out: Path, watcher) -> dict:
         raise ValueError("FlowCraft was not found on this computer. Open it once, then try again.")
     p["folder"].mkdir(parents=True, exist_ok=True)
     _plugin(out, p)
+    if p["maker"]:
+        lend(out)
     if not _seen(out, p["folder"]):
         more = [*other_folders(out), str(p["folder"])]
         if watcher:
@@ -147,6 +171,8 @@ def renew(out: Path) -> bool:
     """FlowCraft was updated: its newer plugin takes the place of the one the reader agreed to."""
     p = partner()
     try:
+        if p and p["maker"] and (maker(out).is_file() or (Path(out) / "plugins" / "flowcraft.py").is_file()):
+            lend(out)
         return bool(p and (Path(out) / "plugins" / "flowcraft.py").is_file() and _plugin(out, p))
     except OSError:
         return False
@@ -224,7 +250,7 @@ def _start(p: dict | None, what: str, file: Path, *more) -> None:
     if not p:
         raise ValueError("FlowCraft was not found on this computer. Open it once, then try again.")
     if what not in p["does"]:
-        raise ValueError(f"This needs FlowCraft {'2.4' if what == 'page' else '2.3'} or newer. Update it, open it once, then try again.")
+        raise ValueError(f"This needs FlowCraft {'2.5' if what == 'exam' else '2.4' if what == 'page' else '2.3'} or newer. Update it, open it once, then try again.")
     subprocess.Popen([*p["start"], str(Path(file).resolve()), *more], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True)
 
 
@@ -256,6 +282,35 @@ def send_page(out: Path, pid: str, page: int, title="", keep=None) -> None:
     _start(partner(), "page", f, "--title", title[:110], "--source", json.dumps({"file": pid, "title": title[:200], "page": int(page)}, ensure_ascii=False))
 
 
+# ---------- figures for exams: their text stays here, FlowCraft's maker draws it ----------
+def exam_file(out: Path, i: str) -> Path:
+    return Path(out) / "exam" / f"{i}.json"
+
+
+def exam_keep(out: Path, d: dict) -> str:
+    """A figure for a text of the writing desk: its text and its picture under one name."""
+    i, png = str(d.get("id") or ""), str(d.get("png") or "")
+    i = i if re.fullmatch(r"[0-9a-f]{12}", i) else os.urandom(6).hex()
+    text = str(d.get("text") or "")
+    if not 0 < len(text) <= 40_000 or not png.startswith("data:image/png;base64,") or len(png) > 8_000_000:
+        raise ValueError("This figure could not be kept.")
+    with Image.open(io.BytesIO(base64.b64decode(png[22:]))) as im:
+        im.verify()
+    exam_file(out, i).parent.mkdir(exist_ok=True)
+    vault.save(exam_file(out, i), {"text": text, "lang": str(d.get("lang") or "")[:5], "answers": bool(d.get("answers")), "more": bool(d.get("more")), "title": str(d.get("title") or "")[:200], "w": float(d.get("w") or 0), "png": png[22:]})
+    return "exam:" + i
+
+
+def send_exam(out: Path, d: dict) -> None:
+    """The text of a figure goes to FlowCraft, where every part can be moved."""
+    text = str(d.get("text") or "")
+    if not 0 < len(text) <= 40_000:
+        raise ValueError("This figure is empty.")
+    f = Path(out) / "together" / f"exam-{hashlib.md5(text.encode()).hexdigest()[:12]}.json"
+    _write(f, {"papershelf": "exam", "together": NUMBER, "text": text, "answers": bool(d.get("answers")), "more": bool(d.get("more")), "lang": str(d.get("lang") or "")[:5]})
+    _start(partner(), "exam", f, "--title", " ".join(str(d.get("title") or "Exam figure").split())[:110])
+
+
 def send_code(path: Path) -> None:
     if path.suffix.lower() not in CODE:
         raise ValueError("FlowCraft cannot draw this kind of file.")
@@ -263,7 +318,7 @@ def send_code(path: Path) -> None:
 
 
 # ---------- a drawing, or a figure of a book, inside a text or an exercise sheet ----------
-REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)|(page):([0-9a-f]{12})/(\d{1,4})/(\d{1,6})")
+REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)|(page):([0-9a-f]{12})/(\d{1,4})/(\d{1,6})|(exam):([0-9a-f]{12})")
 
 
 def _heads(folder: Path):
@@ -350,6 +405,15 @@ def picture(out: Path, ref: str, keep=True) -> dict:
         with Image.open(io.BytesIO(b)) as im:
             (w, h), dpi = im.size, (im.info.get("dpi") or (192,))[0] or 192
         w, h = w * 72 / dpi, h * 72 / dpi
+    elif m[14]:                                 # a figure for an exam, made from its text
+        d = vault.load(exam_file(out, m[15]), {})
+        if not d.get("png"):
+            raise ValueError("This figure was not found.")
+        b, title = base64.b64decode(d["png"]), str(d.get("title") or "")
+        with Image.open(io.BytesIO(b)) as im:
+            w, h = im.size
+        s = (d.get("w") or w / 3) * .75 / w
+        w, h = w * s, h * s
     elif m[10]:                                 # a figure of a page that was built again from a photo
         from . import studio
         f = studio.figure_file(out, m[11], int(m[12]), int(m[13]))

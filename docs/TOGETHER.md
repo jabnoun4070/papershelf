@@ -16,7 +16,7 @@ Each program writes a small card when it starts, and reads the card of the other
 FlowCraft's card:
 
 ```json
-{"program": "flowcraft", "version": "2.4.0", "together": 2, "does": ["figure", "code", "page"], "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
+{"program": "flowcraft", "version": "2.5.0", "together": 2, "does": ["figure", "code", "page", "exam"], "maker": "…\\web\\flowcraft-exam.js", "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
 ```
 
 Papershelf's card:
@@ -90,9 +90,19 @@ Everything is in points from the top left. `items` are, in the words of Papershe
 
 FlowCraft makes equations, tables, words and shapes of it. A kind it does not know is left out; a formula it cannot set keeps its printed outline.
 
+When `does` holds `exam`, the file may be a figure for an exam as text, `<library>/together/exam-<name>.json`:
+
+```json
+{"papershelf": "exam", "together": 2, "text": "kind: automaton\naccept: ends with ab", "answers": false, "more": false, "lang": "fr"}
+```
+
+The language of the text is described at the top of `flowcraft-exam.js`. FlowCraft puts the figure on a new page, each part as a group.
+
+**The maker.** `maker` in FlowCraft's card is one JavaScript module without any dependency: it reads such a text, draws it as SVG for the students or with the answers, and works the answers out. Papershelf copies it to `<library>/together/maker.js` after the reader said yes once (a yes to the plugin counts for both), copies it again when FlowCraft brings another one, and runs it in its own page. So the drawing exists once. It has `read`, `draw`, `solve`, `wish`, `kindOf`, `langOf`, `vary`, `tidy`, `RULES` and `VERSION`; what it gives is shown as a picture, never as part of the page.
+
 ## 6. A drawing inside a text of Papershelf
 
-A text names the figure and does not hold it: `![Caption](flowcraft:<project id>)`. A figure of a book is `![Caption](book:<book id>/<page>/<x0,y0,x1,y1>)`, a figure of a page that was built again is `![Caption](page:<book id>/<page>/<item id>)`. Exercise sheets keep the picture and the name.
+A text names the figure and does not hold it: `![Caption](flowcraft:<project id>)`. A figure of a book is `![Caption](book:<book id>/<page>/<x0,y0,x1,y1>)`, a figure of a page that was built again is `![Caption](page:<book id>/<page>/<item id>)`, a figure for an exam is `![Caption](exam:<name>)`, kept by Papershelf in `<library>/exam/<name>.json` with its text and its picture. Exercise sheets keep the picture and the name.
 
 - Papershelf reads the picture from the project file (`preview`) each time it is needed, so a change in FlowCraft shows by itself.
 - The ids that are used stand in `<library>/together/uses.json`: `{"together": 2, "projects": ["<id>"]}`. For these FlowCraft also keeps `projects/.flowcraft-more/figures/<id>.png` after each change: up to 3600 pixels, true size in pHYs, and `updated_at` of the state it shows in the tEXt field `flowcraft`. It counts only when that is the `updated_at` of the project.
@@ -114,3 +124,4 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 | 2.3.0 | 2.5.0 | 2 |
 | 2.4.0 | 2.6.0 | 2 |
 | 2.4.1 | 2.7.0, 2.8.0 | 2 |
+| 2.5.0 | 2.9.0 | 2 |

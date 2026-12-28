@@ -33,6 +33,10 @@ GOES = [(re.compile(p), to) for p, to in (
     (r"^(?:change|customi[sz]e|modify|personnalise[rz]?|change[rz]?|modifie[rz]?|غير|غيري)(?: the| my| les| la| le| mes)? ?(?:colou?rs?|look|theme|background|appearance|couleurs?|apparence|fond|الالوان|المظهر).*$", "settings"),
     (r"^(?:open |show |go to |ouvre |montre |افتح |افتحي )?(?:the |my |les |mes |la )?(?:settings|options|preferences|parametres|reglages|الاعدادات)$", "settings"),
     (r"^(?:open |show |go to |ouvre )?(?:the |my |les |mes )?(?:minds|models|mind settings|modeles|esprits)$", "minds"))]
+FIGURE = (r"(?:\w+ ){0,2}(?:circuits?\b|montage\b|logigramme|automat(?:on|a|e|es)\b|(?:dfa|nfa|afd|afn|bst|abr|avl)\b|logic gates?|(?:nand|nor|xor|and|or|not) gate|portes? (?:logiques?|et|ou|non|nand|nor|xor)\b|schema (?:logique|electrique|de circuit)|half adder|full adder|(?:demi )?additionneur|"
+          r"(?:binary |search |expression |avl )+tree|arbres? (?:binaires?|de recherche|avl|d ?.?expression|de l.expression)|heap\b|tas (?:min|max)|(?:(?:un)?directed |weighted |complete |bipartite )+graph|graph (?:with|of) .{0,24}(?:vert|edge|node)|graphes? (?:oriente|non oriente|pondere|complet|biparti|a \d|avec)|"
+          r"دار[هة]|(?:ا?ل?الي|اليا)(?: |$)|بواب[هة]|نصف جامع|شجر[هة]|(?:ال)?بيان(?:ا)?(?: |$))")
+DRAW = re.compile(rf"(?:^|[\s,.:;'’])(?:(?:draw|sketch|construct|dessine[rz]?|trace[rz]?|represente[rz]?|construi(?:re|[st]e?[rz]?)|ارسم(?:ي)?|رسم)\b.{{0,40}}?|(?:build|make|give me|generate|create|fais|donne|genere[rz]?|cree[rz]?|il me faut|je veux|i need|i want|اعمل(?:ي)?|انجز)(?:[ -](?:me|moi|a|an|the|un|une|le|la|l|لي))* ){FIGURE}")
 THANKS = re.compile(r"^(?:(?:ok|okay|great|good|perfect|super|parfait)[ ,!.]*)*(?:thanks?(?: you)?(?: so much| a lot| very much)?|thx|merci(?: beaucoup| bien)?|شكرا(?: جزيلا)?|bravo|well done|good job|بارك الله فيك|يعطيك الصحه)[ !.]*(?:warqa)?[ !.]*$")
 WHO = re.compile(r"^(?:who|what) are you$|^(?:tu es qui|qui es tu|c est qui warqa|who is warqa)$|^من انت[ي]?$")
 
@@ -73,6 +77,9 @@ def understand(text: str, flat: str) -> dict | None:
         w = m[1] or m[2]
         how = next((h for h, ws in HOWS.items() if w in ws.split()), "")
         return {"act": "change", "how": how, "text": given, "wish": text}
+    if DRAW.search(re.sub(r"[-\s]+", " ", fold(text))):          # a figure for an exam: the page draws it by rules, or asks her mind
+        from .aide import _quote
+        return {"act": "go", "to": "figure?ask=" + _quote(" ".join(text.split())[:1500]), "say": "draw"}
     m = TRANSLATE.match(bare)
     if m:
         to = next((SAID[w] for w in reversed(m[1].split()) if w in SAID), "")
@@ -148,6 +155,7 @@ recent: files that came lately.
 total: add up money in receipts and invoices. text = which ones.
 papers: search for scientific papers on the internet. text = subject.
 language: change the language of the app. to = English, French or Arabic.
+figure: draw an electric circuit, logic gates, a finite automaton, a graph or a binary tree for an exam or a course. text = the full request.
 go: open a page of the app. to = one of: today, files, mail, calendar, reminders, writing, research, code, settings, minds, templates, quick tasks, exercise sheets, duplicates, disk space.
 talk: small talk, or a general question that has nothing to do with the reader's files. text = your friendly answer in one to three sentences, in the reader's language."""
 NAMES = [x.split(":")[0] for x in ACTS.splitlines()]
@@ -304,6 +312,8 @@ def steps_of(p: dict, text: str) -> list[dict]:
             got.append({"act": "go", "to": "research?q=" + _quote(t or text)})
         elif a == "language" and fold(to) in SAID:
             got.append({"act": "speak", "lang": SAID[fold(to)]})
+        elif a == "figure":
+            got.append({"act": "go", "to": "figure?ask=" + _quote(t or text), "say": "draw"})
         elif a == "go" and fold(to) in PLACES:
             got.append({"act": "go", "to": PLACES[fold(to)]})
     return got
