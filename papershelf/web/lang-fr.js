@@ -4086,5 +4086,6 @@ Lang.add({
 "Quick tasks from anywhere in Windows": "Tâches rapides depuis n’importe où dans Windows",
 "Help, in your words": "L’aide, avec vos mots",
 "Press ? on any page, say what you want to do, and one press takes you there.": "Appuyez sur ? sur n’importe quelle page, dites ce que vous voulez faire, et un clic vous y mène.",
+"Read again: {}": "Relu : {}",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

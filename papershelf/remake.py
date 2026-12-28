@@ -446,6 +446,17 @@ def _added(items) -> None:
                 i["by"] = "hand" if near else "line"
 
 
+def _tone(L) -> float:
+    """How black the strokes of a picture are. Pencil stays well under print."""
+    p = L[L > 60]
+    return float(np.median(p)) if len(p) else 0.0
+
+
+def _print_ink(lines) -> float:
+    use = [ln for ln in lines if len(ln.t) >= 20 and not ln.light] or [ln for ln in lines if not ln.light] or lines
+    return float(np.median([_tone(ln.ink) for ln in use])) if use else 0.0
+
+
 def _fonts(lines, parts) -> dict:
     """Which fonts this page seems to be printed in, and which lines are written by hand."""
     votes = SERIF + SANS
@@ -480,10 +491,14 @@ def _fonts(lines, parts) -> dict:
         else:
             for ln in own:
                 ln.hand = False
+    dark = _print_ink(lines)
+    for ln in lines:                            # a slanted bold line in a printed table fits no font of ours, yet it is as black as the print and was read without a doubt
+        if ln.hand and ln.sure >= .9 and _tone(ln.ink) >= .78 * dark and any(p["kind"] in ("table", "doc_title", "paragraph_title", "header", "footer") and p["box"][0] - 8 < (ln.box[0] + ln.box[2]) / 2 < p["box"][2] + 8 and p["box"][1] - 5 < (ln.box[1] + ln.box[3]) / 2 < p["box"][3] + 5 for p in parts):
+            ln.hand, ln.odd = False, True       # it has no say in the font of the page
     # a line alone is easily mistaken; one serif and one sans are chosen for the whole page
     pick = {}
     for kind, group in (("serif", SERIF), ("sans", SANS)):
-        use = [ln for ln in lines if not ln.hand and ln.sans == (kind == "sans")]
+        use = [ln for ln in lines if not ln.hand and not getattr(ln, "odd", False) and ln.sans == (kind == "sans")]
         pick[kind] = max(group, key=lambda n: sum(ln.marks.get(n, 0) * min(30, len(ln.t)) for ln in use)) if use else group[0]
     if sum(len(ln.t) for ln in lines if ln.sans and not ln.hand) < .15 * sum(len(ln.t) for ln in lines if not ln.hand):
         for ln in lines:                        # in a page of serif text, a sans line must be clearly one
@@ -940,6 +955,7 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=()) -> list[dict]:
                 continue
         small.append({"box": [x, y, x + cw, y + ch], "fill": colour, "ink": only, "ar": ar})
     _level(out, size)
+    dark = _print_ink(lines)
     # pieces of one ornament are drawn together
     for d in _together(small, .45 * size):
         x0, y0, x1, y1 = d["box"]
@@ -948,6 +964,11 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=()) -> list[dict]:
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         by_hand = any(ln.hand and ln.box[0] - 3 * size < cx < ln.box[2] + 3 * size and ln.box[1] - 1.5 * size < cy < ln.box[3] + 1.8 * size for ln in lines)
         clean = I.copy() if d["ink"] is None else d["ink"]
+        if by_hand and min(x1 - x0, y1 - y0) > 4 * size and d["ink"] is not None:       # a printed figure with writing beside or in it stays; the pencil on it goes
+            strong = cv2.dilate(((clean > .62 * dark).astype(np.uint8)), np.ones((7, 7), np.uint8)) > 0
+            z = (clean > 60)[y0:y1, x0:x1]
+            if z.any() and strong[y0:y1, x0:x1][z].mean() > .5:
+                by_hand, clean = False, np.where(strong, clean, 0)
         if d["ink"] is None:
             for ln in lines:                    # the words nearby are no part of it
                 for wd in ln.words if not ln.hand else []:

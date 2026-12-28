@@ -12,7 +12,7 @@ body{margin:0;background:var(--table);color:var(--ink);font:400 1rem/1.5 Familje
 button,input,select,textarea{font:inherit;color:inherit}
 a{color:var(--deep)}
 img{display:block;max-width:100%}
-h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}
+h1,h2,h3,p,ul,dl,dd,figure{margin:0;padding:0}h1,h2,h3,dd,li,td,.sheet,.shot,.card{overflow-wrap:break-word}h1,h2{overflow-wrap:anywhere}
 ul{list-style:none}
 :focus-visible{outline:3px solid var(--deep);outline-offset:2px}
 main:focus{outline:0}

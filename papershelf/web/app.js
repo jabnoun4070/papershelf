@@ -577,15 +577,17 @@ function progress() {
   if (!t && window.waitsForPlug?.($("#work"), state?.waiting)) return;
   $("#work").textContent = t; $("#work").hidden = !t;
 }
+const given = (text, name) => { const at = text.indexOf(`window.${name}=`) + name.length + 8, end = text.indexOf(";window.", at); return JSON.parse(text.slice(at, end < 0 ? undefined : end)); };      // one of the values in data/user.js, whatever stands after it
 async function reload() {
   const old = new Set(LIB.papers.map(p => p.id));
   const [a, b] = await Promise.all(["data/library.js", "data/user.js"].map(u => fetch(u, {cache: "no-store"}).then(r => r.text())));
-  const lib = JSON.parse(a.slice(a.indexOf("=") + 1, -1)); const f = b.indexOf(";window.FIXED="); user = JSON.parse(b.slice(b.indexOf("=") + 1, f)); window.FIXED = JSON.parse(b.slice(f + 14, b.indexOf(";window.CAN_SAVE")));
+  const lib = JSON.parse(a.slice(a.indexOf("=") + 1, -1)); user = given(b, "USER"); window.FIXED = given(b, "FIXED");
   try { const t = await (await fetch("data/topics.js", {cache: "no-store"})).text(); TOPICS = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ }
   try { const t = await (await fetch("data/exercises.js", {cache: "no-store"})).text(); window.EXERCISES = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ }
   window.LIBRARY = lib; window.USER = user; try { const t = await (await fetch("data/facts.js", {cache: "no-store"})).text(); window.FACTS = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ } Bench.update(window.EXERCISES || Bench.data, user);
   LINKS = null; useLibrary(lib); const fresh = lib.papers.filter(p => !old.has(p.id));
-  if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
+  const again = new Set(Object.entries(lib.now || {}).filter(([a]) => old.has(a)).map(([, b]) => b)); for (const p of fresh.filter(p => again.has(p.id))) if (fresh.length < 4) toast(`Read again: ${p.title.slice(0, 60)}`);
+  fresh.splice(0, fresh.length, ...fresh.filter(p => !again.has(p.id))); if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
   const on = location.hash.match(/^#\/(\w+)/)?.[1], at = document.activeElement, typing = main.contains(at) && at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])");      // a page where someone works is not drawn again under the hands
   if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|templates|reminders|calendar|recall|legal|about|research|mail|writing|minds|code|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit", "research", "mail", "writing", "code"].includes(on) ? on : on === "calendar" ? "reminders" : "paper");
 }
@@ -616,6 +618,7 @@ const kept = new Map(); let here = null;
 function show() {
   if (here != null) kept.set(here, scrollY);
   here = location.hash;
+  const was = location.hash.match(/^#\/(\w+)\/([0-9a-f]{12})\b/), today = was && !byId.has(was[2]) && LIB.now?.[was[2]]; if (today) { history.replaceState(history.state, "", location.hash.replace(was[2], today)); here = location.hash; }      // the file was saved again: the same book under its new number
   const [path, qs] = (location.hash.slice(2) || "").split("?"), o = Object.fromEntries(new URLSearchParams(qs)), a = path.split("/");
   document.title = (byId.get(a[1])?.title || LIB.name || "Papershelf").slice(0, 90);
   scrollTo(0, 0); window.More?.hush();

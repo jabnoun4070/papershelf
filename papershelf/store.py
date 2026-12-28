@@ -93,9 +93,9 @@ class Store:
         return {p: {"id": i, "size": s, "time": t, "kind": json.loads(k)} for p, i, s, t, k in self.db.execute("SELECT * FROM files")}
 
     def save_files(self, known: dict) -> None:
-        old = dict(self.db.execute("SELECT path, id || size || '.' || time FROM files"))
+        old = dict(self.db.execute("SELECT path, id || size || '.' || time || kind FROM files"))
         self.db.executemany("DELETE FROM files WHERE path = ?", [(p,) for p in old.keys() - known.keys()])
-        new = [(p, v["id"], v["size"], v["time"], json.dumps(v["kind"])) for p, v in known.items() if old.get(p) != f"{v['id']}{v['size']}.{v['time']}"]
+        new = [(p, v["id"], v["size"], v["time"], json.dumps(v["kind"])) for p, v in known.items() if old.get(p) != f"{v['id']}{v['size']}.{v['time']}{json.dumps(v['kind'])}"]
         self.db.executemany("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?)", new)
 
     def failed(self) -> dict:

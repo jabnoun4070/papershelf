@@ -1,5 +1,17 @@
 # What changed
 
+## 2.3.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.1-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Repaired
+- **A file that you edit keeps its notes.** Until now every save made a new book of it: note, star, tags, reading place, reminders and rebuilt pages stayed with the old one, out of sight. They go over to the edited file now. A correction of a table goes over only when that table is still the same. Another document under an old name (the next "scan.pdf") starts empty.
+- **New files appear by themselves again** in the list and on the 3D shelves. Since 1.6 an open page had to be loaded again to see them.
+- A page that is open while its file is saved stays on that file, and what you write there arrives in the right place.
+- A file that a program saves again and again while you work in it is read when it has rested for half a minute, no longer at every save.
+- **Rebuild a page:** a printed title, a cell of a table or a figure beside handwriting was sometimes taken for handwriting, and left when the handwriting was hidden.
+- A plugin that is added, renewed or removed reads its files again by itself, also while the library is open.
+
 ## 2.3.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

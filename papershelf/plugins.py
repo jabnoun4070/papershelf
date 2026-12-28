@@ -9,6 +9,8 @@
         sheet.p(path.read_text(encoding="utf-8"))
         return {"title": path.stem, "kind": "Chess", "abstract": "One game."}
 
+With VERSION = "2" beside NAME, its files are read again when that number changes.
+
 Plugins are programs. They are only read from the library's own folder, never from the folder of files."""
 from __future__ import annotations
 
@@ -44,13 +46,29 @@ def load(out: Path) -> dict:
 def claim(out: Path, path: Path) -> Kind | None:
     for n, m in load(out).items():
         if path.name.lower().endswith(tuple(e.lower() for e in m.ENDS)):
-            return Kind(f"plugin:{n}", str(getattr(m, "NAME", n)), "")
+            v = str(getattr(m, "VERSION", ""))
+            return Kind(f"plugin:{n}" + (f"@{v}" if v else ""), str(getattr(m, "NAME", n)), "")
     return None
+
+
+def mark(out: Path) -> tuple:
+    """Changes when a plugin comes, goes or is renewed."""
+    d = Path(out) / "plugins"
+    try:
+        return tuple(sorted((f.name, f.stat().st_mtime_ns) for f in d.glob("*.py")))
+    except OSError:
+        return ()
+
+
+def other(out: Path, path: Path, family: str) -> bool:
+    """Whether this file, read before as `family`, is now to be read by a plugin, by a newer one, or no longer by one."""
+    k = claim(out, path)
+    return (k.family if k else "") != (family if family.startswith("plugin:") else "")
 
 
 def make(out: Path, kind: Kind, path: Path, target: Path, name: str) -> dict:
     from . import editions, press
-    m = load(out)[kind.family.split(":", 1)[1]]
+    m = load(out)[kind.family.split(":", 1)[1].split("@")[0]]
     s = press.Sheet(editions.clean_name(name), str(getattr(m, "NAME", "")))
     info = m.read(path, s) or {}
     s.save(target)

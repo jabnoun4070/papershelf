@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import facts, power, vault
+from . import facts, plugins, power, vault
 from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
@@ -96,6 +96,7 @@ class Watcher:
         self.state = {"version": 1, "busy": False, "done": 0, "total": 0, "file": "", "error": ""}
         self.wake, self.stop = threading.Event(), threading.Event()
         self.seen, self.moved, self.agreed = None, False, False
+        self.plugged, self.again = plugins.mark(self.out), {}
 
     def folders(self, more: list) -> None:
         """Read these folders too."""
@@ -158,6 +159,8 @@ class Watcher:
     def _changed(self, now) -> bool:
         with opened(self.out) as db:
             known = db.files()
+        if self.plugged != plugins.mark(self.out) or self.seen is None and any(k.get("kind") and plugins.other(self.out, Path(f), k["kind"][0]) for f, k in known.items()):
+            return True
         if self.seen is None and self._hurt():
             return True
         if self.seen is None and self._stale(known):
@@ -228,6 +231,9 @@ class Watcher:
                     if there(self.folder) == bool(self.state.get("lost")):
                         self.wake.set()
                         continue
+                if self.plugged != plugins.mark(self.out):
+                    self.wake.set()
+                    continue
                 quiet = time.monotonic() - last < (900 if notice.alive else max(self.every, 25 * cost))
                 if quiet and not notice.changed():
                     self.wake.wait(.5)
@@ -237,7 +243,7 @@ class Watcher:
             now = self._look()
             last, cost = time.monotonic(), time.monotonic() - start
             # Wait until a file stops growing: it may still be downloading.
-            if now is not None and now == before and now != self.seen:
+            if now is not None and now == before and (now != self.seen or self.plugged != plugins.mark(self.out)):
                 if self._changed(now):
                     if self._fewer(now):
                         before = now
@@ -249,6 +255,12 @@ class Watcher:
                         self.wake.wait(20)
                         self.wake.clear()
                         continue
+                    if self._restless(now):
+                        before = now
+                        self.wake.wait(3)
+                        self.wake.clear()
+                        continue
+                    self.plugged = plugins.mark(self.out)
                     self._build()
                     power.now = False
                 self.seen, self.state["fewer"], self.agreed = now, None, False
@@ -263,6 +275,19 @@ class Watcher:
         new = [k for k, v in now.items() if (o := known.get(rel_of(k, self.folder))) is None or (o["size"], o["time"]) != tuple(v)]
         self.state["waiting"] = len(new) if power.must_wait(len(new), any(now[k][0] > 4_000_000 and str(k).lower().endswith((".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff")) for k in new)) else 0
         return self.state["waiting"] > 0
+
+    def _restless(self, now) -> bool:
+        """Only files that were read again a moment ago, and are being saved again: someone works on them, in a program that saves by itself.
+        They are read when they have rested for half a minute, or every three minutes."""
+        with opened(self.out) as db:
+            known = db.files()
+        t, here = time.monotonic(), {rel_of(k, self.folder): v for k, v in now.items()}
+        new = [f for f, v in here.items() if f not in known or (known[f]["size"], known[f]["time"]) != tuple(v)]
+        self.again = {f: a for f, a in self.again.items() if t - a < 900}
+        if new and len(here) >= len(known) and all(f in known and f in self.again and t - self.again[f] < 180 for f in new) and any(time.time() - here[f][1] < 30 for f in new):
+            return True
+        self.again.update({f: t for f in new if f in known})
+        return False
 
     def _build(self):
         s = self.state

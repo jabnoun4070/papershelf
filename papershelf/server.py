@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, talk, vault, wishes
+from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, talk, vault, wishes
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -1653,6 +1653,7 @@ class Handler(SimpleHTTPRequestHandler):
                 with LOCK:
                     before = {*vault.load(self.user, {}), *fixes.load(self.out)}
                     vault.restore(self.out, str(d["name"]))
+                    follow.mend(self.out)
                     user, spoken = vault.load(self.user, {}), fixes.spoken(self.out)
                     with Index(self.out) as ix:     # the search knows the notes too
                         for pid in {*before, *user, *fixes.load(self.out)}:
@@ -1859,7 +1860,8 @@ class Handler(SimpleHTTPRequestHandler):
                 raise ValueError
         except (ValueError, KeyError, TypeError):
             return self._send(400, b"{}")
-        with LOCK:
+        with LOCK, vault.LOCK:
+            pid = follow.now(self.out, pid)     # a page that was open while its file was saved still says the old number
             user = vault.load(self.user, {})
             entry = user.setdefault(pid, {})
             for k, v in change.items():

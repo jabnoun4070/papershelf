@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, agenda, binder, chest, editions, exercises, facts, family, guard, lookup, ocr, plugins, power, pulse, refs, topics
+from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, ocr, plugins, power, pulse, refs, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -395,11 +395,15 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
     if not files:
         log(f"No file found in {source} yet.")
     entries, todo, copies, bad, inner, spare = {}, [], {}, {}, {}, []
+    before = {f: dict(k) for f, k in known.items()}
     for p in files:                             # what each file is, looking inside the new ones only
         rel, (size, when) = rel_of(p, source), seen[str(p)]
         old = known.get(rel)
         if old and old["size"] == size and old["time"] == when and old.get("kind"):
-            continue
+            if not plugins.other(out, p, old["kind"][0]):
+                continue
+            failures.pop(old["id"], None)       # a plugin came, went or is newer: the same file is read in another way
+            (papers_dir / old["id"] / "meta.json").unlink(missing_ok=True)
         try:
             k = plugins.claim(out, p) or identify(p)
             known[rel] = {"id": digest(p), "size": size, "time": when, "kind": [k.family, k.what, k.odd]}
@@ -472,6 +476,7 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
                 shutil.rmtree(d, ignore_errors=True)
     here = {rel_of(p, source) for p in files}
     known = {k: v for k, v in known.items() if k in here}
+    moves = follow.changed(out, before, known)
     if any(Path(f).is_absolute() for f in here):        # the newest first: what the reader works on now
         todo.sort(key=lambda t: (Path(entries[t[2]]).is_absolute(), -seen.get(t[0], (0, 0))[1]))
     log(f"{len(files)} files found, {len(entries) - len(todo)} already in the library, {len(todo)} to read.")
@@ -495,13 +500,23 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
     with Store(out) as db:
         db.save_files(known)
         db.save_failed(bad, VERSION)
+    if moves:                                   # an edited file keeps its notes; the old reading is still there to compare
+        follow.carry(out, moves, set(entries), lambda i: read_json(papers_dir / i / "meta.json", None))
     for d in papers_dir.iterdir():              # documents removed from the folder
         if d.is_dir() and d.name not in entries:
             shutil.rmtree(d, ignore_errors=True)
     if todo and progress and len(entries) > 60:    # the new books stand on the shelf before they are compared with the others
         refresh()
         progress(len(todo), len(todo), "")
-    return refresh(True)
+    done = refresh(True)
+    if moves:
+        from . import fixes
+        user, said = read_json(out / "user.json", {}), fixes.spoken(out)
+        with Index(out) as ix:                  # the search knows the notes under the new number too
+            for i in moves.values():
+                if i in user or i in said:
+                    ix.again(i, user.get(i, {}), said.get(i, ""))
+    return done
 
 
 def start_library(source: Path, out: Path) -> None:
@@ -618,7 +633,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
         odd = write_facts(out, papers, entries, spare, db)
     db.extra({m["id"]: {k: m[k] for k in DECIDED if m.get(k)} for m in papers})
     papers.sort(key=lambda m: fold(m["title"]))
-    lib = {"app": __version__, "name": settings["name"] or source.name, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    lib = {"app": __version__, "name": settings["name"] or source.name, "now": {a: b for a, b in follow.recent(out).items() if b in {m["id"] for m in papers}}, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),
            "papers": papers, "problems": problems, "report": family.report(papers, total, spare, odd) if final else None}
     write_script(out / "data" / "library.js", "LIBRARY", lib)
     user = read_json(out / "user.json", {})

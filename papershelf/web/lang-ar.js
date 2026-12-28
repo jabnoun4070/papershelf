@@ -4086,5 +4086,6 @@ Lang.add({
 "Quick tasks from anywhere in Windows": "المهام السريعة من أي مكان في Windows",
 "Help, in your words": "المساعدة بكلماتك",
 "Press ? on any page, say what you want to do, and one press takes you there.": "اضغط ? في أي صفحة وقل ما تريد فعله، وضغطة واحدة تأخذك إليه.",
+"Read again: {}": "قُرئ من جديد: {}",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });

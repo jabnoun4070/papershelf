@@ -1,5 +1,64 @@
 # What changed
 
+## 2.3.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.1-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Repaired
+- **A file that you edit keeps its notes.** Until now every save made a new book of it: note, star, tags, reading place, reminders and rebuilt pages stayed with the old one, out of sight. They go over to the edited file now. A correction of a table goes over only when that table is still the same. Another document under an old name (the next "scan.pdf") starts empty.
+- **New files appear by themselves again** in the list and on the 3D shelves. Since 1.6 an open page had to be loaded again to see them.
+- A page that is open while its file is saved stays on that file, and what you write there arrives in the right place.
+- A file that a program saves again and again while you work in it is read when it has rested for half a minute, no longer at every save.
+- **Rebuild a page:** a printed title, a cell of a table or a figure beside handwriting was sometimes taken for handwriting, and left when the handwriting was hidden.
+- A plugin that is added, renewed or removed reads its files again by itself, also while the library is open.
+
+## 2.3.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+The result of an audit with damaged, hostile and very large files, with power cuts, a full disk and 10,000 books, and of every page for keyboard, screen reader, zoom and small screens.
+
+### Sturdier
+- A damaged ZIP no longer stops the whole library from being read; the good files inside it still come out.
+- A file that would be read without end is stopped after some minutes and listed with the reason. Before, everything behind it waited.
+- After a power cut, a data file that was left empty is made again at the next start. Before, the library could stay blank, or not open at all.
+- When LibreOffice or Word hangs over a file, everything it started ends with it. A PowerPoint that you have open yourself is no longer closed by a conversion.
+- Photos of 100 and 200 megapixels need a third of the memory. Pages and mails with endless nesting, tables with a million columns and paragraphs without end no longer slow the program down.
+- Whatever goes wrong inside, the page now says so in words.
+
+### Easier
+- **Help**: press ? on any page. 31 things people want to do, in their words, with a search and one press to the right place.
+- The page of a book shows the six buttons that are used most, the others are under “More”. The list of documents starts with three filters instead of eight.
+- Settings has a gear that looks like one. Warqa sleeps smaller on the plain pages, so she covers no button, and on the left side in Arabic.
+- Dates read “In 5 days: …”, also when their name is in Arabic.
+
+### For everyone
+- Every page has its name in the title of the window and as a heading. The keyboard stays where it was after a page opens, and Esc closes Warqa's panel.
+- With strong zoom or in a low window the bar at the top no longer covers half of the page. Better contrast in the dark look, larger targets at the bottom, very long names break inside their box.
+
+## 2.2.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.2.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Several services, no interruption.** When one is full, silent or breaks off, the next one goes on with the same question, and the first one is used again when it opens. Page “Minds for Warqa” shows what was used today, what is left, and until when one is full. A mind on this computer, if there is one, stands behind them all.
+- **The right model for the work.** Small things go to a light model with a large free allowance, real writing to a strong one. The lists no longer show models for speech, pictures or video, and those that cost money stand apart.
+- **You choose what each service sees.** Services that may learn from free use get questions, but no passages of your books, unless you allow it.
+- **She remembers the conversation**, on this computer only: “make it shorter”, “and in French?” work, also after a restart and with another mind. “Forget it” erases it. A question that was answered before is not sent again.
+- **She does tasks.** She writes emails and letters, answers a mail with your words, checks a text on the writing desk, changes, translates, makes a quiz from a book, shows what came lately, changes the language of the app, and does up to three steps in a row: “sum up this course and make it a Word file”. She sends, moves and deletes nothing by herself.
+- **Open as a mail**: a text of the writing desk goes into a new mail of Gmail or of your mail program, and you send it.
+- When no mind can answer, she shows the pages where the answer should stand, and writes a letter as a frame with your words.
+
+## 2.1.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.1-parts1.zip`.
+
+- Warqa answers questions about your calendar in any words, in English, French and Arabic, also misspelt: "what's on my calander", "am I free on thursday", "do I have an exam next week". Before, only a few exact sentences worked and the rest was looked for in the books.
+- When your calendar is still empty, she shows the calendars that she found among your files and offers to mark their dates.
+- "Put the exam on my calendar on 12 January at 9" marks the date at once, with Undo.
+- Calendar has its own place in the bar at the top.
+- Her panel stays below the bar, so Close, Sleep and Mind can always be reached. A long answer opens at its start.
+
 ## 2.1.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
