@@ -5,6 +5,11 @@ since: 2.5
 where: Writing desk, Figure. Exercise sheets: Add a drawing
 needs: FlowCraft for drawings; nothing for figures of books
 see: open-at-the-writing-desk
+chapter: The two together
+go: writing
+ask: drawing flowcraft text insert figure | dessin inserer texte flowcraft | رسم إدراج نص
+fr: Au bureau d’écriture, appuie sur Figure et choisis ton dessin FlowCraft. Il se renouvelle après chaque changement.
+ar: في مكتب الكتابة اضغط على الشكل واختر رسمك من FlowCraft. ويتجدد بعد كل تغيير.
 ---
 
 **What.** A drawing of FlowCraft, or a figure of one of your books, stands in your text and stays linked.

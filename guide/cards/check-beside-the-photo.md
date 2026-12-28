@@ -5,6 +5,11 @@ since: 2.6
 where: A rebuilt page, at the right: Check them beside the photo
 needs: a rebuilt page with places it was not sure of
 see: rebuild-a-page
+chapter: Make and change
+go: quick?task=rebuild
+ask: check doubtful photo compare rebuilt | verifier photo doute | تحقق صورة
+fr: Dans une page reconstruite, les endroits douteux sont montrés à côté de la photo.
+ar: في الصفحة المعاد بناؤها تظهر المواضع المشكوك فيها بجانب الصورة.
 ---
 
 **What.** The words and formulas that the reader was not sure of, one after the other: the piece of the photo above, what was read below.

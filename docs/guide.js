@@ -10,6 +10,7 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.10, "book", "A guide, and answers to “How do I …”", "Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.", "help"],
   [2.09, "figure", "Figures for your exams", "Say “a circuit with a 12 V battery and R1 = 4 Ω in series with …”, “an automaton for the words that end with ab”, or “a search tree with 50 30 70”. One figure is for the students, one has the answers, worked out. FlowCraft draws them here.", "figure"],
   [2.08, "eye", "I can look at pictures", "Figures and photos are sorted by what they show. Say “the circuit with two resistors” and find it, or let me write a sentence about one. Try me first with the test, on your computer.", "pictures"],
   [2.07, "wand", "A photographed sheet, written again", "An exam or an exercise sheet comes back as a new, clean page: headings, numbers, choices, formulas, tables and figures in place. “Like the page” is one choice away.", "quick?task=rebuild"],

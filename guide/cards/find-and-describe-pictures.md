@@ -5,6 +5,11 @@ since: 2.8
 where: Inside them, Figures. The choices: Eyes for pictures, at the foot of every page
 needs: the glance (382 MB), and for descriptions Warqa's eyes (205 to 672 MB). Both are fetched once, on “Eyes for pictures”
 see: rebuild-a-page
+chapter: Find and read
+go: pictures
+ask: find describe picture photo eyes image shows | trouver decrire image photo yeux | صور وصف بحث عيون
+fr: Ouvre « À l’intérieur », puis les figures, et dis ce que l’image montre. « Des yeux pour les images » écrit aussi une phrase.
+ar: افتح «في داخلها» ثم الأشكال وقل ما الذي تظهره الصورة.
 ---
 
 **What.** Every figure and photo gets its kind: chart, circuit, automaton, triangle, map, photo and others. You can search by what it shows, see which pictures look alike, and get one sentence about a picture.

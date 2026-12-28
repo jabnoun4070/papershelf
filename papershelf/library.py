@@ -976,6 +976,7 @@ def export(out: Path, target: Path, width=1100, note="", log=print) -> None:
     copy_web(target)
     for f in ("quick.html", "quick.js"):        # the small search window needs the app
         (target / f).unlink(missing_ok=True)
+    shutil.rmtree(target / "guide", ignore_errors=True)      # the user guide is for the reader of the app
     shutil.copytree(out / "data", target / "data", dirs_exist_ok=True)
     ids = read_json(out / "source.json", {})["files"]
     raw = (out / "data" / "library.js").read_text(encoding="utf-8")

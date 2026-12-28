@@ -39,6 +39,9 @@ VIAddVersionKey "LegalCopyright" "Jihed Jabnoun, MIT licence"
 !define MUI_FINISHPAGE_RUN "$INSTDIR\python\pythonw.exe"
 !define MUI_FINISHPAGE_RUN_PARAMETERS "-m papershelf app"
 !define MUI_FINISHPAGE_RUN_TEXT "$(FRUN)"
+!define MUI_FINISHPAGE_SHOWREADME "https://github.com/jabnoun4070/flowcraft"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(FOTHER)"
+!define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -55,6 +58,8 @@ LangString FTEXT ${LANG_ENGLISH} "Its icon is on the desktop and in the Start me
 LangString FTEXT ${LANG_FRENCH} "Son icône est sur le bureau et dans le menu Démarrer. La première fois, il demande quel dossier contient vos fichiers."
 LangString FRUN ${LANG_ENGLISH} "Open Papershelf"
 LangString FRUN ${LANG_FRENCH} "Ouvrir Papershelf"
+LangString FOTHER ${LANG_ENGLISH} "Show me FlowCraft, the free drawing program that works with it"
+LangString FOTHER ${LANG_FRENCH} "Me montrer FlowCraft, le programme de dessin gratuit qui va avec"
 LangString BUSY ${LANG_ENGLISH} "Papershelf is still open. Quit it with its icon beside the clock, then press Retry."
 LangString BUSY ${LANG_FRENCH} "Papershelf est encore ouvert. Quittez-le avec son icône près de l'horloge, puis cliquez sur Réessayer."
 LangString MODELS ${LANG_ENGLISH} "Also remove what Papershelf downloaded later (the eyes and the mind of Warqa)?$\r$\n$\r$\nYour files and your library stay in any case."

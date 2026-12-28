@@ -1,0 +1,769 @@
+[
+ {
+  "id": "start-the-library",
+  "app": "Papershelf",
+  "name": "Start your library",
+  "since": "1.0",
+  "where": "The first window after installing. Later: Files, Folders of the library",
+  "needs": "nothing",
+  "see": "ask-warqa",
+  "chapter": "Begin",
+  "go": "files?see=folders",
+  "ask": "start library first folder add folder begin install setup documents read | bibliotheque dossier commencer debut ajouter | بداية مكتبة مجلد إضافة",
+  "fr": "Ouvre Fichiers, puis Dossiers de la bibliothèque, et ajoute le dossier qui contient tes documents. Rien n’est déplacé, les fichiers sont seulement lus.",
+  "ar": "افتح الملفات ثم مجلدات المكتبة وأضف المجلد الذي فيه وثائقك. لا يُنقل شيء، الملفات تُقرأ فقط.",
+  "parts": {
+   "What": "Papershelf reads the folders you name and makes a book out of each document: text, figures, tables and dates.",
+   "When": "The first time, or when a new folder should be read too.",
+   "Steps": [
+    "Open **Files**, then **Folders of the library**.",
+    "Press the button with the name of the folder, or write where it is.",
+    "Wait. You can already look at the books that are ready.",
+    "New files in this folder are read by themselves."
+   ],
+   "Example": "The folder *Courses* with 200 files: PDFs, slides, photos of the board. Each one becomes a book on the shelves.",
+   "Limits": "Only the folders you name are read, never Windows or programs. Scans take longer, because their letters have to be recognised."
+  }
+ },
+ {
+  "id": "ask-warqa",
+  "app": "Papershelf",
+  "name": "Ask Warqa",
+  "since": "1.2",
+  "where": "The girl on the pillow, at the corner of every page",
+  "needs": "for free answers in her own words, a mind: see Give Warqa a mind",
+  "see": "give-warqa-a-mind",
+  "chapter": "Begin",
+  "go": "",
+  "ask": "ask warqa question answer assistant talk spirit | demander question assistante reponse | سؤال ورقة مساعدة إجابة",
+  "fr": "Appuie sur Warqa dans le coin et écris ta question en français, en anglais ou en arabe. Elle montre les pages d’où vient la réponse.",
+  "ar": "اضغط على ورقة في الزاوية واكتب سؤالك بالعربية أو الفرنسية أو الإنجليزية. ستريك الصفحات التي جاء منها الجواب.",
+  "parts": {
+   "What": "Warqa finds files, answers from your own documents, writes drafts, sets reminders and takes you to the right page.",
+   "When": "You know what you want, but not where it is.",
+   "Steps": [
+    "Press on her. She wakes up.",
+    "Write in French, English or Arabic, as you would to a person.",
+    "Look at the pages she shows under the answer: the answer comes from there."
+   ],
+   "Example": "*When is the second session of exams?* or *Remind me tomorrow at 9 to call the printer* or *How do I draw an automaton?*",
+   "Limits": "She can be wrong, above all with a small mind. She writes mails and letters, but you send them. She deletes nothing by herself."
+  }
+ },
+ {
+  "id": "find-anything",
+  "app": "Papershelf",
+  "name": "Find a file or a sentence",
+  "since": "1.0",
+  "where": "The search at the top of every page",
+  "needs": "nothing",
+  "see": "find-and-describe-pictures",
+  "chapter": "Find and read",
+  "go": "",
+  "ask": "find search word sentence file lost document where | trouver chercher recherche fichier mot perdu | بحث عثور ملف كلمة",
+  "fr": "Écris un mot dans la recherche en haut : elle regarde dans tous les documents. Si tu n’as que le nom d’un fichier, utilise Fichiers, puis Chercher.",
+  "ar": "اكتب كلمة في البحث أعلى الصفحة: يبحث داخل كل الوثائق. وإن كنت تعرف اسم الملف فقط، فافتح الملفات ثم البحث.",
+  "parts": {
+   "What": "One search for all words in all documents, also in scans, and across French, English and Arabic.",
+   "When": "You remember a word of the text, not the name of the file.",
+   "Steps": [
+    "Press **/** or click into the search at the top.",
+    "Write one or two words.",
+    "Press on a line to open the page with the words marked.",
+    "If you only know the name of a file, open **Files** and look for it there, in the whole computer."
+   ],
+   "Example": "*echelle de Richter* also finds a scanned page of an old book.",
+   "Limits": "A word that was read wrongly in a bad scan is not found."
+  }
+ },
+ {
+  "id": "find-and-describe-pictures",
+  "app": "Papershelf",
+  "name": "Find pictures by what they show, and describe them",
+  "since": "2.8",
+  "where": "Inside them, Figures. The choices: Eyes for pictures, at the foot of every page",
+  "needs": "the glance (382 MB), and for descriptions Warqa's eyes (205 to 672 MB). Both are fetched once, on “Eyes for pictures”",
+  "see": "rebuild-a-page",
+  "chapter": "Find and read",
+  "go": "pictures",
+  "ask": "find describe picture photo eyes image shows | trouver decrire image photo yeux | صور وصف بحث عيون",
+  "fr": "Ouvre « À l’intérieur », puis les figures, et dis ce que l’image montre. « Des yeux pour les images » écrit aussi une phrase.",
+  "ar": "افتح «في داخلها» ثم الأشكال وقل ما الذي تظهره الصورة.",
+  "parts": {
+   "What": "Every figure and photo gets its kind: chart, circuit, automaton, triangle, map, photo and others. You can search by what it shows, see which pictures look alike, and get one sentence about a picture.",
+   "When": "You remember a drawing and not its document, you have many photos without names, or you want the figures of a course in the search.",
+   "Steps": [
+    "Open **Eyes for pictures** and bring **The glance**. Your pictures are sorted by themselves.",
+    "Open **Inside them**, then **Figures**. Choose a kind, or write what the picture shows: *the circuit with two resistors*.",
+    "Press **Those that look alike** under a picture to see its relatives.",
+    "For sentences, bring the eyes under **Who describes**, then press **Start the test**. It takes a few minutes and shows how good and how quick it is on your computer.",
+    "Press **Describe it** under a picture, or **Describe these** for a whole choice.",
+    "Something is wrong? Press **Correct it**. Your words stay, and the search uses them.",
+    "After a good test you may choose **Also when the computer rests**."
+   ],
+   "Example": "You choose *Electric or logic circuit* and get the circuits of three courses and two photos side by side.",
+   "Good to know": "The caption and the words on the picture help the description. Numbers nobody read on the picture are left out. People are not named. Identity papers and private files are not described. No picture leaves the computer.",
+   "Limits": "A small model makes mistakes: do not copy the values of a chart from its sentence. Handwriting and formulas are read by the page rebuilder, not here. A computer that needs more than 40 seconds for one picture describes only when you ask."
+  }
+ },
+ {
+  "id": "put-a-folder-in-order",
+  "app": "Papershelf",
+  "name": "Put a messy folder in order",
+  "since": "1.0",
+  "where": "Files, inside the folder: Put in order",
+  "needs": "nothing",
+  "see": "start-the-library",
+  "chapter": "Files",
+  "go": "files",
+  "ask": "order sort messy folder tidy organise move rename duplicates files clean | ranger trier dossier desordre organiser doublons classer | ترتيب تنظيم مجلد فوضى ملفات",
+  "fr": "Ouvre Fichiers, va dans le dossier en désordre et appuie sur « Mettre en ordre ». Une place est proposée pour chaque fichier. Rien ne bouge avant ton accord, et tout peut être annulé.",
+  "ar": "افتح الملفات وادخل المجلد غير المرتب ثم اختر الترتيب. يُقترح مكان لكل ملف، ولا يتحرك شيء قبل موافقتك، ويمكن التراجع عن كل شيء.",
+  "parts": {
+   "What": "Papershelf proposes a place and a clear name for each file, by what stands in it.",
+   "When": "Downloads or the Desktop have become a heap.",
+   "Steps": [
+    "Open **Files** and go into the folder.",
+    "Press **Put in order**.",
+    "Read the proposals. Change or untick what you don't want.",
+    "Agree. Files, then History, takes everything back."
+   ],
+   "Example": "*scan0042.pdf* becomes *Electricity bill March 2026.pdf* in *Bills*.",
+   "Limits": "Nothing moves before you agree. Deleted files go to the recycle bin. Folders of programs are left alone."
+  }
+ },
+ {
+  "id": "quick-tasks",
+  "app": "Papershelf",
+  "name": "Turn a file into another kind",
+  "since": "1.6",
+  "where": "Quick tasks",
+  "needs": "nothing",
+  "see": "rebuild-a-page",
+  "chapter": "Make and change",
+  "go": "quick",
+  "ask": "convert word pdf latex excel tables extract translate summary quick task turn file | convertir word pdf latex excel tableaux extraire tache | تحويل وورد جداول استخراج",
+  "fr": "Ouvre Tâches rapides, dépose le fichier et choisis ce que tu veux : le convertir, en extraire les tableaux ou les images, le résumer, reconstruire un scan.",
+  "ar": "افتح المهام السريعة وضع الملف واختر ما تريد: تحويله أو استخراج الجداول والصور أو تلخيصه أو إعادة بناء مسح ضوئي.",
+  "parts": {
+   "What": "One tray for files: change the format, take out tables and pictures, summarise, rebuild a scan.",
+   "When": "You have a file and want something out of it, quickly.",
+   "Steps": [
+    "Open **Quick tasks** and put the file on the tray.",
+    "Choose what you want.",
+    "Press **Do it**.",
+    "Save the result or put it on your shelves."
+   ],
+   "Example": "The tables of a 60 page report as one Excel file, one sheet for each table.",
+   "Limits": "Complicated tables should be compared with the original. A summary in full sentences needs a mind."
+  }
+ },
+ {
+  "id": "rebuild-a-page",
+  "app": "Papershelf",
+  "name": "Turn a photo into a document",
+  "since": "1.3, with formulas and tables 2.6, written again 2.7",
+  "where": "Quick tasks, Rebuild a scan. Or on the page of a photo: Rebuild a page",
+  "needs": "the eyes (fetched once, the program offers it)",
+  "see": "check-beside-the-photo, open-at-the-writing-desk",
+  "chapter": "Make and change",
+  "go": "quick?task=rebuild",
+  "ask": "rebuild scan photo page clean real text formulas ocr | reconstruire scan photo page propre texte | إعادة بناء صفحة صورة مسح نص",
+  "fr": "Ouvre Tâches rapides, puis « Refaire un scan ». La photo devient une page propre avec du vrai texte, des formules et des tableaux.",
+  "ar": "افتح المهام السريعة ثم إعادة بناء المسح. تصبح الصورة صفحة نظيفة بنص حقيقي وصيغ وجداول.",
+  "parts": {
+   "What": "The photo is turned, made flat and read. Then the page is built again: real words, typeset formulas, tables with cells, figures in one piece, highlights and handwriting as parts you can show or hide.",
+   "When": "You have a paper sheet, an exam or a page of a book, and want to change it, print it cleanly or copy from it.",
+   "Steps": [
+    "Put the photo on the shelves and open it.",
+    "Press **Rebuild this page**. It takes about a minute.",
+    "Look at **Version**. **Written again, clean** sets the sheet new and comes first for exams and exercises. **Like the page** keeps the look of the paper and comes first for worksheets with pictures.",
+    "If something was hard to read, press **Check them beside the photo**.",
+    "To change something, choose **Like the page** and press the part. Drag it to move it. A table moves with its words, a figure with its letters.",
+    "Above the page, tick **Handwriting** to see what was written by hand.",
+    "Press **Make the PDF**, or go on at the writing desk or in FlowCraft."
+   ],
+   "Example": "A photographed sheet with a header table, three exercises and a triangle becomes a page whose fraction in exercise 1 you change from 2/5 to 2/7.",
+   "Good to know": "A screenshot of a phone loses its bars by itself. Coloured pictures are cut out whole. When the words describe a figure (a rectangle ABCD, the middle of a side), the clean sheet draws it new.",
+   "Limits": "A picture or a watermark behind the words, very small pictures and hand-drawn posters come back only in part. A faint pencil line over a printed figure can stay behind. Lines cut by the edge of the photo are lost. Printed letters inside a figure can stay a part of the drawing. One page at a time is best for exams."
+  }
+ },
+ {
+  "id": "check-beside-the-photo",
+  "app": "Papershelf",
+  "name": "Check what was hard to read",
+  "since": "2.6",
+  "where": "A rebuilt page, at the right: Check them beside the photo",
+  "needs": "a rebuilt page with places it was not sure of",
+  "see": "rebuild-a-page",
+  "chapter": "Make and change",
+  "go": "quick?task=rebuild",
+  "ask": "check doubtful photo compare rebuilt | verifier photo doute | تحقق صورة",
+  "fr": "Dans une page reconstruite, les endroits douteux sont montrés à côté de la photo.",
+  "ar": "في الصفحة المعاد بناؤها تظهر المواضع المشكوك فيها بجانب الصورة.",
+  "parts": {
+   "What": "The words and formulas that the reader was not sure of, one after the other: the piece of the photo above, what was read below.",
+   "When": "Before you print or share a rebuilt page.",
+   "Steps": [
+    "Press **Check them beside the photo**.",
+    "Compare. Correct the word or the formula, or leave it.",
+    "Press **It is right now**. The next one comes. **Next** leaves one for later, **Stop** ends."
+   ],
+   "Example": "The photo shows V₀ and the page says V₀: press **It is right now**.",
+   "Limits": "It shows what the reader doubted. A mistake it did not notice is not in the list, so read the page once yourself."
+  }
+ },
+ {
+  "id": "open-at-the-writing-desk",
+  "app": "Papershelf",
+  "name": "Go on with a photographed page as a text",
+  "since": "2.6",
+  "where": "A rebuilt page: Open at the writing desk",
+  "needs": "a rebuilt page",
+  "see": "rebuild-a-page, put-in-a-drawing",
+  "chapter": "Make and change",
+  "go": "quick?task=rebuild",
+  "ask": "rebuilt page word latex writing desk | page reconstruite word bureau | صفحة وورد مكتب",
+  "fr": "Reconstruis la page, puis ouvre-la au bureau d’écriture et fais un fichier Word ou LaTeX.",
+  "ar": "أعد بناء الصفحة ثم افتحها في مكتب الكتابة واحفظها Word أو LaTeX.",
+  "parts": {
+   "What": "The page becomes a text in one column, with headings, formulas, tables and figures.",
+   "When": "You want a Word, LaTeX or PowerPoint file of a paper sheet, or want to write on.",
+   "Steps": [
+    "Rebuild the page and check it.",
+    "Press **Open at the writing desk**.",
+    "Correct and write. The preview is at the right.",
+    "Press **Make a file** and choose Word, LaTeX, PDF or another one."
+   ],
+   "Example": "An exercise sheet from last year becomes a LaTeX file with new numbers.",
+   "Limits": "The arrangement of the paper is given up for one clean column. To keep the arrangement, use **Make the PDF** or FlowCraft. Several lines in one cell are joined with a stroke (/)."
+  }
+ },
+ {
+  "id": "write-and-correct",
+  "app": "Papershelf",
+  "name": "Write and correct a text",
+  "since": "1.10",
+  "where": "Writing",
+  "needs": "for deeper corrections, a mind",
+  "see": "draw-an-exam-figure",
+  "chapter": "Make and change",
+  "go": "writing",
+  "ask": "correct mistakes grammar spelling text write paper article word file | corriger fautes grammaire orthographe ecrire texte | تصحيح أخطاء لغة كتابة نص",
+  "fr": "Ouvre Écrire et colle ton texte, ou choisis un fichier Word. Les fautes sont en rouge, la proposition en vert ; accepte une par une ou toutes à la fois.",
+  "ar": "افتح الكتابة والصق نصك أو اختر ملف Word. الأخطاء بالأحمر والاقتراح بالأخضر، واقبلها واحدا واحدا أو كلها معا.",
+  "parts": {
+   "What": "A desk for texts, with mistakes in red and proposals in green, references, formulas and figures.",
+   "When": "A letter, a course, a paper, or somebody's Word file to correct.",
+   "Steps": [
+    "Open **Writing** and choose **Write something new**, **Paste a text** or **Correct a Word file**.",
+    "Press on a red word to see why, and take the green one if you agree.",
+    "**Let Warqa look deeper** reads whole sentences with her mind.",
+    "Press **Make a file** for Word, PDF or LaTeX."
+   ],
+   "Example": "A Word file of a colleague comes back with the corrections as Word shows them, each one to accept or refuse.",
+   "Limits": "No checker finds everything. Names and technical words are marked at first: press **It is a right word** once."
+  }
+ },
+ {
+  "id": "write-a-letter",
+  "app": "Papershelf",
+  "name": "Write a letter, a request or an invoice",
+  "since": "1.8",
+  "where": "Writing, Take a template",
+  "needs": "nothing",
+  "see": "write-and-correct",
+  "chapter": "Make and change",
+  "go": "templates",
+  "ask": "letter request certificate invoice template attestation cv email | lettre demande attestation facture modele | رسالة طلب شهادة فاتورة قالب",
+  "fr": "Ouvre Écrire, puis Prendre un modèle. Tes informations y sont déjà ; tu les donnes une seule fois.",
+  "ar": "افتح الكتابة ثم استعمال قالب. بياناتك موجودة فيه، وتعطيها مرة واحدة فقط.",
+  "parts": {
+   "What": "Templates in which your name, address and work already stand.",
+   "When": "Letters that always look the same: requests, certificates, invoices, minutes.",
+   "Steps": [
+    "Open **Writing**, then **Take a template**.",
+    "Choose one and fill in what is missing.",
+    "Save it as Word or PDF, or send it to the writing desk."
+   ],
+   "Example": "Tell Warqa: *write a request to the director for two days off, 12 and 13 May.*",
+   "Limits": "Read it before you sign. A template is not legal advice."
+  }
+ },
+ {
+  "id": "make-an-exam",
+  "app": "Papershelf",
+  "name": "Make an exam with versions A and B",
+  "since": "1.3",
+  "where": "Writing, Make an exercise sheet",
+  "needs": "nothing",
+  "see": "draw-an-exam-figure",
+  "chapter": "Make and change",
+  "go": "sheet",
+  "ask": "exam exercise sheet versions answers questions students photo test quiz series | examen exercices feuille versions corrige devoir serie | امتحان تمارين ورقة نسخ أجوبة فرض",
+  "fr": "Ouvre Écrire, puis Faire une feuille d’exercices. Pars de photos ou d’une feuille vide, ajoute les figures, puis fais les versions A et B avec les réponses.",
+  "ar": "افتح الكتابة ثم إعداد ورقة تمارين. ابدأ من صور أو من ورقة فارغة، وأضف الأشكال، ثم أنشئ النسختين A وB مع الأجوبة.",
+  "parts": {
+   "What": "Exercises become a clean sheet to edit and print. Versions B, C and D get other numbers and their own answers.",
+   "When": "An exam, a test or a series of exercises, new or from photos of old ones.",
+   "Steps": [
+    "Open **Writing**, then **Make an exercise sheet**.",
+    "Choose **New sheet from pictures** or **Empty sheet**.",
+    "Write the exercises. **Exam figure** adds a circuit, an automaton, a graph or a tree.",
+    "Open **Versions and answers** and press **Make the versions**.",
+    "Press **Make the PDF**, and print the answers for yourself."
+   ],
+   "Example": "One exercise with a circuit of 12 V and 4 Ω: version B has 9 V and 10 Ω, and the teacher's sheet has both results.",
+   "Limits": "Check a photographed exercise against the photo. If an exercise can't be varied safely, it stays the same and you are told."
+  }
+ },
+ {
+  "id": "draw-an-exam-figure",
+  "app": "Papershelf",
+  "name": "Draw a figure for an exam",
+  "since": "2.9",
+  "where": "Writing, Draw an exam figure. In an exercise sheet: Exam figure. Or tell Warqa: draw …",
+  "needs": "FlowCraft 2.5 or newer on the same computer",
+  "see": "put-in-a-drawing",
+  "chapter": "Make and change",
+  "go": "figure",
+  "ask": "draw figure circuit automaton logic gates graph tree exam dfa | figure circuit automate portes logiques graphe arbre dessiner | رسم شكل دارة آلي بيان شجرة بوابات اختبار",
+  "fr": "Ouvre Écrire, puis Dessiner une figure d’examen, et dis-la en quelques mots. Une figure est pour les élèves, l’autre a les réponses.",
+  "ar": "افتح الكتابة ثم ارسم شكلا للاختبار وقله ببضع كلمات. شكل للتلاميذ وآخر مع الأجوبة.",
+  "parts": {
+   "What": "A circuit, logic gates, an automaton, a graph or a binary tree, from a few words in French, English or Arabic, or from a short text. One figure is for the students, one has the answers.",
+   "When": "You write an exam or a course and need a clean figure whose answers are right.",
+   "Steps": [
+    "Open **Writing**, then **Draw an exam figure**. The first time, press **Yes, let it draw here**.",
+    "Say which figure you need and press **Draw the figure**. The text of the figure appears: compare it with your request, and change it if needed.",
+    "Choose what the students do not see, for example **Hide the letters**.",
+    "Look at **For the students** and **With the answers**.",
+    "Press **Put it into an exercise sheet**, save it as PNG or SVG, or press **Open in FlowCraft** to move its parts.",
+    "In the sheet, **PDFs with the answers** prints the answers. **Make the versions** gives the figure other values."
+   ],
+   "Example": "*A circuit with a 12 V battery, R1 = 4 Ω in series with R2 = 6 Ω and R3 = 3 Ω in parallel* gives `E 12 V - R1 4 Ω - (R2 6 Ω | R3 3 Ω)`. With the answers: 6 Ω, 2 A, and the voltage and current of each resistor.",
+   "Good to know": "What stands in `{ }` is for the answers only: `R3 {3 Ω}`, `q0 -{a}-> q1`, `bst: 50 30 70 {45}`. A whole arrow in `{ }` is not drawn for the students at all. An automaton can be given by its words: `accept: ends with ab and even number of a`, or by an expression: `regex: (a|b)*ab`. The answers are calculated, not written by a model.",
+   "Limits": "Circuits have to be made of series and parallel parts, with the source in the main loop. At most 24 parts or circles. If a model wrote the text, compare it with your request."
+  }
+ },
+ {
+  "id": "mail-and-dates",
+  "app": "Papershelf",
+  "name": "Read your mail and keep the dates",
+  "since": "1.9",
+  "where": "Mail, and Calendar",
+  "needs": "for Gmail: an app password, typed only in Papershelf",
+  "see": "ask-warqa",
+  "chapter": "Days and mail",
+  "go": "mail/accounts",
+  "ask": "mail gmail email connect account calendar dates reminder deadline | courrier gmail connecter compte calendrier rappel dates | بريد جيميل ربط حساب تقويم تذكير مواعيد",
+  "fr": "Ouvre Courrier, puis les comptes, et suis les étapes. Papershelf lit seulement : il n’envoie et n’efface rien. Les dates trouvées sont proposées pour le calendrier.",
+  "ar": "افتح البريد ثم الحسابات واتبع الخطوات. البرنامج يقرأ فقط: لا يرسل ولا يحذف شيئا. وتُقترح التواريخ التي يجدها للتقويم.",
+  "parts": {
+   "What": "Papershelf reads one or several mail accounts, shows who waits for an answer, and proposes the dates it finds.",
+   "When": "You miss deadlines that were written in a mail or a PDF.",
+   "Steps": [
+    "Open **Mail**, then its accounts, and follow the steps on the screen. They lead you to the right page of Google.",
+    "Type the app password there. Never write it to anybody, not even to Warqa.",
+    "Look at the dates that are proposed and keep the right ones.",
+    "**Calendar** shows them, and also the calendars found in your files."
+   ],
+   "Example": "The university calendar arrives as a PDF. Papershelf proposes the exam weeks and holidays as days in your calendar.",
+   "Limits": "Mail is only read, never sent or deleted. Attachments that are programs are not taken."
+  }
+ },
+ {
+  "id": "research",
+  "app": "Papershelf",
+  "name": "Find papers and check references",
+  "since": "1.7",
+  "where": "Research",
+  "needs": "the internet",
+  "see": "write-and-correct",
+  "chapter": "Research and code",
+  "go": "research",
+  "ask": "research papers article scholar references bibtex author citation check | recherche articles references auteur bibtex citation | بحث علمي مقالات مراجع مؤلف",
+  "fr": "Ouvre Recherche et écris un sujet ou le nom d’une personne. Pour vérifier une liste de références, ouvre la vérification des références.",
+  "ar": "افتح البحث العلمي واكتب موضوعا أو اسم شخص. وللتحقق من قائمة مراجع افتح التحقق من المراجع.",
+  "parts": {
+   "What": "Several open sources are asked at once. References are compared with them.",
+   "When": "A new subject, all papers of a person, or a list of references you want to trust.",
+   "Steps": [
+    "Open **Research**, write a subject or a name, and press **Search**.",
+    "For a person, press **Only this person**.",
+    "**Get the PDF** puts a free copy on your shelves.",
+    "Paste a list under the check of references: each one is looked up."
+   ],
+   "Example": "A bibliography of 40 lines: 37 are found, two have a wrong year, one can't be found anywhere.",
+   "Limits": "A paper that is in no open source is not found, even when it is real. Google Scholar itself does not allow programs to ask it."
+  }
+ },
+ {
+  "id": "run-code",
+  "app": "Papershelf",
+  "name": "Run a notebook or a script",
+  "since": "1.11",
+  "where": "Code",
+  "needs": "nothing for simple code. Large libraries: your own Python",
+  "see": "research",
+  "chapter": "Research and code",
+  "go": "code",
+  "ask": "code run notebook python script jupyter colab program | code executer notebook python script | كود تشغيل بايثون برنامج",
+  "fr": "Ouvre Code, choisis un carnet ou un script et lance-le. Un code inconnu tourne dans une pièce fermée, sans accès à tes fichiers.",
+  "ar": "افتح البرمجة واختر دفترا أو برنامجا وشغله. الكود غير المعروف يعمل في غرفة مغلقة دون وصول إلى ملفاتك.",
+  "parts": {
+   "What": "Notebooks and scripts run inside Papershelf, in a closed room, with your own Python, or in Colab.",
+   "When": "You want to try the code of a course or a paper.",
+   "Steps": [
+    "Open **Code** and choose a notebook, or write one.",
+    "Choose under **Where it runs**. For code you don't know, take **The closed room**.",
+    "Press **Run all**.",
+    "**What does it mean?** explains an error."
+   ],
+   "Example": "The notebook of a course about sorting, run cell by cell, with a graph under it.",
+   "Limits": "The closed room knows the usual libraries, not deep learning. Use Colab for these."
+  }
+ },
+ {
+  "id": "give-warqa-a-mind",
+  "app": "Papershelf",
+  "name": "Give Warqa a mind",
+  "since": "2.2",
+  "where": "Settings, Minds for Warqa",
+  "needs": "a small model on your PC, or a free key of a service",
+  "see": "ask-warqa",
+  "chapter": "Set up",
+  "go": "minds",
+  "ask": "mind model key groq gemini free limit openrouter mistral qwen local warqa smarter | modele cle gratuit limite cerveau groq gemini | عقل نموذج مفتاح مجاني حد",
+  "fr": "Dans les réglages, ouvre « Des esprits pour Warqa ». Un petit modèle reste sur ton PC ; une clé gratuite donne de meilleures réponses, mais tes mots partent alors vers ce service.",
+  "ar": "في الإعدادات افتح «عقول لورقة». النموذج الصغير يبقى على حاسوبك، والمفتاح المجاني يعطي أجوبة أفضل لكن كلماتك تذهب إلى تلك الخدمة.",
+  "parts": {
+   "What": "Without a mind Warqa finds and sorts. With one she also explains, writes and summarises.",
+   "When": "Her answers are too simple, or a service says its limit is reached.",
+   "Steps": [
+    "Open the settings, then **Minds for Warqa**.",
+    "Choose a small model for this computer, or press **Get my key** at a service and paste the key there.",
+    "Connect two or three services: when one is full, she goes on with the next by herself."
+   ],
+   "Example": "Groq is full at noon. Warqa goes on with Gemini, and with the small model when there is no internet.",
+   "Limits": "A small model is private but often wrong. With a service, your question and the pages she needs leave the computer; private things are filtered, but not perfectly."
+  }
+ },
+ {
+  "id": "keep-it-safe",
+  "app": "Papershelf",
+  "name": "Update, copies and problems",
+  "since": "1.4",
+  "where": "Settings, Safety and updates",
+  "needs": "nothing",
+  "see": "start-the-library",
+  "chapter": "Set up",
+  "go": "care",
+  "ask": "update version install backup copy notes problem report error broken | mise a jour version sauvegarde copie probleme erreur | تحديث نسخة احتياطية مشكلة خطأ",
+  "fr": "Ouvre Sécurité et mises à jour. Tu y installes une nouvelle version depuis un fichier, tu retrouves une copie de chaque jour et tu fais un rapport de problème.",
+  "ar": "افتح الأمان والتحديثات. تثبت منها نسخة جديدة من ملف، وتجد نسخة احتياطية لكل يوم، وتنشئ تقريرا عن مشكلة.",
+  "parts": {
+   "What": "New versions, a copy of your own work for every day, and a report when something goes wrong.",
+   "When": "A new version came out, a note is lost, or something does not work.",
+   "Steps": [
+    "Open **Safety and updates**.",
+    "**Update from a file** takes the small file ending in *parts1.zip*. Your notes and books stay.",
+    "If something is missing, look at **Is everything ready?** in the settings.",
+    "**Report a problem** makes a report without names or texts of your files."
+   ],
+   "Example": "The update fails because the power goes out: at the next start the version from before is there again.",
+   "Limits": "Your own files are not copied, only your notes, stars, shelves and texts. Keep a copy of your documents elsewhere."
+  }
+ },
+ {
+  "id": "draw-a-diagram",
+  "app": "FlowCraft",
+  "name": "Draw a diagram",
+  "since": "1.0",
+  "where": "The hub, then a new diagram",
+  "needs": "nothing",
+  "see": "diagram-from-words",
+  "chapter": "Draw",
+  "go": "",
+  "ask": "draw diagram flowchart shapes arrows boxes | dessiner diagramme schema organigramme fleches | رسم مخطط أشكال أسهم",
+  "fr": "Dans FlowCraft, ouvre un nouveau diagramme, pose des formes, relie-les par des flèches et écris dedans.",
+  "ar": "في FlowCraft افتح مخططا جديدا وضع الأشكال واربطها بالأسهم واكتب داخلها.",
+  "parts": {
+   "What": "Shapes, arrows and words on a page. Arrows stay at their shapes when you move them.",
+   "When": "A process, an architecture, a figure for a course or a paper.",
+   "Steps": [
+    "Open a new diagram and take shapes from the left.",
+    "Press **Arrow** and draw from one shape to the next.",
+    "Double-click a shape to write in it.",
+    "**Export** makes a PDF, a PowerPoint, a PNG or an SVG."
+   ],
+   "Example": "The steps of an order: *received*, *paid?*, *sent*, with a way back for *not paid*.",
+   "Limits": "For a photo use Photo, for a large print Poster: both are in the hub."
+  }
+ },
+ {
+  "id": "diagram-from-words",
+  "app": "FlowCraft",
+  "name": "A diagram from words, code or a sketch",
+  "since": "2.1",
+  "where": "Tools, From words or text…",
+  "needs": "for free sentences, a model (the program offers one)",
+  "see": "draw-a-diagram",
+  "chapter": "Draw",
+  "go": "",
+  "ask": "diagram words text code sketch photo mermaid generate uml class | diagramme texte code croquis photo generer uml | مخطط من نص كود صورة رسم يدوي",
+  "fr": "Dans FlowCraft, ouvre Outils, puis « From words or text ». Décris le diagramme, colle du code ou choisis la photo d’un croquis.",
+  "ar": "في FlowCraft افتح الأدوات ثم «From words or text». صف المخطط أو ألصق كودا أو اختر صورة رسم يدوي.",
+  "parts": {
+   "What": "A short text, a program or a photo of a sketch becomes a real drawing with shapes to move.",
+   "When": "It is quicker to say it than to draw it, or the drawing exists on paper.",
+   "Steps": [
+    "Open **Tools**, then **From words or text…**, **From code…** or **From a photo of a sketch…**",
+    "Look at the picture beside it and correct the text.",
+    "Put it on the page. Every shape can be moved.",
+    "**Change this drawing as text…** goes the other way."
+   ],
+   "Example": "A Java file with four classes gives their class diagram.",
+   "Limits": "Sketches with crossing lines or pale pencil need corrections."
+  }
+ },
+ {
+  "id": "work-on-a-photo",
+  "app": "FlowCraft",
+  "name": "Correct a photo or remove its background",
+  "since": "2.2",
+  "where": "The hub, Photo",
+  "needs": "nothing",
+  "see": "draw-a-diagram",
+  "chapter": "Pictures",
+  "go": "",
+  "ask": "photo picture background remove crop colour light retouch image edit | photo image fond supprimer recadrer couleur retouche | صورة خلفية إزالة قص ألوان",
+  "fr": "Dans FlowCraft, ouvre Photo, puis ton image. Tu peux recadrer, corriger la lumière et les couleurs, et enlever le fond.",
+  "ar": "في FlowCraft افتح Photo ثم صورتك. يمكنك القص وتصحيح الضوء والألوان وإزالة الخلفية.",
+  "parts": {
+   "What": "Light, colours, size, background and small faults of a picture, with everything reversible.",
+   "When": "A product photo, a portrait for a page, a dark photo of a board.",
+   "Steps": [
+    "Open **Photo** in the hub, then **Open a picture…**",
+    "Change light and colour. **History** goes back step by step.",
+    "**Many pictures at once…** does the same to a whole folder.",
+    "Press **Save as a picture**. The original stays."
+   ],
+   "Example": "Twelve photos of mirrors get the same white ground and the same size for a web page.",
+   "Limits": "Hair, glass and reflections are difficult for the removal of the background: look at the edges."
+  }
+ },
+ {
+  "id": "poster-and-slides",
+  "app": "FlowCraft",
+  "name": "Make a poster",
+  "since": "1.0",
+  "where": "The hub, Academic Poster",
+  "needs": "nothing",
+  "see": "draw-a-diagram",
+  "chapter": "Pictures",
+  "go": "",
+  "ask": "poster print large flyer conference template | affiche poster imprimer grand conference | ملصق طباعة مؤتمر",
+  "fr": "Dans FlowCraft, ouvre l’affiche dans l’accueil, prends un modèle, puis exporte en PDF.",
+  "ar": "في FlowCraft افتح الملصق من الصفحة الرئيسية وخذ قالبا ثم صدّره PDF.",
+  "parts": {
+   "What": "A large page with columns, pictures, formulas and drawings.",
+   "When": "A conference poster, a notice, a flyer.",
+   "Steps": [
+    "Open **Academic Poster** in the hub.",
+    "Start from **Templates**.",
+    "Fill in texts and pictures.",
+    "**Export** it as a PDF for the print shop."
+   ],
+   "Example": "An A0 poster with three columns, two diagrams of yours and one photo.",
+   "Limits": "Ask the print shop for its size and border before you begin."
+  }
+ },
+ {
+  "id": "make-a-stencil",
+  "app": "FlowCraft",
+  "name": "Make a stencil for sandblasting",
+  "since": "2.6",
+  "where": "Tools, Stencil for sandblasting. Or Export, Stencil",
+  "needs": "nothing",
+  "see": "draw-an-exam-figure",
+  "chapter": "Workshop",
+  "go": "",
+  "ask": "stencil sandblast sandblasting mirror cut dxf millimetre film glass | pochoir sablage miroir decoupe dxf verre | قالب رمل مرآة قص زجاج",
+  "fr": "Dans FlowCraft, ouvre Outils, puis « Stencil for sandblasting ». Donne la largeur en millimètres et enregistre en DXF ou SVG.",
+  "ar": "في FlowCraft افتح الأدوات ثم «Stencil for sandblasting». حدد العرض بالمليمتر واحفظ DXF أو SVG.",
+  "parts": {
+   "What": "The chosen shapes, the whole page or a picture file become cutting lines in real millimetres. What is dark is blasted, the rest is protected.",
+   "When": "You blast a mirror or glass, or cut film, card or a plate, and the cutter reads DXF or SVG.",
+   "Steps": [
+    "Choose the shapes on the page, or nothing for the whole page. Open **Stencil for sandblasting**.",
+    "Write the **Width of the drawing** in millimetres and the **Border around it**. The size of the whole sheet stands below.",
+    "Say what you cut. **Adhesive film**: loose pieces stay stuck. **Plate or card**: bridges hold every piece.",
+    "Write the **Smallest width** your sand and film allow. Places in red are thinner.",
+    "For the back of a mirror, tick **Turn it left to right**.",
+    "Press **Save DXF** or **Save SVG**."
+   ],
+   "Example": "The word BOA in a ring, 440 mm wide, on a plate: five pieces would fall out, and nine bridges of 3 mm hold them.",
+   "Good to know": "In the cutting program one unit is one millimetre. The lines are on the layer CUT, the border on FRAME. Measure the first cut with a ruler before you blast a real mirror.",
+   "Limits": "Only blasted or not, no greys. A small picture gives wavy edges, and you are told. Very large sheets are followed with coarser points, a few tenths of a millimetre."
+  }
+ },
+ {
+  "id": "put-in-a-drawing",
+  "app": "Papershelf",
+  "name": "Put a drawing or a figure into a text",
+  "since": "2.5",
+  "where": "Writing desk, Figure. Exercise sheets: Add a drawing",
+  "needs": "FlowCraft for drawings; nothing for figures of books",
+  "see": "open-at-the-writing-desk",
+  "chapter": "The two together",
+  "go": "writing",
+  "ask": "drawing flowcraft text insert figure | dessin inserer texte flowcraft | رسم إدراج نص",
+  "fr": "Au bureau d’écriture, appuie sur Figure et choisis ton dessin FlowCraft. Il se renouvelle après chaque changement.",
+  "ar": "في مكتب الكتابة اضغط على الشكل واختر رسمك من FlowCraft. ويتجدد بعد كل تغيير.",
+  "parts": {
+   "What": "A drawing of FlowCraft, or a figure of one of your books, stands in your text and stays linked.",
+   "When": "You write a course, a report or an exam that needs a picture.",
+   "Steps": [
+    "Open the text and press **Figure**.",
+    "Choose a drawing, or a figure of a book.",
+    "Change its caption in the text if you like.",
+    "Later, change the drawing in FlowCraft. The text shows the new one by itself."
+   ],
+   "Example": "A plan of a queue in the course, changed one hour before the lesson.",
+   "Limits": "If a drawing is deleted, the text keeps its last picture. A figure of a book stays the property of its author: name the source."
+  }
+ },
+ {
+  "id": "take-a-figure-of-a-book",
+  "app": "FlowCraft",
+  "name": "Change a figure of a book",
+  "since": "2.3",
+  "where": "In Papershelf, on a figure: Change it in FlowCraft",
+  "needs": "Papershelf 2.5 or newer",
+  "see": "open-a-photographed-page",
+  "chapter": "The two together",
+  "go": "",
+  "ask": "change figure book flowcraft edit shapes | modifier figure livre | تغيير شكل كتاب",
+  "fr": "Dans Papershelf, sur la figure, appuie sur « La modifier dans FlowCraft ».",
+  "ar": "في Papershelf، على الشكل، اختر تغييره في FlowCraft.",
+  "parts": {
+   "What": "The boxes, curves and words of a figure in a PDF become shapes.",
+   "When": "You need the figure in another language, simpler, or in your own colours.",
+   "Steps": [
+    "In Papershelf, open the book and its figure.",
+    "Press **Change it in FlowCraft**.",
+    "Change what you like. The project remembers the book and the page."
+   ],
+   "Example": "The axis names of a chart, from English to French.",
+   "Limits": "A scan or a photo comes as a picture. The figure stays the work of its author: name the source, and ask before you publish it."
+  }
+ },
+ {
+  "id": "open-a-photographed-page",
+  "app": "FlowCraft",
+  "name": "Work on a photographed page as a drawing",
+  "since": "2.4",
+  "where": "In Papershelf, on a rebuilt page: Open in FlowCraft",
+  "needs": "Papershelf 2.6 or newer",
+  "see": "take-a-figure-of-a-book",
+  "chapter": "The two together",
+  "go": "",
+  "ask": "photographed page flowcraft open edit | page photo flowcraft | صفحة مصورة",
+  "fr": "Reconstruis la page dans Papershelf, puis ouvre-la dans FlowCraft.",
+  "ar": "أعد بناء الصفحة في Papershelf ثم افتحها في FlowCraft.",
+  "parts": {
+   "What": "A page that Papershelf built again from a photo comes as a drawing. Words stay words, formulas are equations, a simple table is a real table, a figure is one group.",
+   "When": "The arrangement of the sheet matters, or its figure must change.",
+   "Steps": [
+    "In Papershelf, rebuild the page and check it.",
+    "Press **Open in FlowCraft**.",
+    "Double-click a word, an equation or a table to change it.",
+    "Handwriting is hidden: open **Layers** and press the eye beside **Handwriting**.",
+    "**Export** gives PDF, PowerPoint, SVG or a picture."
+   ],
+   "Example": "Move the triangle of an exam to the left and make it larger.",
+   "Limits": "A font that is not on the computer is replaced by a similar one. Changes do not go back to the rebuilt page. A formula that cannot be set stays as an outline."
+  }
+ },
+ {
+  "id": "recipe-exam",
+  "app": "Papershelf",
+  "name": "Recipe: an exam from the first idea to the print",
+  "since": "2.9",
+  "where": "Papershelf and FlowCraft",
+  "needs": "both programs on the same computer",
+  "see": "make-an-exam",
+  "chapter": "The two together",
+  "go": "sheet",
+  "ask": "recipe exam whole start finish | recette examen complet | وصفة امتحان كامل",
+  "fr": "Fais une feuille d’exercices, ajoute une figure d’examen, crée les versions A et B, puis imprime la feuille et les réponses.",
+  "ar": "أنشئ ورقة تمارين وأضف شكلا للاختبار ثم أنشئ النسختين A وB واطبع الورقة والأجوبة.",
+  "parts": {
+   "What": "One exam with a figure, two versions and the teacher's answers.",
+   "When": "About twenty minutes before you have to hand it in.",
+   "Steps": [
+    "In Papershelf: **Writing**, **Make an exercise sheet**, **New sheet from pictures** with photos of older exercises.",
+    "Correct the text beside the photo.",
+    "Press **Exam figure** and say: *a circuit with a 12 V battery, R1 = 4 Ω in series with R2 = 6 Ω*. Hide the values if the students have to find them.",
+    "To change the look of a figure, open it in FlowCraft.",
+    "**Make the versions**, then **Make the PDF**. Print the answers for yourself."
+   ],
+   "Example": "Version A with 12 V, version B with 9 V, both on one page, and one page of answers.",
+   "Limits": "Calculate one answer by hand before you print."
+  }
+ },
+ {
+  "id": "recipe-figure",
+  "app": "Papershelf",
+  "name": "Recipe: a figure of a book in your own course",
+  "since": "2.5",
+  "where": "Papershelf and FlowCraft",
+  "needs": "both programs on the same computer",
+  "see": "take-a-figure-of-a-book",
+  "chapter": "The two together",
+  "go": "figures",
+  "ask": "recipe figure book course reuse translate | recette figure livre cours | وصفة شكل كتاب درس",
+  "fr": "Trouve la figure dans « À l’intérieur », ouvre-la dans FlowCraft, change les mots, puis mets le dessin dans ton cours.",
+  "ar": "ابحث عن الشكل في «في داخلها» وافتحه في FlowCraft وغيّر كلماته ثم ضع الرسم في درسك.",
+  "parts": {
+   "What": "A figure is found, changed and put into a text. Later changes come by themselves.",
+   "When": "You need a known figure in French, or simpler.",
+   "Steps": [
+    "In Papershelf, open **Inside them** and find the figure.",
+    "Press **Change it in FlowCraft**. Translate the words, remove what you don't need.",
+    "At the writing desk of Papershelf, press **Figure** and choose your drawing.",
+    "Name the source under it."
+   ],
+   "Example": "The diagram of a client and a server, with French words, in chapter 2 of a course.",
+   "Limits": "The figure still belongs to its author. Ask before you publish it."
+  }
+ },
+ {
+  "id": "recipe-mirror",
+  "app": "FlowCraft",
+  "name": "Recipe: a logo on a sandblasted mirror",
+  "since": "2.6",
+  "where": "FlowCraft",
+  "needs": "a cutter that reads DXF or SVG",
+  "see": "make-a-stencil",
+  "chapter": "The two together",
+  "go": "",
+  "ask": "recipe mirror logo sandblast glass film | recette miroir logo sablage film | وصفة مرآة شعار رمل",
+  "fr": "Dans FlowCraft, ouvre le pochoir, prends le logo, donne la largeur en millimètres, retourne-le pour le dos du miroir et enregistre le DXF.",
+  "ar": "في FlowCraft افتح القالب وخذ الشعار وحدد العرض بالمليمتر واقلبه لظهر المرآة ثم احفظ DXF.",
+  "parts": {
+   "What": "From a logo file to the film on the back of the mirror.",
+   "When": "A customer sends a logo and a size.",
+   "Steps": [
+    "Open the logo in **Photo** if it is grey or crooked, and make it clearly black on white.",
+    "**Tools**, **Stencil for sandblasting…**, **A picture or logo file…**",
+    "Write the width in millimetres and choose **Adhesive film**.",
+    "Tick **Turn it left to right**, because the back is blasted.",
+    "Repair what is red, press **Save DXF**, and cut one small test first."
+   ],
+   "Example": "A logo 400 mm wide on a mirror of 800 mm, with a border of 15 mm.",
+   "Limits": "A logo with shades has to become one tone first."
+  }
+ }
+]

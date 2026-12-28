@@ -1,5 +1,14 @@
 # What changed
 
+## 2.10.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.10.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### A guide for both programs
+- **One PDF** with a page for each thing you can do: when, how step by step, an example and its limits, with pictures and the places to press. A short version of each page stands there in French and Arabic. You find it under **Help**, and in FlowCraft too.
+- **Ask Warqa how something is done**, in French, English or Arabic: “How do I draw an exam figure?”, “comment ranger mon dossier”, “كيف أصحح الأخطاء في نص”. She shows the steps and takes you there. This needs no model. In French and Arabic she gives the short version, the full steps are in English.
+- The last page of the installer can show you FlowCraft, the drawing program that works with Papershelf.
+
 ## 2.9.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.9.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`. The new figures also need [FlowCraft](https://github.com/jabnoun4070/flowcraft) 2.5 or newer on the same computer.

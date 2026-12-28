@@ -63,7 +63,7 @@ function view(a, o) {
     list.replaceChildren(...ALL.map(([t, rows]) => { const l = rows.filter(r => (S || !r[3]) && (!ws.length || ws.every(w => fold(`${r[0]} ${r[1]} ${T_(r[0])} ${T_(r[1])}`).includes(w)))); n += l.length; return l.length ? h("section", {class: "sheet help1"}, h("h2", {}, t), h("ul", {}, l.map(r => h("li", {}, h("button", {onclick: () => go(r[2])}, h("b", {}, r[0]), h("span", {}, r[1])))))) : ""; }).filter(Boolean));
     none.replaceChildren(...n || !S ? [] : [h("p", {class: "note"}, "Nothing here fits. Ask Warqa in your own words: "), h("button", {class: "btn main", onclick: () => { const t = q.value.trim(); window.Spirit?.open(t); }}, "Ask Warqa")]);
   };
-  main.replaceChildren(h("div", {class: "pagehead"}, h("h1", {}, "Help")), h("div", {class: "bigask"}, q), none, list, h("section", {class: "sheet"}, h("h2", {}, "Keys"), h("dl", {class: "hkeys"}, KEYS.flatMap(([k, t]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, t)]))));
+  main.replaceChildren(h("div", {class: "pagehead"}, h("h1", {}, "Help"), S && h("a", {class: "btn", href: "guide/guide.pdf", target: "_blank", rel: "noopener"}, "The guide, as a PDF")), h("div", {class: "bigask"}, q), none, list, h("section", {class: "sheet"}, h("h2", {}, "Keys"), h("dl", {class: "hkeys"}, KEYS.flatMap(([k, t]) => [h("dt", {}, h("kbd", {}, k)), h("dd", {}, t)]))));
   fill(); if (matchMedia("(hover:hover)").matches) q.focus({preventScroll: true});
 }
 Object.assign(window.Views ||= {}, {help: view});

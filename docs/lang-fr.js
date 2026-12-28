@@ -4353,5 +4353,11 @@ Lang.add({
 "Draw the figure": "Dessiner la figure",
 "This figure is empty.": "Cette figure est vide.",
 "This figure was not found.": "Cette figure est introuvable.",
+"The guide, as a PDF": "Le guide, en PDF",
+"Take me there": "Emmène-moi",
+"Read it in the guide": "Le lire dans le guide",
+"In FlowCraft:": "Dans FlowCraft :",
+"A guide, and answers to “How do I …”": "Un guide, et des réponses à « Comment … »",
+"Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.": "L’aide a un PDF avec une page pour chaque chose possible. Vous pouvez aussi demander à Warqa comment faire : elle répond et vous y emmène.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

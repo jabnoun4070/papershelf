@@ -5,6 +5,11 @@ since: 1.3, with formulas and tables 2.6, written again 2.7
 where: Quick tasks, Rebuild a scan. Or on the page of a photo: Rebuild a page
 needs: the eyes (fetched once, the program offers it)
 see: check-beside-the-photo, open-at-the-writing-desk
+chapter: Make and change
+go: quick?task=rebuild
+ask: rebuild scan photo page clean real text formulas ocr | reconstruire scan photo page propre texte | إعادة بناء صفحة صورة مسح نص
+fr: Ouvre Tâches rapides, puis « Refaire un scan ». La photo devient une page propre avec du vrai texte, des formules et des tableaux.
+ar: افتح المهام السريعة ثم إعادة بناء المسح. تصبح الصورة صفحة نظيفة بنص حقيقي وصيغ وجداول.
 ---
 
 **What.** The photo is turned, made flat and read. Then the page is built again: real words, typeset formulas, tables with cells, figures in one piece, highlights and handwriting as parts you can show or hide.

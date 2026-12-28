@@ -5,6 +5,11 @@ since: 2.6
 where: A rebuilt page: Open at the writing desk
 needs: a rebuilt page
 see: rebuild-a-page, put-in-a-drawing
+chapter: Make and change
+go: quick?task=rebuild
+ask: rebuilt page word latex writing desk | page reconstruite word bureau | صفحة وورد مكتب
+fr: Reconstruis la page, puis ouvre-la au bureau d’écriture et fais un fichier Word ou LaTeX.
+ar: أعد بناء الصفحة ثم افتحها في مكتب الكتابة واحفظها Word أو LaTeX.
 ---
 
 **What.** The page becomes a text in one column, with headings, formulas, tables and figures.

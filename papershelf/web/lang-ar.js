@@ -4353,5 +4353,11 @@ Lang.add({
 "Draw the figure": "ارسم الشكل",
 "This figure is empty.": "هذا الشكل فارغ.",
 "This figure was not found.": "لم يعثر على هذا الشكل.",
+"The guide, as a PDF": "الدليل بصيغة PDF",
+"Take me there": "خذني إلى هناك",
+"Read it in the guide": "اقرأه في الدليل",
+"In FlowCraft:": "في FlowCraft:",
+"A guide, and answers to “How do I …”": "دليل، وأجوبة عن «كيف …»",
+"Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.": "في المساعدة ملف PDF فيه صفحة لكل ما يمكنك فعله. ويمكنك أيضا أن تسأل ورقة كيف يُفعل شيء: تجيبك وتأخذك إليه.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });

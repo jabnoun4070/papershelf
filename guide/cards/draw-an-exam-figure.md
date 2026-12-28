@@ -5,6 +5,11 @@ since: 2.9
 where: Writing, Draw an exam figure. In an exercise sheet: Exam figure. Or tell Warqa: draw …
 needs: FlowCraft 2.5 or newer on the same computer
 see: put-in-a-drawing
+chapter: Make and change
+go: figure
+ask: draw figure circuit automaton logic gates graph tree exam dfa | figure circuit automate portes logiques graphe arbre dessiner | رسم شكل دارة آلي بيان شجرة بوابات اختبار
+fr: Ouvre Écrire, puis Dessiner une figure d’examen, et dis-la en quelques mots. Une figure est pour les élèves, l’autre a les réponses.
+ar: افتح الكتابة ثم ارسم شكلا للاختبار وقله ببضع كلمات. شكل للتلاميذ وآخر مع الأجوبة.
 ---
 
 **What.** A circuit, logic gates, an automaton, a graph or a binary tree, from a few words in French, English or Arabic, or from a short text. One figure is for the students, one has the answers.
