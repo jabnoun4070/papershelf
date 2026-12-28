@@ -272,6 +272,8 @@ def html_body(d: Doc, src, close="") -> tuple[str, list]:
             out.append(f'<div class="wide">{t.replace("<table>", f"<table><caption>{xml(cap)}</caption>", 1) if cap else t}</div>')
         elif k == "figure":
             w, h = size_of(d.images[p["image"]])
+            if p.get("pt"):                     # its true size is known
+                w, h = round(p["pt"] * 4 / 3), round(p["pt"] * 4 / 3 * h / w)
             cap = label(d, p)
             out.append(f'<figure><img src={quoteattr(src(p["image"]))} width="{w}" height="{h}" alt={quoteattr(xml(cap or p.get("alt") or ""))}{close}>{f"<figcaption>{xml(cap)}</figcaption>" if cap else ""}</figure>')
         elif k == "eq":
@@ -1091,7 +1093,7 @@ def _printed(d: Doc, target: Path) -> None:
             s.table(p["rows"], p.get("caption") or "", head=bool(p.get("head", 1)))
         elif k == "figure" or k == "eq" and p.get("image") and not p["latex"]:
             with Image.open(io.BytesIO(d.images[p["image"]])) as im:
-                s.picture(im.copy(), p.get("caption") or "")
+                s.picture(im.copy(), p.get("caption") or "", wide=p.get("pt") or 0)
         elif k == "eq":
             s.p(maths.said(p["latex"]) + (f"   ({p['num']})" if p.get("num") else ""))
         elif k == "code":

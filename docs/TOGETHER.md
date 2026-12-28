@@ -1,6 +1,6 @@
 # FlowCraft and Papershelf together
 
-Agreement number **1**. The same file stands in both repositories: [flowcraft](https://github.com/jabnoun4070/flowcraft) and [papershelf](https://github.com/jabnoun4070/papershelf). Change it first, in both, then the programs.
+Agreement number **2**. The same file stands in both repositories: [flowcraft](https://github.com/jabnoun4070/flowcraft) and [papershelf](https://github.com/jabnoun4070/papershelf). Change it first, in both, then the programs.
 
 Each program works alone. Neither needs the other, neither is installed by the other, and nothing here goes over the internet.
 
@@ -16,28 +16,28 @@ Each program writes a small card when it starts, and reads the card of the other
 FlowCraft's card:
 
 ```json
-{"program": "flowcraft", "version": "2.1.0", "together": 1, "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
+{"program": "flowcraft", "version": "2.3.0", "together": 2, "does": ["figure", "code"], "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
 ```
 
 Papershelf's card:
 
 ```json
-{"program": "papershelf", "version": "2.4.0", "together": 1, "start": ["pythonw.exe", "-I", "-m", "papershelf", "app"], "library": "C:\\Users\\…\\Papershelf"}
+{"program": "papershelf", "version": "2.5.0", "together": 2, "start": ["pythonw.exe", "-I", "-m", "papershelf", "app"], "library": "C:\\Users\\…\\Papershelf"}
 ```
 
-`start` opens the program; a file name may be added behind it. A card whose files are gone counts as no card.
+`start` opens the program; a file name may be added behind it. A card whose files are gone counts as no card. `does` says what the program can take beside its own files (part 5); a card without it can do none of it.
 
 ## 2. The project file
 
 One FlowCraft project is one file, `Name.flowcraft`, in the folder `projects`. JSON, UTF-8, the head in the first line:
 
 ```
-{"flowcraft":1,"meta":{"id","tool","title","created_at","updated_at","tags"},
+{"flowcraft":1,"meta":{"id","tool","title","created_at","updated_at","tags","source"},
 "preview":"a PNG as base64, or empty",
 "data":{…}}
 ```
 
-`tool` is one of `pro`, `poster`, `proto`, `schema`, `data`, `photo`. Only FlowCraft writes these files. Papershelf reads them where they are: it never moves, changes or copies one by itself.
+`tool` is one of `pro`, `poster`, `proto`, `schema`, `data`, `photo`. `source` is there when the project began as a figure of a book: `{"file", "title", "page"}`, as Papershelf gave it. `preview` carries its true size (pHYs of PNG). Only FlowCraft writes these files. Papershelf reads them where they are: it never moves, changes or copies one by itself.
 
 ## 3. The plugin
 
@@ -65,13 +65,30 @@ FlowCraft deletes the answer after reading it. Exports (PDF, PowerPoint, PNG) th
 
 ## 5. What Papershelf may ask of FlowCraft
 
-It opens a project with `start` and the path of the file, or through the file type in Windows. That is all.
+It opens a project with `start` and the path of the file, or through the file type in Windows.
 
-## 6. Older, newer, absent
+When `does` holds `figure`, it may give a page and a border. FlowCraft reads the file where it is, once, and makes a new project of the shapes and words inside:
+
+```
+start <file.pdf or picture> --page 3 --box 72.0,90.5,410.0,320.0 --title "Name" --source "{\"file\": \"id\", \"title\": \"Book\", \"page\": 3}"
+```
+
+`--box` is x0,y0,x1,y1 from the top left of the page as it is shown, in points (in a picture: pixels). When `does` holds `code`, a program file opens under "Make a diagram"; it is read, never run.
+
+## 6. A drawing inside a text of Papershelf
+
+A text names the figure and does not hold it: `![Caption](flowcraft:<project id>)`. A figure of a book is `![Caption](book:<book id>/<page>/<x0,y0,x1,y1>)`. Exercise sheets keep the picture and the name.
+
+- Papershelf reads the picture from the project file (`preview`) each time it is needed, so a change in FlowCraft shows by itself.
+- The ids that are used stand in `<library>/together/uses.json`: `{"together": 2, "projects": ["<id>"]}`. For these FlowCraft also keeps `projects/.flowcraft-more/figures/<id>.png` after each change: up to 3600 pixels, true size in pHYs, and `updated_at` of the state it shows in the tEXt field `flowcraft`. It counts only when that is the `updated_at` of the project.
+- Papershelf keeps the last picture it used in `<library>/together/figures/`. A project that was deleted keeps showing in the text.
+
+## 7. Older, newer, absent
 
 - No card: the other program is not there. Say so in one line, with a link, and go on.
 - A card or a question with a higher `together` than one's own: use what is known, leave out the rest.
 - Papershelf before 2.4 reads no questions. FlowCraft then copies the plugin itself and says which folder to add by hand.
+- FlowCraft before 2.3 takes no figures: Papershelf says which version is needed. Its drawings can be put into texts all the same, with the picture of the project file.
 - FlowCraft before 2.1 writes no card. Papershelf can still open its files through the file type.
 
 ## Versions that belong together
@@ -79,3 +96,4 @@ It opens a project with `start` and the path of the file, or through the file ty
 | FlowCraft | Papershelf | Agreement |
 |---|---|---|
 | 2.1.0, 2.2.0 | 2.4.0 | 1 |
+| 2.3.0 | 2.5.0 | 2 |

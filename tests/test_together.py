@@ -103,7 +103,7 @@ def test_our_card(world):
     _, out, *_ = world
     together.show_card(out)
     c = json.loads((together._base() / "together.json").read_text(encoding="utf-8"))
-    assert c["program"] == "papershelf" and c["together"] == 1 and c["library"] == str(out.resolve()) and isinstance(c["start"], list)
+    assert c["program"] == "papershelf" and c["together"] == 2 and c["library"] == str(out.resolve()) and isinstance(c["start"], list)
 
 
 def test_only_drawings_open_there(world, monkeypatch):

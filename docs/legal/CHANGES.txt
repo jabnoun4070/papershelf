@@ -1,5 +1,21 @@
 # What changed
 
+## 2.5.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.5.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Figures travel
+- **From a book to a drawing.** Open a figure and press **Change it in FlowCraft**: its boxes, curves and words open there as shapes, not as a picture. Scans and photos come as a picture. This needs FlowCraft 2.3.
+- **Into your texts.** At the writing desk, **Figure** puts in one of your drawings, or a figure of a book with its source in the caption. PDF, Word, LaTeX, web page, e-book, PowerPoint and Markdown all take them at their true size.
+- **Into exercise sheets.** **Add a drawing** does the same there.
+- **They stay linked.** Change the drawing in FlowCraft, and the text or the sheet shows the new one. If the drawing is deleted, the last picture stays.
+- **A program as a flowchart.** On the page of a code file: **Draw it in FlowCraft**. The program is read, never run.
+
+### Figures are found better
+- On a sheet or slide with little text, a wide figure over a short caption was cut to the width of the caption.
+- The title over a chart, and the name of an axis written upwards beside it, now belong to the figure.
+- This counts for files that are read from now on.
+
 ## 2.4.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.4.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

@@ -241,6 +241,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self.server.living.look(ask["say"][:200]) if ask.get("say") else {"shelves": self.server.living.all()})
         if path == "/api/work":
             return self._json(WORK.state)
+        if m := re.fullmatch(r"/together/([0-9a-f-]{36})\.png", path):
+            try:
+                return self._send(200, together.picture(self.out, "flowcraft:" + m[1], keep=False)["png"], "image/png")
+            except (ValueError, OSError):
+                return self._send(404, b"{}")
         if path == "/api/together":
             return self._json(together.state(self.out))
         if path == "/api/ready":
@@ -1183,7 +1188,7 @@ class Handler(SimpleHTTPRequestHandler):
                 drafts.drop(out, str(d.get("id")))
                 return self._json({"texts": drafts.everything(out)})
             if do == "show":
-                return self._json(drafts.show({**drafts.load(out, str(d["id"])), **{k: d[k] for k in ("text", "style", "lang", "title") if k in d}}))
+                return self._json(drafts.show({**drafts.load(out, str(d["id"])), **{k: d[k] for k in ("text", "style", "lang", "title") if k in d}}, out))
             if do == "works":
                 raw = (out / "data" / "library.js").read_text(encoding="utf-8")
                 return self._json({"rows": drafts.works(out, json.loads(raw[raw.index("=") + 1:].rstrip().rstrip(";"))["papers"], str(d.get("q") or "")[:200])})
@@ -1650,6 +1655,33 @@ class Handler(SimpleHTTPRequestHandler):
                 if not p or not p.is_file():
                     raise ValueError("This file was not found.")
                 together.open_drawing(p)
+                return self._json({"ok": True})
+            if d.get("do") == "send":           # a figure of a book, as shapes in FlowCraft
+                together.send(self.out, str(d.get("id")), d.get("page"), d.get("box"), str(d.get("name") or ""), d["turn"] if d.get("turn") in (90, 180, 270) else 0)
+                return self._json({"ok": True})
+            if d.get("do") == "code":
+                p = original(self.out, str(d.get("id")))
+                if not p:
+                    raise ValueError("This file was not found.")
+                together.send_code(p)
+                return self._json({"ok": True})
+            if d.get("do") == "drawings":
+                return self._json(together.drawings(str(d.get("q") or "")[:200]))
+            if d.get("do") == "figure":
+                return self._json(together.as_figure(self.out, str(d.get("ref"))))
+            if d.get("do") == "fresh":          # which figures of a sheet show an older state of their drawing
+                got = {}
+                for ref, at in [x for x in (d["rows"].items() if isinstance(d.get("rows"), dict) else ()) if isinstance(x[0], str)][:200]:
+                    try:
+                        got[ref] = together.picture(self.out, ref)["at"] != at
+                    except ValueError:
+                        got[ref] = None
+                return self._json({"rows": got})
+            if d.get("do") == "edit":
+                together.edit(str(d.get("ref")))
+                return self._json({"ok": True})
+            if d.get("do") == "new":
+                together.new()
                 return self._json({"ok": True})
             if d.get("do") not in ("join", "leave"):
                 return self._json({"error": "The request could not be read."}, 400)

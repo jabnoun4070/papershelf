@@ -1,13 +1,17 @@
 """The writing desk: texts that grow here, with their earlier states and the works they cite, until they become a file on the shelves."""
 from __future__ import annotations
 
+import base64
 import datetime as dt
+import io
 import re
 import secrets
 import tempfile
 from pathlib import Path
 
-from . import cite, parts, vault
+from PIL import Image
+
+from . import cite, parts, together, vault
 from .library import read_json
 
 MOST = 600_000
@@ -215,7 +219,7 @@ def cited(d: dict, numbers=False) -> tuple[str, list[dict], list[str]]:
 
 
 # ---------- from the text to a file ----------
-def doc(d: dict, numbers=False) -> parts.Doc:
+def doc(d: dict, numbers=False, out=None) -> parts.Doc:
     if d.get("form") == "tex":
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / "text.tex"
@@ -224,8 +228,24 @@ def doc(d: dict, numbers=False) -> parts.Doc:
         x.title = d.get("title") or x.title
         return x
     text, rows, _ = cited(d, numbers)
-    x = parts.Doc()
-    parts.from_markdown(x, text)
+    x, sizes, lost = parts.Doc(), {}, []
+
+    def figure(ref):                            # a drawing of FlowCraft, or a figure of a book, as it is now
+        if out is None or not together.REF.fullmatch(ref):
+            return None
+        try:
+            p = together.picture(out, ref)
+        except (ValueError, OSError) as e:
+            lost.append(str(e) if isinstance(e, ValueError) else "This figure was not understood.")
+            return None
+        sizes[x.picture(p["png"])] = (p["w"], p["h"])
+        return p["png"]
+    parts.from_markdown(x, text, figure)
+    x.gone = list(dict.fromkeys(lost))
+    for p in x.parts:
+        if p.get("image") in sizes:
+            w, h = sizes[p["image"]]
+            p.update(box=[0, 0, w, h], pt=w)
     head = next((p for p in x.parts if p["k"] == "head"), None)
     if not d.get("title") and head is x.parts[0] if x.parts else False:
         x.title = x.title or parts.plain(head["runs"])
@@ -239,10 +259,18 @@ def doc(d: dict, numbers=False) -> parts.Doc:
     return parts.finish(x)
 
 
-def show(d: dict) -> dict:
+def show(d: dict, out=None) -> dict:
     from . import write
-    x = doc(d)
-    return {"page": write.html_body(x, lambda n: "")[0], "title": x.title, "lang": x.lang, "lost": [] if d.get("form") == "tex" else cited(d)[2]}
+    x = doc(d, out=out)
+
+    def small(n):                               # a light copy for the screen
+        with Image.open(io.BytesIO(x.images[n])) as im:
+            im = im.convert("RGB")
+            im.thumbnail((1100, 1100))
+            b = io.BytesIO()
+            im.save(b, "WEBP", quality=86)
+        return "data:image/webp;base64," + base64.b64encode(b.getvalue()).decode()
+    return {"gone": getattr(x, "gone", []), "page": write.html_body(x, small)[0], "title": x.title, "lang": x.lang, "lost": [] if d.get("form") == "tex" else cited(d)[2]}
 
 
 def make(room, d: dict, to: str, own=False) -> Path:
@@ -254,7 +282,7 @@ def make(room, d: dict, to: str, own=False) -> Path:
         raise ValueError("Choose at least one format.")
     if not d["text"].strip():
         raise ValueError("There is nothing to save yet.")
-    x = doc(d, numbers=to == "tex")
+    x = doc(d, numbers=to == "tex", out=room.out)
     name = safe(x.title) + (write.ending(x, to) if to in ("tex", "md") else f".{to}")
     if d.get("form") == "tex" and to == "tex":
         name = f"{safe(x.title)}.tex"

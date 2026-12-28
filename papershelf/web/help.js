@@ -38,6 +38,8 @@ const ALL = [
     ["Give Warqa a stronger mind, or see what is left of the free ones", "Minds for Warqa.", "minds", 1],
     ["See whether something is missing or stopped working", "“Is everything ready?” tests each part and each key.", "ready", 1],
     ["Put my FlowCraft drawings on the shelves", "They stand there as books, and open again in FlowCraft with one press.", "together", 1],
+    ["Change a figure of a book", "Open the figure and press Change it in FlowCraft. Its boxes, curves and words become shapes.", "figures", 1],
+    ["Put a drawing or a figure into a text", "Open your text at the writing desk and press Figure. Exercise sheets have Add a drawing.", "writing", 1],
     ["Install a new version", "Safety and updates, Update from a file.", "care", 1],
     ["Get my notes back, or make a copy of them", "Safety and updates keeps a copy of every day.", "care", 1],
     ["Report a problem", "Safety and updates makes a report with nothing private in it.", "care", 1],

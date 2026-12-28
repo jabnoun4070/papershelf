@@ -369,10 +369,10 @@ class Sheet:
     def chart(self, fn, height, caption):
         self.figure(Draw(fn, height), caption)
 
-    def picture(self, im, caption="", most=560, border=False):
-        """im: a Pillow picture. It is never drawn larger than it is worth."""
+    def picture(self, im, caption="", most=560, border=False, wide=0):
+        """im: a Pillow picture. It is never drawn larger than it is worth. wide: its true width in points, when it is known."""
         im = flat(im)
-        s = min(WIDE / im.width, most / im.height, .75)
+        s = min(WIDE / im.width, most / im.height, wide / im.width if wide else .75)
         ph = Photo(im, im.width * s, im.height * s, border)
         if caption:
             self.figure(ph, caption)

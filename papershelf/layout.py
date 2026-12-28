@@ -146,6 +146,7 @@ class Page:
     foot: float = 1e9
     base: float = 10            # size of the running text
     blocks: list[Block] = field(default_factory=list)
+    tilted: list = field(default_factory=list)      # the boxes of turned words
 
 
 def weighted_mode(pairs):
@@ -194,7 +195,7 @@ def read_page(pdf: pdfium.PdfDocument, index: int, given: list | None = None, ex
     page = pdf[index]
     width, height = page.get_size()
     tp = page.get_textpage()
-    words, side = _read_words(page, tp, width, height)
+    words, side, tilted = _read_words(page, tp, width, height)
     if given is not None:                       # numbers and Latin words kept in the file are better than recognised ones
         kept = [w for w in words if not RTL.search(w.text) and re.search(r"[A-Za-z]{2}|\d", w.text)]
         words, side = _recognised(given, kept), ""
@@ -204,6 +205,7 @@ def read_page(pdf: pdfium.PdfDocument, index: int, given: list | None = None, ex
     tp.close()
     page.close()
     pg = Page(index + 1, width, height, lines, drawings, side)
+    pg.tilted = tilted if given is None else []
     pg.gutter = _find_gutter(pg)
     return pg
 
@@ -268,6 +270,7 @@ def _read_words(page, tp, width, height):
     m = raw.FS_MATRIX()
     words: list[Word] = []
     side: list[str] = []
+    tilted: list = []
     cur: list = []
 
     def flush():
@@ -352,6 +355,13 @@ def _read_words(page, tp, width, height):
         if 8 < ang < 352:
             side.append(ch)
             flush()
+            if raw.FPDFText_GetCharBox(h, i, L, R, B, T):          # where turned words stand, such as the name of an axis
+                b = view(L.value, B.value, R.value, T.value)
+                if tilted and min(b[2], tilted[-1][2]) - max(b[0], tilted[-1][0]) > -3 and min(b[3], tilted[-1][3]) - max(b[1], tilted[-1][1]) > -9:
+                    a = tilted[-1]
+                    tilted[-1] = (min(a[0], b[0]), min(a[1], b[1]), max(a[2], b[2]), max(a[3], b[3]))
+                else:
+                    tilted.append(b)
             continue
         raw.FPDFText_GetCharBox(h, i, L, R, B, T)
         x0, top, x1, bot = view(L.value, B.value, R.value, T.value)
@@ -383,7 +393,7 @@ def _read_words(page, tp, width, height):
             cur = w
             flush()
     ok = [w for w in words if w.x1 > 0 and w.x0 < width and w.bottom > 0 and w.top < height and w.size > 1]
-    return ok, "".join(side)
+    return ok, "".join(side), tilted
 
 
 def _by_place(glyphs):

@@ -67,7 +67,7 @@ Phone and computer talk over your home network, only while you have switched it 
 
 ## FlowCraft
 
-When the drawing program FlowCraft is on the same computer and you said yes, Papershelf reads the folder of your drawings. The two leave each other small files on this computer that say where they are. Nothing of this goes over the internet.
+When the drawing program FlowCraft is on the same computer and you said yes, Papershelf reads the folder of your drawings, or the single drawing you choose for a text. A figure you send to FlowCraft is read there from your own file. The two leave each other small files on this computer that say where they are. Nothing of this goes over the internet.
 
 ## Problem reports
 

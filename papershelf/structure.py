@@ -126,7 +126,7 @@ def _merge(lines: list[Line], base: float, rules=()) -> list[Block]:
             if abs(a.size - b.size) > 0.12 * b.size:
                 continue
             # "Table 1." can also open a line in the middle of a paragraph.
-            if starts and not (gap < 0.45 * a.size and p.x1 > b.x1 - 0.06 * (b.x1 - b.x0) and len(b.lines) >= 2
+            if starts and not (len(b.text.split()) >= 4 * len(b.lines) and gap < 0.45 * a.size and p.x1 > b.x1 - 0.06 * (b.x1 - b.x0) and len(b.lines) >= 2
                                and not caption_match(b.lines[0]) and p.text[-1:] not in ".:" and not a.bold):
                 continue
             caption = caption_match(b.lines[0]) is not None
@@ -436,6 +436,9 @@ def _limits(pg: Page, cap: Block, kind="figure") -> tuple[float, float]:
     mid = (cap.x0 + cap.x1) / 2
     if pg.gutter and not (cap.x0 < pg.gutter - 4 and cap.x1 > pg.gutter + 4):
         return lo - 6, hi + 6 if hi > pg.gutter + 10 else pg.gutter
+    # A sheet or a slide with little text says nothing about the width of its columns: a short caption may stand under a wide drawing.
+    if kind == "figure" and hi - lo < 0.6 * pg.width and sum(len(a.text) > 18 for b in pg.blocks if b.kind != "caption" for a in b.lines) < 8:
+        lo, hi = min(lo, 0.05 * pg.width), max(hi, 0.95 * pg.width)
     # Something printed beside the caption: the float only has its own side.
     for b in pg.blocks:
         if b is cap or b.kind not in ("caption", "body"):
@@ -484,6 +487,15 @@ def _ruled_region(pg: Page, cap: Block, way: int):
     return {"box": (a.x0, top, a.x1, bottom), "score": 0.8, "limits": (a.x0 - 1, top, a.x1 + 1, bottom)}
 
 
+def _chart_title(pg: Page, b: Block) -> bool:
+    """One line in the middle over the frame of a chart, close to it. A heading of the text stands at the edge of its column."""
+    if len(b.lines) != 1 or NUMBERED.match(b.text) or KNOWN.match(b.text) or b.x0 - _column(pg, b)[0] < 3 * b.size:
+        return False
+    mid = (b.x0 + b.x1) / 2
+    wide = [d for d in pg.drawings if -2 < d.top - b.bottom < b.size and d.x1 - d.x0 > 1.2 * (b.x1 - b.x0)]
+    return any(abs((d.x0 + d.x1) / 2 - mid) < 0.04 * (d.x1 - d.x0) for d in wide)
+
+
 def _open_region(pg: Page, cap: Block, way: int, kind: str, walls=()):
     x0, x1 = _limits(pg, cap, kind)
     if way < 0:
@@ -503,6 +515,8 @@ def _open_region(pg: Page, cap: Block, way: int, kind: str, walls=()):
                                        d.bottom + 2 >= b.bottom for d in art):
             continue
         if b.kind == "heading" and _inside_ruled(pg, b):
+            continue
+        if kind == "figure" and b.kind == "heading" and _chart_title(pg, b):
             continue
         mid = (b.top + b.bottom) / 2
         if way < 0 and mid < cap.top:
@@ -575,6 +589,10 @@ def _open_region(pg: Page, cap: Block, way: int, kind: str, walls=()):
                     bottom = max(bottom, i[4])
                 used = cut
     bx = (min(i[1] for i in used), min(i[2] for i in used), max(i[3] for i in used), max(i[4] for i in used))
+    if kind == "figure":                        # the name of an axis, written upwards beside it
+        for t in pg.tilted:
+            if t[3] - t[1] < 1.1 * (bx[3] - bx[1]) and _overlap(t[1], t[3], bx[1], bx[3]) > 0.8 * (t[3] - t[1]) and max(bx[0] - t[2], t[0] - bx[2]) < 14 and 0 < t[0] and t[2] < pg.width:
+                bx = (min(bx[0], t[0]), min(bx[1], t[1]), max(bx[2], t[2]), max(bx[3], t[3]))
     w, h = bx[2] - bx[0], bx[3] - bx[1]
     if w < 25 or h < (24 if kind == "figure" else 12):
         return None
