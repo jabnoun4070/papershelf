@@ -30,6 +30,7 @@ from .press import Sheet, num
 from .sniff import read_text
 
 Image.MAX_IMAGE_PIXELS = 300_000_000
+HUGE = 40_000_000               # points of a picture beyond which it is made smaller before it is looked at
 try:                                            # iPhone pictures, when the package is installed
     import pillow_heif
     pillow_heif.register_heif_opener()
@@ -478,8 +479,12 @@ def _plain(path, kind, target, name):
     if table or max(map(len, lines), default=0) < 130 and sum(1 for l in lines if l.strip()) > 1.4 * len(re.split(r"\n\s*\n", text)):
         s.code("\n".join(lines[:4000]), numbers=False, fit=True)      # the author placed the words by hand
     else:
+        room = 3_000_000                        # about a thousand pages; the search still knows the rest of the file by its name only
         for p in re.split(r"\n\s*\n", text)[:3000]:
-            s.p(p.strip())
+            s.p(p.strip()[:room])
+            room -= len(p)
+            if room <= 0:
+                break
     s.save(target)
     return {"title": title, "uses": scroll.Program(text, "").files}
 
@@ -571,6 +576,7 @@ def _tex_block(s, t):
 
 class _Page(HTMLParser):
     SKIP = {"script", "style", "noscript", "template", "svg", "iframe", "nav", "footer", "aside", "head"}
+    NAMED = {"h1", "h2", "h3", "h4", "h5", "h6", "li", "blockquote"}
     BLOCK = {"p", "div", "section", "article", "main", "header", "li", "blockquote", "figcaption", "dt", "dd", "form", "label", "button", "ul", "ol", "figure", "br", "hr", "center", "address", "details", "summary", "fieldset"}
 
     def __init__(self):
@@ -613,13 +619,11 @@ class _Page(HTMLParser):
             self.pre += 1
         elif re.fullmatch(r"h[1-6]", tag) or tag in self.BLOCK and self.table is None:
             self.flush(self.kind())
-            self.stack.append(tag) if tag not in ("br", "hr") else None
+            self.stack.append(tag) if tag not in ("br", "hr") and len(self.stack) < 300 else None
 
     def kind(self):
         for t in reversed(self.stack):
-            if re.fullmatch(r"h[1-6]", t):
-                return t
-            if t in ("li", "blockquote"):
+            if t in self.NAMED:
                 return t
         return "p"
 
@@ -890,13 +894,22 @@ def words_in(im, lang="eng+fra", mode="11"):
 def _picture(path, kind, target, name):
     try:
         with Image.open(path) as im:
+            whole, big = im.size, im.width * im.height > HUGE
+            if big:                             # a phone with 200 megapixels: read small at once, or it would fill the memory
+                s = (HUGE / (im.width * im.height)) ** .5
+                im.draft("RGB", (round(im.width * s), round(im.height * s)))
             im.load()
             exif = im.getexif()
             taken = str(exif.get(36867) or exif.get(306) or "")
             frames = getattr(im, "n_frames", 1)
+            if big and im.width * im.height > HUGE:
+                im = (im if im.mode in ("L", "RGB") else im.convert("L" if im.mode == "1" else "RGB")).reduce(math.ceil((im.width * im.height / HUGE) ** .5))
+            tall = im.size
             im = ImageOps.exif_transpose(im)
-            size = im.size
+            size = whole if im.size == tall else whole[::-1]
             shown = im.copy()
+    except Image.DecompressionBombError as e:
+        raise Unreadable("This picture is far too large to be opened here.") from e
     except Exception as e:
         if kind.what.startswith("HEIC"):
             raise Unreadable("iPhone pictures (HEIC) need one more package. Install it with: pip install pillow-heif") from e
@@ -912,7 +925,7 @@ def _picture(path, kind, target, name):
                 words, turn, best = w2, a, g2
         good = best
     file = path
-    if turn or kind.what.split()[0] not in ("PNG", "JPEG"):
+    if turn or big or kind.what.split()[0] not in ("PNG", "JPEG"):
         file = target.with_name("turned.png")
         press.flat(shown.rotate(turn, expand=True) if turn else shown).save(file)
     ocr.images_to_pdf([file], target)

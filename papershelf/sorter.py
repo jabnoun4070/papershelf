@@ -47,7 +47,7 @@ class _Page(HTMLParser):
     def handle_starttag(self, tag, attrs):
         at = dict(attrs)
         hide = tag in self.DEAF or "hidden" in at or re.search(r"display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0(?!\.|\d)|mso-hide\s*:\s*all|max-height\s*:\s*0(?!\.|\d)", at.get("style") or "", re.I)
-        if tag not in self.EMPTY:
+        if tag not in self.EMPTY and len(self.stack) < 300:     # no honest mail goes deeper; one made to hold up the reader does
             self.stack.append((tag, bool(hide)))
             self.off += bool(hide)
         if tag in self.LINE:

@@ -25,6 +25,8 @@ Say what you will use Papershelf for. Warqa proposes the parts that fit your use
 
 **Is everything ready?** shows at any time what is there, what is missing, and which key stopped working. After an update she says what is new and checks everything once. Nothing is fetched before you agree, and everything can be skipped.
 
+**Lost?** Press **?** on any page. Say what you want to do, and one press takes you there.
+
 ### Warqa, who looks after it
 
 ![The shelves with two panels open, and Warqa, who says what is due](assets/warqa.jpg)
@@ -554,7 +556,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.2.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.3.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

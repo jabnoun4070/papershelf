@@ -18,12 +18,12 @@ TARGET = re.compile(r"(^|[_ .-])(true|label|target|gold|truth|actual|reference|e
 IDENT = re.compile(r"(^|[_ .-])(id|key|uuid|code|ref|index|num|no|n°|sr no|numero|matricule|cin)\.?$|^(id|index|unnamed)", re.I)
 NEVER_NEGATIVE = re.compile(r"\b(age|price|prix|cost|count|quantity|quantite|qty|duration|duree|weight|poids|stock|population|distance|height|size|taille)\b", re.I)
 MONTHS = {m: i % 12 + 1 for i, m in enumerate("january february march april may june july august september october november december janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre".split())}
-MAX_ROWS = 200_000
+MAX_ROWS, MAX_COLS = 200_000, 2_000             # a wider one is no table that somebody reads
 
 
 def read_table(text: str):
     """Rows of a CSV file, whatever its separator."""
-    sample = "\n".join(text.split("\n")[:60])
+    sample = "\n".join(text[:4_000_000].split("\n", 61)[:60])
     best, score = ",", -1.0
     for d in ",;\t|":
         try:
@@ -40,7 +40,7 @@ def read_table(text: str):
     out = []
     for r in csv.reader(io.StringIO(text), delimiter=best):
         if any(c.strip() for c in r):
-            out.append(r)
+            out.append(r[:MAX_COLS])
         if len(out) > MAX_ROWS:
             break
     return out

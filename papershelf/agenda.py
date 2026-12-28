@@ -242,7 +242,7 @@ def of(events: list[dict], name: str) -> list[int]:
 
 # ---------- the calendar of the reader ----------
 def load(out) -> dict:
-    d = vault.load(Path(out) / "calendar.json", {})
+    d = vault.shaped(vault.load(Path(out) / "calendar.json", {}), events=list, said=dict)
     return {"events": [e for e in d.get("events", []) if isinstance(e, dict) and e.get("from")], "said": d.get("said", {})}
 
 

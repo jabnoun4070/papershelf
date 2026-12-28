@@ -235,8 +235,8 @@ class Living:
         mark = tuple((self.out / "data" / n).stat().st_mtime_ns if (self.out / "data" / n).exists() else 0 for n in ("library.js", "facts.js")) + ((self.out / "user.json").stat().st_mtime_ns if (self.out / "user.json").exists() else 0,)
         if self.seen[0] != mark:
             from .spells import Room
-            raw = (self.out / "data" / "facts.js").read_text(encoding="utf-8")
-            self.seen = (mark, json.loads(raw[raw.index("=") + 1:].rstrip().rstrip(";"))["of"], Room(self.out).all)
+            from .remind import _script
+            self.seen = (mark, _script(self.out, "facts.js").get("of") or {}, Room(self.out).all)
         return self.seen[2], self.seen[1]
 
     def look(self, say: str) -> dict:
@@ -246,7 +246,7 @@ class Living:
 
     def all(self) -> list[dict]:
         papers, facts = self._data()
-        return [{**s, "chips": (rule := understand(s["say"]))["chips"], "books": fill(self.out, rule, papers, facts)} for s in vault.load(self.file, [])]
+        return [{**s, "chips": (rule := understand(s["say"]))["chips"], "books": fill(self.out, rule, papers, facts)} for s in vault.load(self.file, []) if isinstance(s, dict) and s.get("say")]
 
     def keep(self, say: str, name: str = "") -> list:
         say = str(say).strip()[:200]

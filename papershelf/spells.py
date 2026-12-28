@@ -50,9 +50,13 @@ class Room:
         self.out = Path(out)
         src = read_json(self.out / "source.json", {})
         self.folder, self.files = Path(src.get("folder", "")), src.get("files", {})
-        raw = (self.out / "data" / "library.js").read_text(encoding="utf-8")
+        try:
+            raw = (self.out / "data" / "library.js").read_text(encoding="utf-8")
+            papers = json.loads(raw[raw.index("=") + 1:-1])["papers"]
+        except (OSError, ValueError, KeyError):         # damaged; the start of the program makes it again
+            papers = []
         user = read_json(self.out / "user.json", {})
-        self.all = [{**m, **{k: v for k, v in user.get(m["id"], {}).items() if k in ("title", "authors", "year", "kind", "subject") and v}} for m in json.loads(raw[raw.index("=") + 1:-1])["papers"]]
+        self.all = [{**m, **{k: v for k, v in user.get(m["id"], {}).items() if k in ("title", "authors", "year", "kind", "subject") and v}} for m in papers]
         from . import fixes
         mine = fixes.load(self.out)
         for m in self.all:

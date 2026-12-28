@@ -61,6 +61,12 @@ def load(path: Path, default):
         return heal(path, default) if got is None else got
 
 
+def shaped(d, **kinds) -> dict:
+    """A dictionary whose parts have the kind that is expected. A part that was spoilt by hand or by another program starts empty."""
+    d = d if isinstance(d, dict) else {}
+    return {**d, **{k: d[k] if isinstance(d.get(k), t) else t() for k, t in kinds.items()}}
+
+
 def _parsed(t, default):
     try:
         got = json.loads(t)

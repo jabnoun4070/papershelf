@@ -699,7 +699,7 @@ def _office(path, place, to) -> Path | None:
     out = place / "new"
     out.mkdir(exist_ok=True)
     try:
-        subprocess.run([exe, f"-env:UserInstallation={(place / 'lo').as_uri()}", "--headless", "--convert-to", to, "--outdir", str(out), str(path)], capture_output=True, timeout=180)
+        office.run([exe, f"-env:UserInstallation={(place / 'lo').as_uri()}", "--headless", "--convert-to", to, "--outdir", str(out), str(path)], 180)
     except (OSError, subprocess.SubprocessError):
         return None
     return next(out.glob(f"*.{to}"), None)

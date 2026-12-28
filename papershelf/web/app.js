@@ -3,7 +3,12 @@
 let LIB = window.LIBRARY || {papers: [], problems: [], name: ""};
 const SAVE = !!window.CAN_SAVE, ADD = !!window.CAN_ADD;
 const $ = (s, r = document) => r.querySelector(s);
-const main = $("#main"), fillMain = main.replaceChildren.bind(main); main.replaceChildren = (...k) => fillMain(...k.flat().filter(x => x != null && x !== false && x !== ""));
+const main = $("#main"), fillMain = main.replaceChildren.bind(main); main.replaceChildren = (...k) => { fillMain(...k.flat().filter(x => x != null && x !== false && x !== "")); named(); };
+/* Every page has a name: as its first heading for those who hear the page, and in the title of the window. */
+function named() {
+  let t = main.querySelector("h1"); if (!t) { const n = $("#top nav [aria-current=page] span")?.textContent || (/^#\/search/.test(location.hash) ? "Search" : ""); if (!n) return; t = h("h1", {class: "vh"}, n); main.prepend(t); }
+  const s = t.textContent.trim().slice(0, 80), l = LIB.name || "Papershelf"; document.title = s && s !== l ? `${s} – ${l}` : l;
+}
 
 /* ---------- small helpers ---------- */
 function h(tag, props, ...kids) {
@@ -234,19 +239,21 @@ function paged(list, make, holder, step = 60) {
 
 /* ---------- views ---------- */
 function header(where, q) {
+  const held = $("#top")?.contains(document.activeElement) && document.activeElement.matches("a, button") ? document.activeElement.textContent : "";
   const all = LIB.papers.flatMap(p => p.items), figs = all.filter(i => i.kind === "figure").length, tabs = all.filter(i => i.kind === "table").length, eqs = LIB.papers.reduce((n, p) => n + (p.equations?.length || 0), 0);
   const input = h("input", {type: "search", id: "q", value: q || "", placeholder: "Search inside every document", "aria-label": "Search inside every document", autocomplete: "off", enterkeyhint: "search"});
   const EXTRA = [["research", "Research", "globe"], ["code", "Code", "code"], ["mail", "Mail", "mail"]], INSIDE = ["figures", "tables", "equations", "references", "topics", "found"], LESS = window.LESS || [], tab = (path, name, icon, n) => h("a", {href: route(path), "aria-current": where === path || path === "figures" && !n && INSIDE.includes(where) || path === "writing" && ["templates", "sheet"].includes(where) ? "page" : null}, icon && Icons.of(icon, 18), h("span", {}, name), n != null && n !== true && [" ", h("b", {}, n)]);
   $("#top").replaceChildren(h("div", {class: "bar"},
     h("div", {class: "name"}, h("a", {href: "#/", class: "brand"}, h("img", {src: "icon.png", alt: "", width: 30, height: 30}), h("span", {}, LIB.name || "Papershelf")), location.protocol !== "file:" && h("a", {class: "shelves", href: "index.html"}, "Shelves")),
-    h("form", {class: "find", role: "search", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (window.Magic?.hear(v)) return; if (Bench.isWish(v)) return Bench.open(v); location.hash = v ? route("search", {q: v}) : "#/"; input.blur(); }},
+    h("form", {class: "find", role: "search", "aria-label": "Your library", onsubmit: e => { e.preventDefault(); const v = input.value.trim(); if (window.Magic?.hear(v)) return; if (Bench.isWish(v)) return Bench.open(v); location.hash = v ? route("search", {q: v}) : "#/"; input.blur(); }},
       input, h("button", {"aria-label": "Search"}, "⌕")),
-    h("nav", {"aria-label": "Library"}, tab("today", "Today", "sun"), tab("", "Documents", "book", LIB.papers.length), tab("figures", "Inside them", "figure"), tab("files", "Files", "folder"), tab("quick", "Quick tasks", "convert"), tab("writing", "Writing", "pen"), ...EXTRA.filter(t => !LESS.includes(t[0]) || where === t[0]).map(t => tab(...t)), SAVE && tab("calendar", "Calendar", "calendar"), SAVE && tab("reminders", "Reminders", "bell"), tab("explore", "Explore", "compass"), h("button", {class: "link magic", onclick: () => Magic.open()}, Icons.of("wand", 18), h("span", {}, "Spells")), h("a", {href: route("settings"), class: "gear", title: "Settings", "aria-label": "Settings", "aria-current": where === "settings" ? "page" : null}, Icons.of("gear", 20))),
+    h("nav", {"aria-label": "Library"}, tab("today", "Today", "sun"), tab("", "Documents", "book", LIB.papers.length), tab("figures", "Inside them", "figure"), tab("files", "Files", "folder"), tab("quick", "Quick tasks", "convert"), tab("writing", "Writing", "pen"), ...EXTRA.filter(t => !LESS.includes(t[0]) || where === t[0]).map(t => tab(...t)), SAVE && tab("calendar", "Calendar", "calendar"), SAVE && tab("reminders", "Reminders", "bell"), tab("explore", "Explore", "compass"), h("button", {class: "link magic", onclick: () => Magic.open()}, Icons.of("wand", 18), h("span", {}, "Spells")), h("a", {href: route("help"), class: "gear ask1", title: "Help", "aria-label": "Help", "aria-current": where === "help" ? "page" : null}, Icons.of("help", 20)), h("a", {href: route("settings"), class: "gear", title: "Settings", "aria-label": "Settings", "aria-current": where === "settings" ? "page" : null}, Icons.of("gear", 20))),
     INSIDE.includes(where) && h("nav", {class: "sub", "aria-label": "Inside them"}, tab("figures", "Figures", "figure", figs), tab("tables", "Tables", "table", tabs), eqs > 0 && tab("equations", "Equations", "equation", eqs), tab("references", "References", "reference", true), tab("topics", "Topics", "tag", true), LIB.report && tab("found", "Report", "report", true)),
     h("button", {class: "btn bindery", onclick: () => Bench.open()}, "Bindery"),
     ADD && h("button", {class: "btn main add", onclick: () => $("#file").click()}, "Add files")));
   for (const on of document.querySelectorAll("#top nav [aria-current]")) { const n = on.parentElement, d = on.getBoundingClientRect(), b = n.getBoundingClientRect(); if (d.left < b.left || d.right > b.right) n.scrollLeft += d.left - b.left - 40; }
   fitNav(); progress();
+  if (held) [...document.querySelectorAll("#top a, #top button")].find(e => e.textContent === held)?.focus({preventScroll: true});       // who walks with the keyboard goes on from the same place
 }
 /* On a narrower window the signs go first, then the words come closer. Only then does the line move sideways. */
 function fitNav() { const n = $("#top nav"); if (!n) return; n.classList.remove("tight", "tighter"); if (innerWidth < 704) return; for (const c of ["tight", "tighter"]) if (n.scrollWidth > n.clientWidth + 1) n.classList.add(c); }
@@ -272,12 +279,12 @@ function papersView(o) {
     select("Sort", o.sort, [["", "Title A to Z"], ["new", "Newest first"], ["old", "Oldest first"], ["author", "First author"], ["kind", "By kind"], ["big", "Largest first"], ["changed", "Last changed"], ["added", "Last added"]], v => go({sort: v})),
     select("Subject", o.subject, [["", "All subjects"], ...values("subject")], v => go({subject: v})),
     select("Kind", o.kind, [["", "All kinds"], ...values("kind")], v => go({kind: v})),
-    select("Year", o.year, [["", "Any year"], ...years.map(y => [y, y])], v => go({year: v})),
+    h("details", {class: "morebox", open: !!(o.year || o.project || o.folder || o.tag || o.topic || o.show)}, h("summary", {class: "btn"}, "More filters"), h("div", {class: "tools"}, select("Year", o.year, [["", "Any year"], ...years.map(y => [y, y])], v => go({year: v})),
     projects.length > 0 && select("Project", o.project, [["", "All projects"], ...projects.map(f => [f, f])], v => go({project: v})),
     folders.length > 0 && select("Folder", o.folder, [["", "All folders"], ...folders.map(f => [f, f])], v => go({folder: v})),
     tags.length > 0 && select("Tag", o.tag, [["", "All tags"], ...tags.map(f => [f, f])], v => go({tag: v})),
     TOPICS.groups.length > 0 && select("Topic", o.topic, [["", "All topics"], ...TOPICS.groups.flatMap(g => g.labels.map(([t, n]) => [t, `${t} (${n})`]))], v => go({topic: v})),
-    select("Show", o.show, [["", "Read or not"], ["star", "Starred"], ...Object.entries(STATUS)], v => go({show: v})),
+    select("Show", o.show, [["", "Read or not"], ["star", "Starred"], ...Object.entries(STATUS)], v => go({show: v})))),
     list.length < LIB.papers.length && h("span", {class: "note"}, plural(list.length, "document")), window.Looks && h("div", {class: "lookline"}, Looks.bar("books", "cards", redraw), h("button", {class: "btn", "aria-pressed": String(Looks.open), onclick: e => { if (Looks.open) Looks.shut(); else if (list.length) Looks.show(fileOf(list[0]), []); e.currentTarget.setAttribute("aria-pressed", String(Looks.open)); }}, "Preview"))),
     list.length ? holder : empty("No document matches", "Change a filter above to see more."), more);
 }
@@ -355,19 +362,22 @@ function paperView(id) {
   if (!p) return main.replaceChildren(empty("This document is not in the library", "It may have been removed from the folder."));
   const figs = p.items.filter(i => i.kind === "figure"), tabs = p.items.filter(i => i.kind === "table"), eqs = equations(p);
   const latex = h("section", {class: "sheet", hidden: true}), web = h("div"), more = h("div"), tied = h("div"), edit = h("div"), same = (p.same || []).map(i => byId.get(i)).filter(s => s && !s.edition_of && !p.edition_of);
-  const src = p.arxiv ? `https://arxiv.org/abs/${p.arxiv}` : p.doi ? `https://doi.org/${p.doi}` : "";
+  const src = p.arxiv ? `https://arxiv.org/abs/${p.arxiv}` : p.doi ? `https://doi.org/${p.doi}` : "", all = [window.More?.actions(p) || []].flat(9).filter(e => e instanceof Element);
   main.replaceChildren(h("section", {class: "sheet", style: {position: "relative"}},
       h("h1", {style: {paddingInlineEnd: "2.2rem"}}, p.title), star(p), h("p", {class: "by"}, by(p, 40)), h("p", {class: "by"}, [p.kind, p.subject !== p.kind && p.subject].filter(Boolean).join(", "), p.project && [", in ", h("a", {href: route("", {project: p.project})}, p.project)]), p.odd && h("p", {class: "note"}, p.odd), keys(p),
       topicsOf(p).length > 0 && h("p", {class: "by topics"}, topicsOf(p).map(([g, v]) => h("span", {}, `${g}: `, v.map((t, i) => [i ? ", " : "", h("a", {href: route("", {topic: t})}, t)])))),
       h("div", {class: "acts"}, h("button", {class: "btn main", onclick: () => readOn(p, 1)}, "Read"), p.page > 1 && p.page <= p.pages.length && h("button", {class: "btn", onclick: () => readOn(p, p.page)}, `Go on at page ${p.page}`),
         SAVE && h("a", {class: "btn", href: "pdf/" + p.id, target: "_blank"}, p.made ? "As a PDF" : "Open the PDF"),
-        SAVE && p.made && h("a", {class: "btn", href: "original/" + p.id, download: ""}, "Original file"), SAVE && /\.(ipynb|py)$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("code/open", {book: p.id})}, "Run it"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("code/paper", {title: p.title, arxiv: p.arxiv, id: p.id})}, "Find its code"), SAVE && /\.docx$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("writing/word", {book: p.id})}, "Correct the mistakes"),
-        SAVE && window.FACTS?.of?.[p.id]?.agenda && h("a", {class: "btn main", href: route("calendar/from/" + p.id)}, `Mark its ${window.FACTS.of[p.id].agenda.n} dates`), SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/check/" + p.id, {go: 1})}, "Check the references"), SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/around", {doi: p.doi, arxiv: p.arxiv, title: p.title, what: "citing"})}, "Who cites it"), SAVE && h("button", {class: "btn", onclick: () => Aide.remind({book: p.id, say: p.title.slice(0, 120)})}, "Remind me"), SAVE && !p.private && h("a", {class: "btn", href: route("quick/" + p.id)}, "Convert"),
+        SAVE && p.made && h("a", {class: "btn", href: "original/" + p.id, download: ""}, "Original file"), SAVE && /\.(ipynb|py)$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("code/open", {book: p.id})}, "Run it"),  SAVE && /\.docx$/i.test(p.file) && !p.inside && h("a", {class: "btn", href: route("writing/word", {book: p.id})}, "Correct the mistakes"),
+        SAVE && window.FACTS?.of?.[p.id]?.agenda && h("a", {class: "btn main", href: route("calendar/from/" + p.id)}, `Mark its ${window.FACTS.of[p.id].agenda.n} dates`), SAVE && h("button", {class: "btn", onclick: () => Aide.share({books: [p.id]})}, "Share"),   SAVE && h("button", {class: "btn", onclick: () => Aide.remind({book: p.id, say: p.title.slice(0, 120)})}, "Remind me"), SAVE && !p.private && h("a", {class: "btn", href: route("quick/" + p.id)}, "Convert"), all.filter(e => e.classList.contains("main")),
+        h("details", {class: "morebox"}, h("summary", {class: "btn"}, "More"), h("div", {class: "acts"}, SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("code/paper", {title: p.title, arxiv: p.arxiv, id: p.id})}, "Find its code"),
+        SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/check/" + p.id, {go: 1})}, "Check the references"),
+        SAVE && !p.private && p.kind === "Research paper" && h("a", {class: "btn", href: route("research/around", {doi: p.doi, arxiv: p.arxiv, title: p.title, what: "citing"})}, "Who cites it"),
         SAVE && h("button", {class: "btn", onclick: () => reveal(p)}, "Show in folder"),
         src && h("a", {class: "btn", href: src, target: "_blank", rel: "noopener"}, p.arxiv ? "arXiv page" : "Publisher page"),
         !p.private && (!p.made || p.authors.length > 0) && h("button", {class: "btn", onclick: () => copy(bibtex(p), "BibTeX copied")}, "Copy BibTeX"),
         SAVE && !p.private && p.kind !== "Picture" && h("button", {class: "btn", onclick: () => { latex.hidden = false; latexBox(p, latex, true); }}, "LaTeX"),
-        h("button", {class: "btn", onclick: () => edit.childElementCount ? edit.replaceChildren() : edit.replaceChildren(editor(p))}, "Edit details"), window.More?.actions(p))), latex, edit,
+        h("button", {class: "btn", onclick: () => edit.childElementCount ? edit.replaceChildren() : edit.replaceChildren(editor(p))}, "Edit details"), all.filter(e => !e.classList.contains("main")))))), latex, edit,
     h("div", {class: "two"}, h("div", {},
       h("section", {class: "sheet"}, h("h2", {}, p.kind === "Research paper" ? "Abstract" : p.kind === "Exercises and exams" ? "What is inside" : p.made ? "In short" : "First paragraph"), h("p", {class: "prose"}, p.private ? `This file looks like ${p.private}. Its content is not in the search and it is never published. Its pages open only when you press Read.` : p.kind === "Data" && p.facts ? p.abstract.split(". ")[0].replace(/\.?$/, ".") : p.abstract || "Nothing could be summarised."),
         p.facts && h("ul", {class: "facts"}, p.facts.map(f => h("li", {}, f)))),

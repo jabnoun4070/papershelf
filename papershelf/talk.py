@@ -22,8 +22,8 @@ def _file(out) -> Path:
 
 def load(out) -> dict:
     d = vault.load(_file(out), {})
-    d = d if isinstance(d, dict) else {}
-    return {"rows": d.get("rows") or [], "gist": d.get("gist") or "", "upto": int(d.get("upto") or 0), "books": bool(d.get("books")), "said": d.get("said") or {}, "wait": d.get("wait") or None}
+    d = vault.shaped(d, rows=list, gist=str, upto=int, said=dict)
+    return {"rows": [r for r in d["rows"] if isinstance(r, dict) and r.get("at")], "gist": d.get("gist") or "", "upto": int(d.get("upto") or 0), "books": bool(d.get("books")), "said": d.get("said") or {}, "wait": d.get("wait") or None}
 
 
 def _save(out, d) -> None:

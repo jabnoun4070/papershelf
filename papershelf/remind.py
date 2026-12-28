@@ -20,7 +20,7 @@ AGAIN = {"": 0, "day": 1, "week": 7, "month": 30, "year": 365}
 
 
 def load(out) -> dict:
-    d = vault.load(Path(out) / "reminders.json", {})
+    d = vault.shaped(vault.load(Path(out) / "reminders.json", {}), list=list, set=dict, told=dict, never=list)
     return {"list": [r for r in d.get("list", []) if isinstance(r, dict)], "set": {**FIRST, **(d.get("set") or {})}, "told": d.get("told") or {}, "never": d.get("never") or []}
 
 

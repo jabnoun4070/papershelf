@@ -14,7 +14,7 @@ from .exercises import find_exercises, header_place
 from .kinds import subject_of
 from .layout import read_page
 from .refs import read_references
-from . import grids, looks
+from . import grids, looks, pulse
 from .cells import after, read_table
 from .structure import APPENDIX, NUMBERED, REFERENCES, build_blocks, find_floats
 
@@ -24,7 +24,11 @@ VERSION = 8             # raise it when results change, so that libraries are re
 def read_pdf(path: Path, out: Path, filename: str, scanned_pages=(), words=None, extra=None, mend=False, lang="") -> dict:
     pdf = pdfium.PdfDocument(str(path))
     out.mkdir(parents=True, exist_ok=True)
-    pages = [read_page(pdf, i, (words or {}).get(i + 1), (extra or {}).get(i + 1, ())) for i in range(len(pdf))]
+    pages = []
+    for i in range(len(pdf)):
+        pulse.beat()
+        pages.append(read_page(pdf, i, (words or {}).get(i + 1), (extra or {}).get(i + 1, ())))
+    pulse.beat(1200)                            # what follows looks at the whole book at once
     if mend:                                    # Arabic letters stored wrongly, and no Tesseract to read them from the picture
         for ln in (a for p in pages for a in p.lines):
             for w in ln.words:

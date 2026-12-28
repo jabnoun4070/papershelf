@@ -10,6 +10,7 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.03, "help", "Help, in your words", "Press ? on any page, say what you want to do, and one press takes you there.", "help"],
   [2.02, "lamp", "I no longer stop when a service is full", "The next one goes on, with what we said before. You see what is left of each, and choose which may see your books.", "minds"],
   [2.02, "pen", "Tell me what to do", "“Write an email to Ada about the meeting”, “make it shorter”, “translate this page”, “a quiz from this course”. I write, and you send.", "writing"],
   [2.01, "calendar", "I know calendars", "A school year or an exam plan in a file, also a scanned one: I offer to mark its dates, or only the lines with your name.", "calendar"],

@@ -29,16 +29,24 @@ def unpack(path: Path, target: Path) -> list[tuple[Path, str]]:
                 items = [(i, i.filename if i.flag_bits & 0x800 else _old_name(i.filename), i.file_size) for i in z.infolist() if not i.is_dir() and not i.flag_bits & 1]
                 for i, name, size in choose(items):
                     if size < 200 * max(i.compress_size, 1) + 1_000_000:      # a tiny file that grows without end is a trap
-                        out += _put(z.open(i), target, name, size, datetime(*i.date_time).timestamp() if i.date_time[0] > 1980 else 0)
+                        out += _one(lambda: _put(z.open(i), target, name, size, datetime(*i.date_time).timestamp() if i.date_time[0] > 1980 else 0))
         elif path.suffix.lower() in (".tar", ".tgz", ".gz", ".bz2", ".xz"):
             with tarfile.open(path) as t:
                 for i, name, size in choose([(m, m.name, m.size) for m in t.getmembers() if m.isfile()]):
-                    out += _put(t.extractfile(i), target, name, size, i.mtime)
-    except (zipfile.BadZipFile, tarfile.TarError, OSError, RuntimeError, EOFError, NotImplementedError, ValueError):
+                    out += _one(lambda: _put(t.extractfile(i), target, name, size, i.mtime))
+    except Exception:                           # damaged in a way that no list of errors foresees: what came out so far counts
         pass
     target.mkdir(parents=True, exist_ok=True)
     done.write_text("\n".join(n for _, n in out), encoding="utf-8")
     return out
+
+
+def _one(put) -> list:
+    """One damaged file in an archive does not hide the others."""
+    try:
+        return put()
+    except Exception:
+        return []
 
 
 def choose(items):
@@ -61,10 +69,14 @@ def _put(src, target, name, size, when=0):
         return []
     p.parent.mkdir(parents=True, exist_ok=True)
     left = size + 1024
-    with src, open(p, "wb") as f:
-        while left > 0 and (b := src.read(min(1 << 20, left))):
-            f.write(b)
-            left -= len(b)
+    try:
+        with src, open(p, "wb") as f:
+            while left > 0 and (b := src.read(min(1 << 20, left))):
+                f.write(b)
+                left -= len(b)
+    except Exception:
+        p.unlink(missing_ok=True)               # half a file is worse than none
+        raise
     if when:
         os.utime(p, (when, when))
     return [(p, name)]

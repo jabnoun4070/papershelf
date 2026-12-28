@@ -1,5 +1,29 @@
 # What changed
 
+## 2.3.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.3.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+The result of an audit with damaged, hostile and very large files, with power cuts, a full disk and 10,000 books, and of every page for keyboard, screen reader, zoom and small screens.
+
+### Sturdier
+- A damaged ZIP no longer stops the whole library from being read; the good files inside it still come out.
+- A file that would be read without end is stopped after some minutes and listed with the reason. Before, everything behind it waited.
+- After a power cut, a data file that was left empty is made again at the next start. Before, the library could stay blank, or not open at all.
+- When LibreOffice or Word hangs over a file, everything it started ends with it. A PowerPoint that you have open yourself is no longer closed by a conversion.
+- Photos of 100 and 200 megapixels need a third of the memory. Pages and mails with endless nesting, tables with a million columns and paragraphs without end no longer slow the program down.
+- Whatever goes wrong inside, the page now says so in words.
+
+### Easier
+- **Help**: press ? on any page. 31 things people want to do, in their words, with a search and one press to the right place.
+- The page of a book shows the six buttons that are used most, the others are under “More”. The list of documents starts with three filters instead of eight.
+- Settings has a gear that looks like one. Warqa sleeps smaller on the plain pages, so she covers no button, and on the left side in Arabic.
+- Dates read “In 5 days: …”, also when their name is in Arabic.
+
+### For everyone
+- Every page has its name in the title of the window and as a heading. The keyboard stays where it was after a page opens, and Esc closes Warqa's panel.
+- With strong zoom or in a low window the bar at the top no longer covers half of the page. Better contrast in the dark look, larger targets at the bottom, very long names break inside their box.
+
 ## 2.2.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.2.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

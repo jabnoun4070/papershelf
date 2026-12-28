@@ -21,6 +21,8 @@ import pikepdf
 import pypdfium2 as pdfium
 from PIL import Image, ImageFilter, ImageOps
 
+from . import pulse
+
 DPI = 300
 SIDE = 0                        # how many pages are read beside each other, 0: from the number of cores
 OWN = Path(sys.executable).parent.parent / "tesseract" / "tesseract.exe"       # the one that the Windows installer of Papershelf brings
@@ -104,6 +106,7 @@ def pages_without_text(pdf: pdfium.PdfDocument) -> list[int]:
     """Pages that show an image but contain almost no text."""
     out = []
     for i in range(len(pdf)):
+        pulse.beat()
         page = pdf[i]
         tp = page.get_textpage()
         n = len(re.sub(r"\s+", "", tp.get_text_range()))
@@ -341,6 +344,7 @@ def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: s
     every, side = [*todo, *again, *more], SIDE or max(1, min(4, (os.cpu_count() or 2) // 2 + 1))
     with pikepdf.open(src) as pdf, tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(side) as pool:
         for at in range(0, len(every), side):
+            pulse.beat(pulse.PAGE * 2)
             jobs, sizes = [], {}
             for i in every[at:at + side]:
                 if log:
@@ -383,6 +387,7 @@ def pages_to_repair(pdf: pdfium.PdfDocument) -> tuple[list[int], list[int]]:
     from .arabic import LETTER, broken
     texts, more = [], []
     for i in range(len(pdf)):
+        pulse.beat()
         page = pdf[i]
         tp = page.get_textpage()
         t = tp.get_text_range()

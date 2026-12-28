@@ -146,8 +146,25 @@ class Handler(SimpleHTTPRequestHandler):
     def log_message(self, *a):
         pass
 
+    def send_response(self, *a):
+        self.begun = True
+        super().send_response(*a)
+
+    def _guarded(self, do):
+        """Whatever happens inside, the page gets an answer that it can show, and the log gets the reason."""
+        self.begun = False
+        try:
+            return do()
+        except ConnectionError:
+            raise
+        except Exception:
+            traceback.print_exc()
+            self.close_connection = True
+            if not self.begun:
+                self._json({"error": "Something went wrong inside Papershelf. Try again. If it comes back, make a report in “Safety and updates”."}, 500)
+
     def end_headers(self):
-        path = self.path.split("?")[0]
+        path = getattr(self, "path", "").split("?")[0]
         self.send_header("Cache-Control", "max-age=86400" if path.endswith((".webp", ".woff2")) and not path.startswith("/preview/") else "no-cache")
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
@@ -171,6 +188,9 @@ class Handler(SimpleHTTPRequestHandler):
                 self.close_connection = True
 
     def do_GET(self):
+        return self._guarded(self._get)
+
+    def _get(self):
         path, _, query = self.path.partition("?")
         m = re.fullmatch(r"/room/([A-Za-z0-9_][A-Za-z0-9._+-]{0,150}\.(?:mjs|wasm|zip|json|whl))", path)
         if m:                                   # the closed room has no key and needs none: these are public programs of others, and nothing else is reached this way
@@ -478,7 +498,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _own_folders(self):
         src = read_json(self.out / "source.json", {})
-        return [src["folder"]] * bool(src.get("folder")) + other_folders(self.out)
+        return ([src["folder"]] if src.get("folder") else []) + other_folders(self.out)
 
     def _disk_state(self):
         d = self.server.disk
@@ -1169,7 +1189,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"rows": drafts.from_bib(str(d.get("text") or ""))})
             if do == "complete":                # journal, volume and pages as they are registered; only the number is sent
                 got = {}
-                for k, r in list((d.get("refs") or {}).items())[:30]:
+                for k, r in [x for x in (d["refs"].items() if isinstance(d.get("refs"), dict) else ()) if isinstance(x[1], dict)][:30]:
                     try:
                         w = scholar.one(out, str(r.get("doi") or ""), str(r.get("arxiv") or "") if not r.get("doi") else "")
                     except scholar.Away:
@@ -1734,6 +1754,9 @@ class Handler(SimpleHTTPRequestHandler):
             self._hear()
             self.close_connection = True
             return self._send(401, b'{"error":"This window has no key. Open Papershelf from its icon."}')
+        return self._guarded(self._posted)
+
+    def _posted(self):
         try:
             return self._post()
         except vault.Busy as e:
@@ -1756,11 +1779,13 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
-        size = int(self.headers.get("Content-Length") or 0)
+        size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
         if not 0 < size < (60_000_000 if self.path == "/api/studio" else 2_000_000):
             return self._send(413, b"{}")
         try:
             d = json.loads(self.rfile.read(size))
+            if not isinstance(d, dict):
+                raise ValueError
             if self.path == "/api/latex":
                 return self._latex(d["id"])
             if self.path == "/api/bind":

@@ -18,7 +18,7 @@ PAPERS = ("Research paper",)
 
 
 def _load(out) -> dict:
-    d = vault.load(Path(out) / "aide.json", {})
+    d = vault.shaped(vault.load(Path(out) / "aide.json", {}), used=dict, away=dict, shown=dict, set=dict)
     return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
 
 
@@ -91,7 +91,7 @@ def _count(out) -> dict:
     papers = [p for p in lib.get("papers", []) if not p.get("edition_of")]
     open_ = [p for p in papers if not p.get("private")]
     facts = remind._script(out, "facts.js").get("of") or {}
-    user = vault.load(Path(out) / "user.json", {})
+    user = {k: v for k, v in vault.load(Path(out) / "user.json", {}).items() if isinstance(v, dict)}
     kinds = Counter(p["kind"] for p in open_)
     bills = [p["id"] for p in open_ if any(m[2] == "total" for m in facts.get(p["id"], {}).get("money", []))]
     pic = [p for p in open_ if p["kind"] == "Picture"]
@@ -174,12 +174,12 @@ def brief(out, on_disk=False) -> dict:
     for x in r["dates"]:
         n = remind._away(x["day"], today)
         if n <= 14:
-            rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": f"{x['title'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days" if n > 0 else f"{-n} days ago"), "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
+            rows.append({"key": f"date-{x['key']}", "kind": "date", "icon": "clock", "say": ("Today" if n == 0 else "Tomorrow" if n == 1 else f"In {n} days" if n > 0 else f"{-n} days ago") + f": {x['title'][:90]}", "why": x["say"][:160] or "Your own date for this book", "act": ["Open", f"read/{x['book']}/{x['page']}"], "date": x["key"], "book": x["book"]})
     rows = rows[:8]
     soon = [e for e in sorted(agenda.load(out)["events"], key=lambda e: (e["from"], e.get("time") or "")) if today <= e["from"] and remind._away(e["from"], today) <= 7]
     for e in soon[:3]:
         n = remind._away(e["from"], today)
-        rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": f"{e['say'][:90]}: " + ("today" if n == 0 else "tomorrow" if n == 1 else f"in {n} days") + (f", {e['time']}" if e.get("time") else ""), "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
+        rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": ("Today" if n == 0 else "Tomorrow" if n == 1 else f"In {n} days") + (f", {e['time']}" if e.get("time") else "") + f": {e['say'][:90]}", "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
     for x in agenda.waiting(out, c["facts"], {p["id"]: p for p in c["papers"]})[:2]:
         rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": f"“{x['title'][:80]}” is a calendar with {x['n']} dates.", "why": "Shall I mark them in your calendar? You choose which ones.", "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
     rows += _mail(out) + ready.news(out)

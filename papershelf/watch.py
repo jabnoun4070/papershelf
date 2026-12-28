@@ -1,6 +1,7 @@
 """Keep the library up to date while it is open."""
 from __future__ import annotations
 
+import shutil
 import struct
 import sys
 import threading
@@ -9,7 +10,7 @@ import traceback
 from pathlib import Path
 
 from . import facts, power, vault
-from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_json
+from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
 
@@ -106,7 +107,7 @@ class Watcher:
         """The folder of the library stands somewhere else now. The files are the same, so nothing is read again."""
         with vault.LOCK:
             src = read_json(self.out / "source.json", {})
-            write_json(self.out / "source.json", {**src, "folder": str(folder)})
+            write_source(self.out, {**src, "folder": str(folder)})
         self.folder, self.moved, self.agreed = Path(folder), True, True
         self.state["lost"] = ""
         self.state["version"] += 1
@@ -157,6 +158,8 @@ class Watcher:
     def _changed(self, now) -> bool:
         with opened(self.out) as db:
             known = db.files()
+        if self.seen is None and self._hurt():
+            return True
         if self.seen is None and self._stale(known):
             return True
         if self.seen is None and self._old_facts():
@@ -164,6 +167,25 @@ class Watcher:
         have = {str(self.folder / k): (v["size"], v["time"]) for k, v in known.items()}
         now = {str(self.folder / rel_of(k, self.folder)): v for k, v in now.items()}
         return now != have
+
+    def _hurt(self) -> bool:
+        """At the start: files that a power cut or a full disk left empty or cut off. They are made again from the reader's own files."""
+        def whole(p, ends):
+            try:
+                with open(p, "rb") as f:
+                    f.seek(-1, 2)
+                    return f.read(1) in ends
+            except FileNotFoundError:
+                return True
+            except (OSError, ValueError):       # nothing in it
+                return False
+        bad = [f for f in (self.out / "data").glob("*.js") if f.name != "user.js" and not whole(f, (b";", b"\n", b"}"))]
+        bad += [] if whole(self.out / "source.json", (b"}",)) else ["source.json"]
+        for d in (self.out / "papers").iterdir() if (self.out / "papers").is_dir() else ():
+            if d.suffix != ".tmp" and not all(whole(d / n, (b"}", b"]")) for n in ("meta.json", "text.json")):
+                shutil.rmtree(d, ignore_errors=True)
+                bad.append(d)
+        return bool(bad)
 
     def _stale(self, known) -> bool:
         """At the start: files read by an older version, or before Tesseract was installed."""

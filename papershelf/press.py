@@ -350,6 +350,9 @@ class Sheet:
             base = S[style]
             st = ParagraphStyle(f"{style}-{to}-{tight}-{big}-{side}", parent=base, alignment=side, **({"fontSize": 16, "leading": 21, "spaceBefore": 14, "spaceAfter": 16} if big else {"spaceAfter": 1} if tight else {}))
             self.flow.append(Paragraph(rich(text, "Body-Bold" if big else "Body"), st))
+        elif len(text) > 9000 and not raw:      # one paragraph without end would take minutes to break into lines
+            for piece in re.findall(r"(?s).{1,6000}(?:\s|$)|.{1,6000}", text):
+                self.p(piece, style)
         elif text.strip():
             self.flow.append(Paragraph(text if raw else rich(text).replace("\n", "<br/>"), S[style]))
 

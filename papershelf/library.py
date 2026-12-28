@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, agenda, binder, chest, editions, exercises, facts, family, guard, lookup, ocr, plugins, power, refs, topics
+from . import __version__, agenda, binder, chest, editions, exercises, facts, family, guard, lookup, ocr, plugins, power, pulse, refs, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -34,9 +34,14 @@ def digest(path: Path) -> str:
     return h.hexdigest()[:12]
 
 
-def write_json(path: Path, data) -> None:
+def write_json(path: Path, data, safe=False) -> None:
+    """safe: it is on the disk before it takes the place of the old one, so a power cut leaves one of the two."""
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    with open(tmp, "w", encoding="utf-8") as f:
+        f.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
+        if safe:
+            f.flush()
+            os.fsync(f.fileno())
     for n in range(8):
         try:
             return os.replace(tmp, path)
@@ -48,9 +53,25 @@ def write_json(path: Path, data) -> None:
 
 def read_json(path: Path, default):
     try:
-        return json.loads(path.read_text(encoding="utf-8"))
+        got = json.loads(path.read_text(encoding="utf-8"))
+        if path.name != "source.json" or isinstance(got, dict) and got.get("folder"):
+            return got
     except (OSError, ValueError):
-        return default
+        got = default
+    if path.name == "source.json" and (last := path.with_name("source.json.last")).is_file():      # without it nobody knows which folder is meant
+        try:
+            old = json.loads(last.read_text(encoding="utf-8"))
+            got = old if isinstance(old, dict) else got
+        except (OSError, ValueError):
+            pass
+    return got if path.name != "source.json" or isinstance(got, dict) else default
+
+
+def write_source(out: Path, data: dict) -> None:
+    """Which folder this library belongs to, and which file is which book. Kept twice."""
+    write_json(out / "source.json", data, True)
+    if data.get("folder"):
+        write_json(out / "source.json.last", data, True)
 
 
 MAGIC = {"wish", "fusion", "report", "page", "slides", "yearbook"}
@@ -145,10 +166,13 @@ def process(args) -> dict:
     path, folder = Path(path), Path(folder)
     name, kind = (more[0], Kind(*more[1])) if more else (path.name, identify(path))
     free = len(more) > 2 and bool(more[2])      # the reader gave this very file to the quick panel, so nothing is sealed
-    work = folder.with_name(folder.name + ".tmp")
+    work, late = folder.with_name(folder.name + ".tmp"), folder.with_name(folder.name + ".late")
     shutil.rmtree(work, ignore_errors=True)
+    if pulse.ended(late):
+        kind = Kind("refused", kind.what, "Reading took far too long, so it was stopped. The file may be damaged, or made in an unusual way.")
     work.mkdir(parents=True)
     try:
+        pulse.start(late)
         note, scanned, src, info = "", [], path, {}
         if kind.family != "pdf":
             src = work / "source.pdf"
@@ -191,7 +215,7 @@ def process(args) -> dict:
         if why:
             _seal(meta, data, why, work)
             body = ""
-        write_json(work / "text.json", data["passages"])
+        write_json(work / "text.json", data["passages"], True)
         write_json(work / "refs.json", data["refs"])
         write_json(work / "exercises.json", data["exercises"])
         if body:
@@ -204,7 +228,8 @@ def process(args) -> dict:
             if re.match(r"\d{4}-", str(bound.get("date"))):
                 meta["year"] = int(bound["date"][:4])
         write_json(work / "meta.json", {"version": VERSION, "read": datetime.now(timezone.utc).isoformat(timespec="seconds"),
-                                        "meta": meta, "counts": data["counts"]})
+                                        "meta": meta, "counts": data["counts"]}, True)
+        pulse.beat()
         shutil.rmtree(folder, ignore_errors=True)
         os.replace(work, folder)
         return {"ok": True, "note": note}
@@ -216,12 +241,15 @@ def process(args) -> dict:
             return process((path, folder, pid, lang, use_ocr, name, ["refused", kind.what, why]))
         msg = str(e)
         return {"ok": False, "note": msg or type(e).__name__}
+    finally:
+        pulse.stop()
 
 
 def _look(path):
     from .looks import look
     try:
         with Image.open(path) as im:
+            im.thumbnail((1600, 1600))          # its first look is enough, also of a very large one
             return look(ImageOps.exif_transpose(im))
     except Exception:                           # a drawing format that Pillow cannot open
         return ""
@@ -377,6 +405,8 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
             known[rel] = {"id": digest(p), "size": size, "time": when, "kind": [k.family, k.what, k.odd]}
         except OSError:
             known.pop(rel, None)                # locked by another program: tried again next time
+        except Exception:                       # so damaged that even its kind cannot be told: it is listed, and the others go on
+            known[rel] = {"id": digest(p), "size": size, "time": when, "kind": ["unknown", "File", ""]}
     names = [r for p in files if (r := rel_of(p, source)) in known]
     names.sort(key=lambda f: (Path(f).is_absolute(), f))      # of two copies, the one in the main folder counts
     owner = family.helpers(names, lambda f: known[f]["kind"][0])
@@ -415,7 +445,7 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
                     k = identify(f)
                     if k.family != "empty":
                         take(f, f"{rel}/{n}", digest(f), [k.family, k.what, k.odd], pid)
-                except OSError:
+                except Exception:
                     continue
     written = set()
     for b in packs:                             # one book for a whole project or a whole dataset
@@ -567,7 +597,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
     _mark_versions(papers)
     ties = []
     if final:
-        write_json(out / "source.json", {"folder": str(source), "files": entries, "settings": settings, "inner": inner or {}})      # the facts need the originals
+        write_source(out, {"folder": str(source), "files": entries, "settings": settings, "inner": inner or {}})      # the facts need the originals
         def text(pid):
             d = out / "papers" / pid
             return (d / "body.txt").read_text(encoding="utf-8") if (d / "body.txt").exists() else "\n".join(" ".join(x[4] for x in t["l"]) for t in read_json(d / "text.json", []))
@@ -600,7 +630,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
             if have.get(m["id"]) != stamps[m["id"]]:
                 ix.add(m, read_json(out / "papers" / m["id"] / "text.json", []), stamps[m["id"]])
             ix.card(m, user.get(m["id"]), said.get(m["id"], ""))
-    write_json(out / "source.json", {"folder": str(source), "files": entries, "settings": settings, "inner": inner or {}})
+    write_source(out, {"folder": str(source), "files": entries, "settings": settings, "inner": inner or {}})
     db.db.commit()                              # the new books can be searched while the rest is worked out
     if final or not (out / "data" / "links.js").exists():
         connect(out, papers, user, ties, db)
@@ -851,7 +881,10 @@ def write_script(path: Path, name: str, data) -> None:
     text = text.replace("\u2028", "\\u2028").replace("\u2029", "\\u2029")
     body = f"window.{name}={text};".encode("utf-8", "ignore")
     tmp = path.with_suffix(f".{os.getpid()}.tmp")
-    tmp.write_bytes(body)
+    with open(tmp, "wb") as f:
+        f.write(body)
+        f.flush()
+        os.fsync(f.fileno())                    # a power cut leaves the old one or the new one, never one full of nothing
     for wait in (.05, .2, .5, 0):               # Windows refuses while a page is reading the old one
         try:
             return os.replace(tmp, path)
