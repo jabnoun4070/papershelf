@@ -1,5 +1,26 @@
 # What changed
 
+## 2.6.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.6.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### From a photo to a document
+**Rebuild this page** now also understands exercise sheets and exams.
+- **Formulas are typeset**, inside their sentence: fractions, limits, vectors, matrices, systems. Press one to change it, with buttons for the signs. **As it was printed** shows the printed form instead.
+- **Tables have straight lines and real cells**, also with joined cells. A table moves in one piece, with its words.
+- **Figures move in one piece**, with their letters.
+- **Handwriting is hidden, not deleted.** What was written over a printed figure is told apart from it as far as possible. One tick shows it again.
+- **Check beside the photo.** Words and formulas that were hard to read come one after the other: above the piece of the photo, below what was read.
+- **One typeface for the page**, one more font for it (Caladea), and lines that bend on a curved photo are read whole.
+
+### Go on with it
+- **Open at the writing desk** makes a text of the page, with its headings, formulas, tables and figures. From there it becomes Word, LaTeX, PDF, slides, a web page and more.
+- **Open in FlowCraft** (2.4 or newer) makes a drawing of it: every word, formula, table and shape can be changed.
+
+### Repaired
+- The last word of a line could get lost when the gaps in it were of very different width.
+- The writing desk marked the bracket of “1\)” as a mistake.
+
 ## 2.5.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.5.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

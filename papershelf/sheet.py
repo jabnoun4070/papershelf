@@ -141,6 +141,11 @@ def neat(s: str) -> str:
     s = re.sub(r"^(?:\\(?:cdot|cdots|ldots|therefore|because|bullet)(?![a-zA-Z])\s*|\\[,;: ]|[.·•]\s*)+", "", s)
     s = re.sub(r"\\!|\\left(?=[(\[|])|\\right(?=[)\]|])", "", s)
     s = re.sub(r"\\begin\{(?:aligned|array|matrix)\}(?:\{[lcr ]*\})?\s*\{?(.*?)\}?\s*(?:\\\\)?\s*\\end\{(?:aligned|array|matrix)\}", lambda m: m[1] if "\\\\" not in m[1] and "&" not in m[1] else m[0], s)
+    s = re.sub(r"\\(?:text|display)style\s*(?=[\\\w(\[])", "", s)
+    s = re.sub(r"\\math(?:sf|rm|bf)\s*\{\s*(det|dim|ker|deg|arg)\s*\}", r"\\\1", s)
+    s = re.sub(r"(\\begin\{\w+\}(?:\{[lcr ]*\})?|\\\\)\s*&?\s*\{([^{}]*)\}\s*(?=\\\\|&)", r"\1 \2", s)
+    for a, b, name in ((r"\(", r"\)", "pmatrix"), (r"\[", r"\]", "bmatrix")):         # a matrix has brackets of its own height
+        s = re.sub(rf"(?:\\[Bb]igg?[lr]?)?{a}\s*\\begin\{{(?:array|matrix|aligned)\}}(?:\{{[lcr ]*\}})?((?:(?!\\begin).)*?&(?:(?!\\begin).)*?)(?:\\\\\s*)?\\end\{{(?:array|matrix|aligned)\}}\s*(?:\\[Bb]igg?[lr]?)?{b}", lambda m, name=name: f"\\begin{{{name}}}{m[1].strip()}\\end{{{name}}}", s)
     s = re.sub(r"\\begin\{matrix\}(.*?)\\end\{matrix\}", r"\\begin{array}{l}\1\\end{array}", s)
     s = re.sub(r"(?<=[_^]\{)(?:\\[,;: ]|~|\s)+", "", s)
     s = re.sub(r"_\{([^{}]*)\}\^\{\\prime\}", r"^{\\prime}_{\1}", s)
@@ -169,7 +174,7 @@ def _segments(ln, L, page_box) -> list:
     """The words of a line as [(kind, text, box)]: "t" for words, "m" for a stretch of signs that looks like a formula."""
     w = []
     for v in ln.words:                          # "CalculerAB", "puisAE", "de[BC]": two words that the reader joined
-        m = re.match(r"^([•▪◦]+|[a-zà-ÿA-Z][a-zà-ÿ]{1,})((?<=[•▪◦]).+|[A-Z]{2,3}\W?|\[.*|\(.*)$", v.t)
+        m = None if re.match(r"(?:det|dim|rg|rang|[Kk]er|Im|tr|deg|[Cc]ard|arg|ln|log|exp|sin|cos|tan)\(", v.t) else re.match(r"^([•▪◦]+|[a-zà-ÿA-Z][a-zà-ÿ]{1,})((?<=[•▪◦]).+|[A-Z]{2,3}\W?|\[.*|\(.*)$", v.t)
         if m:
             cut = v.at[0] + (v.at[2] - v.at[0]) * len(m[1]) / len(v.t)
             w += [_Bit(m[1], [v.at[0], v.at[1], cut, v.at[3]]), _Bit(m[2], [cut, v.at[1], v.at[2], v.at[3]])]
@@ -182,7 +187,7 @@ def _segments(ln, L, page_box) -> list:
         if len(w) > 1 and ITEM.match(w[1].t + " ") and kind[1] == "n":
             kind[1] = "t"
     for i, p in enumerate(plain):               # "f(0)" is a formula, and so is what an open bracket still waits for
-        if re.fullmatch(r"[a-zA-Z]['’]?\([^)]{1,7}\)", p):
+        if re.fullmatch(r"(?:[a-zA-Z]|det|dim|rg|rang|Ker|ker|Im|tr|deg|card|Card|arg|ln|log|exp|sin|cos|tan)['’]?\([^)]{1,7}\)", p):
             kind[i] = "m"
         elif i and kind[i - 1] == "m" and w[i - 1].t.endswith("(") and re.fullmatch(r"\(?[A-Za-z]{1,3}\)+", p):
             kind[i] = "m"
@@ -246,9 +251,18 @@ def _segments(ln, L, page_box) -> list:
 def read(im: Image.Image, tell=lambda *_: None) -> dict:
     """{exercises: [...], cut} of one photo."""
     seen = remake.see(im, tell)
+    tell("Reading its formulas")
+    got = rows_of(seen)
+    if not got["texts"]:
+        return {"exercises": [], "cut": got["cut"]}
+    return {"exercises": _exercises(got["texts"], got["pics"], seen["page"], got["tall"], got["doubt"]), "cut": got["cut"]}
+
+
+def rows_of(seen: dict) -> dict:
+    """Every line of a page with its formulas read, for an exercise sheet and for a page that is built again: {texts, pics, drawn, names, tall, dark, doubt, cut}.
+    A text is {t, x, y, ...} and has `forms`, its formulas from left to right: {tex, box, sure}."""
     page, I = seen["page"], seen["I"]
     W, H = page.size
-    tell("Reading its formulas")
     lines = []
     for ln, L, w in seen["rows"]:
         ln.words = remake._split(L, w["text"], w["at"], w["each"])
@@ -259,7 +273,7 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
             lines.append(ln)
     lines, cut = _whole_lines(lines, I)
     if not lines:
-        return {"exercises": [], "cut": cut}
+        return {"texts": [], "pics": [], "drawn": [], "names": [], "tall": 0, "dark": 0, "doubt": [], "cut": cut}
     tall = statistics.median(ln.box[3] - ln.box[1] for ln in lines if len(ln.t) > 6) if any(len(ln.t) > 6 for ln in lines) else statistics.median(ln.box[3] - ln.box[1] for ln in lines)
     dark = _print(lines, I)
     lines = [ln for ln in lines if ln.dark >= .8 * dark or WORDY.search(ln.t)]                # notes in pencil are no part of the exercise
@@ -322,6 +336,8 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
             p = joined[-1] if joined else None
             if p and p[0] in "mf" and b[0] == "t" and re.fullmatch(r"\(?[A-Za-z]{1,3}\)+[.,;]?", b[1]) and b[2][0] - p[2][2] < .5 * tall:
                 b[0] = "m"                      # "cos" and the angle in its brackets
+            if p and p[0] in "mf" and b[0] == "t" and re.fullmatch(r"d[xtuyzr][.,;]?", b[1]) and b[2][0] - p[2][2] < .7 * tall:
+                b[0] = "m"                      # the end of an integral
             if p and p[0] in "mf" and b[0] in "mf" and b[2][0] - p[2][2] < .9 * tall:
                 p[2] = [min(p[2][0], b[2][0]), min(p[2][1], b[2][1]), max(p[2][2], b[2][2]), max(p[2][3], b[2][3])]
                 p[1] = (p[1] + " " + b[1]).strip()
@@ -348,7 +364,12 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
                             y0, y1 = (y0, min(y1, o[1])) if q.mid < r.mid else (max(y0, o[3]), y1)
                     if y1 - y0 > 1:
                         clean.paste((250, 250, 250), [int(v) for v in (b[0], y0, b[2], y1)])
-        inky = remake.ink(np.asarray(clean))
+        inky, r.spots = remake.ink(np.asarray(clean)), []
+        for b in [b for b in joined if b[0] in "mf"]:
+            if spot := _bullet(inky, b[2], tall, max([q[2][2] + 1 for q in joined if q is not b and q[2][0] < b[2][0]], default=0)):
+                joined.insert(joined.index(b), ["t", "•", spot])
+                r.spots.append(spot)
+                b[1], b[2] = b[1].lstrip("•▪◦·. "), [spot[2] + 2, *b[2][1:]]
         for i, b in enumerate(joined):
             if b[0] not in "mf":
                 continue
@@ -359,14 +380,16 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
             b.append((left, right))
             b[2] = _wider(inky, b[2], left + 1 if left - b[2][0] < .6 * tall else b[2][0], min(right - 1, b[2][2] + .7 * tall))
             for q in r.small:                   # what stands under "lim" or over a sum
-                if q[0] > b[2][0] - .4 * tall and q[2] < b[2][2] + .4 * tall and q[1] < b[2][3] + .5 * tall and q[3] > b[2][1] - .5 * tall:
+                if q[0] > b[2][0] - .75 * tall and q[2] < b[2][2] + .4 * tall and q[1] < b[2][3] + .5 * tall and q[3] > b[2][1] - .5 * tall:
                     b[2] = [int(min(b[2][0], q[0])), int(min(b[2][1], q[1])), int(max(b[2][2], q[2])), int(max(b[2][3], q[3]))]
+        forms = []
         out, x0 = [], min([b[2][0] for b in joined if b[0] != "x"], default=0)
         for b in joined:
             if b[0] == "x":
                 continue
             if b[0] in "tk":
                 out.append(b[1])
+                forms += [{"box": [int(v) for v in b[2]], "sure": .95, "end": re.sub(r"^\$[^$]*\$", "", b[1]), "said": True}] if b[0] == "k" else []
                 continue
             box = _grow(inky, b[2], int(max(0, top - .35 * tall)), int(min(H, low + .35 * tall)))
             f, sure = _formula(clean, box, b[1], box[3] - box[1] < 1.7 * tall, b[4] if len(b) > 4 else None)
@@ -386,12 +409,14 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
             elif sure < .86:
                 doubt.append(f)
             out.append(f"${f.strip()}${end}")
+            dot = next((q for q in [*r.spots, *[v[2] for v in joined if v[0] == "t" and v[1] == "•"]] if -1.3 * tall < (q[0] + q[2]) / 2 - box[0] < .4 * tall), None)
+            forms.append({"box": [int(max(box[0], dot[2] + 2) if dot else box[0]), *[int(v) for v in box[1:]]], "sure": round(float(sure), 3), "end": end.strip(), **({"dot": [int(v) for v in dot]} if dot else {})})
         if r.y0 < .012 * H or r.y1 > .988 * H:  # a line cut by the edge of the photo
             cut = True
             continue
         t = _tidy_line(" ".join(out))
         if t:
-            texts.append({"t": t, "x": x0, "y": r.y0, "y1": r.y1, "x1": max(b[2][2] for b in joined), "alone": len(joined) == 1 and joined[0][0] in "mf", "bold": False})
+            texts.append({"t": t, "x": x0, "y": r.y0, "y1": r.y1, "x1": max(b[2][2] for b in joined), "alone": len(joined) == 1 and joined[0][0] in "mf", "bold": False, "forms": forms})
     body = [r["x"] for r in texts if len(r["t"]) > 20]
     if body:                                    # a pen mark in the margin is no text
         texts = [r for r in texts if len(r["t"]) > 3 or r["x1"] > min(body)]
@@ -411,7 +436,36 @@ def read(im: Image.Image, tell=lambda *_: None) -> dict:
             r["t"] = _tidy_line(re.sub(r"\\overline(?=\{[A-Z]{2}\})", r"\\overrightarrow", r["t"]))
     for r in texts:
         r["t"] = re.sub(r"\\lim\s*_\{\s*(?=\\(?:to|rightarrow))", lambda m, t=r["t"]: "\\lim_{" + ("n" if re.search(r"_\{?n", t) and "(x)" not in t else "x"), r["t"])
-    return {"exercises": _exercises(texts, pics, page, tall, doubt), "cut": cut}
+    for r in texts:                             # what each formula says after all of it was compared
+        said = re.findall(r"\$([^$]*)\$([.,;:](?!\d))?", r["t"])
+        stops = [b for _, b in said]
+        said = [a for a, _ in said]
+        while len(said) > len(r["forms"]) and any(re.fullmatch(r"\\mathbb\{[RNZ]\}(?:\^\{\*\})?", t) for t in said):         # "sur N" was made a sign: it is a word on the page
+            k = next(k for k, t in enumerate(said) if re.fullmatch(r"\\mathbb\{[RNZ]\}(?:\^\{\*\})?", t))
+            said.pop(k)
+            stops.pop(k)
+        r["forms"] = [{**f, "tex": t, "end": f["end"] or b} for f, t, b in zip(r["forms"], said, stops)] if len(said) == len(r["forms"]) else []
+    return {"texts": texts, "pics": pics, "drawn": drawn, "names": names, "tall": tall, "dark": dark, "doubt": doubt, "cut": cut}
+
+
+def _bullet(I, box, tall, left=0) -> list | None:
+    """The round point that opens an item of a list, when it was taken for a part of the formula after it."""
+    x0, y0, x1, y1 = [int(v) for v in box]
+    x0 = min(x0, max(int(left), x0 - int(1.2 * tall)))
+    m = I[y0:y1, x0:min(x1, x0 + int(2.8 * tall))] > 90
+    col = np.flatnonzero(m.any(0))
+    if not len(col):
+        return None
+    a = b = int(col[0])
+    while b < m.shape[1] and m[:, b].any():
+        b += 1
+    row = np.flatnonzero(m[:, a:b].any(1))
+    w, h = b - a, int(row[-1] - row[0]) + 1
+    rest = np.flatnonzero(m[:, b:].any(0))
+    if not (.14 * tall < w < .5 * tall and .7 < h / w < 1.45 and m[row[0]:row[-1] + 1, a:b].mean() > .6 and len(rest) and rest[0] > .22 * tall):
+        return None
+    mid = (row[0] + row[-1]) / 2 / max(1, y1 - y0)
+    return [x0 + a, y0 + int(row[0]), x0 + b, y0 + int(row[-1]) + 1] if .25 < mid < .8 else None
 
 
 def _print(lines, I) -> float:

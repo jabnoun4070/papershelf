@@ -1,10 +1,12 @@
 """A photographed page drawn again: real letters, clean lines, frames, ornaments and pictures, each in its place and each one editable.
 
 The page becomes a list of things: {w, h, items: [...], colours}. Sizes are in points, from the top left.
-  text   {lines: [{x, y, w, runs: [{t, b, i, c, u}]}], font, size, stretch, lead, align, kind}
+  text   {lines: [{x, y, w, runs: [{t, b, i, c, u} or {f: LaTeX, w, h: [above, below the line], s: how sure, d: as it was printed}], at}], font, size, stretch, lead, align, kind}
+  table  {x, y, w, h, xs, ys, cells: [[row, column, to row, to column]], stroke, sw}      the words in it are texts with `cell`
   rect   {x, y, w, h, r: [4 corners], fill, stroke, sw}      line {x0, y0, x1, y1, stroke, sw}
   path   {d, fill}            a small drawing or an ornament, traced
   image  {x, y, w, h, src}    mark {x, y, w, h, fill}  a highlighter
+Things with the same `g` belong together: a table with its words, a figure with its letters.
 `layer` is "notes" for what a reader added by hand (writing, highlighter, underlining), so that it can be shown or left out.
 """
 from __future__ import annotations
@@ -20,13 +22,13 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from . import cutout, eyes, flat
+from . import cutout, eyes, flat, typeset
 
 TYPES = Path(__file__).parent / "web" / "types"
 DISPLAY = ("newsreader-display", "playfair-display", "gelasio", "tinos", "eb-garamond")
-SERIF = ("newsreader", "tinos", "eb-garamond", "gelasio", "playfair-display")
+SERIF = ("newsreader", "tinos", "caladea", "eb-garamond", "gelasio", "playfair-display")
 SANS = ("source-sans-3", "arimo", "carlito", "montserrat")
-FAMILY = {"newsreader": "Newsreader", "newsreader-display": "Newsreader Display", "tinos": "Tinos", "eb-garamond": "EB Garamond", "gelasio": "Gelasio", "playfair-display": "Playfair Display", "source-sans-3": "Source Sans 3", "arimo": "Arimo", "carlito": "Carlito", "montserrat": "Montserrat", "caveat": "Caveat"}
+FAMILY = {"newsreader": "Newsreader", "newsreader-display": "Newsreader Display", "tinos": "Tinos", "caladea": "Caladea", "eb-garamond": "EB Garamond", "gelasio": "Gelasio", "playfair-display": "Playfair Display", "source-sans-3": "Source Sans 3", "arimo": "Arimo", "carlito": "Carlito", "montserrat": "Montserrat", "caveat": "Caveat"}
 STYLES = ((0, 0), (0, 1), (1, 0), (1, 1))        # bold, italic
 PICTURE = ("image", "chart", "header_image", "footer_image", "seal")
 
@@ -115,13 +117,23 @@ def _split(L, t, at, each) -> list[Word]:
         elif full and s is not None:
             gaps.append((s, i))
             s = None
-    cuts = []
-    for i, c in enumerate(t):
-        if c == " " and 0 < i < len(t) - 1:
-            x = (at[i - 1] + at[i + 1]) / 2 * W
-            near = [g for g in gaps if abs((g[0] + g[1]) / 2 - x) < .8 * H and (not cuts or g[0] > cuts[-1][0][0])]
-            if near:
-                cuts.append((max(near, key=lambda g: (g[1] - g[0]) - .3 * abs((g[0] + g[1]) / 2 - x)), i))
+    # each space gets a gap of its own, from left to right, so that all of them together fit best
+    gaps = [g for g in gaps if g[0] > 0 and g[1] < W]
+    spaces = [(i, (at[i - 1] + at[i + 1]) / 2 * W) for i, c in enumerate(t) if c == " " and 0 < i < len(t) - 1]
+    best = {-1: (0.0, ())}                      # the last gap that was given away: (how well it fits, the cuts)
+    for i, x in spaces:
+        more = {}
+        for last, (v, cuts) in best.items():
+            for n, g in enumerate(gaps):
+                far = abs((g[0] + g[1]) / 2 - x)
+                if n > last and far < .8 * H:
+                    w = v + H + (g[1] - g[0]) - .3 * far
+                    if n not in more or w > more[n][0]:
+                        more[n] = (w, (*cuts, (g, i)))
+        for n, q in more.items():
+            if n not in best or q[0] > best[n][0]:
+                best[n] = q
+    cuts = max(best.values(), key=lambda q: q[0])[1]
     out, a, k = [], 0, 0
     for g, i in [*cuts, ((W, W), len(t))]:
         m = L[:, a:g[0]] > 70
@@ -131,7 +143,11 @@ def _split(L, t, at, each) -> list[Word]:
             m = lab == 1 + int(st[1:, 4].argmax())
         xs, ys = np.flatnonzero(m.any(0)), np.flatnonzero(m.any(1))
         if len(xs) and t[k:i].strip():
-            out.append(Word(t[k:i].strip(), [a + int(xs[0]), int(ys[0]), a + int(xs[-1]) + 1, int(ys[-1]) + 1], float(np.mean(each[k:i] or [1]))))
+            said, x0, x1, sure = t[k:i].strip(), a + int(xs[0]), a + int(xs[-1]) + 1, float(np.mean(each[k:i] or [1]))
+            for q in re.finditer(r"\S+", said):  # printed without a gap that can be seen
+                out.append(Word(q[0], [x0 + int((x1 - x0) * q.start() / len(said)), int(ys[0]), x0 + int((x1 - x0) * q.end() / len(said)), int(ys[-1]) + 1], sure))
+        elif t[k:i].strip() and out:            # what was read is never lost
+            out[-1].t += " " + t[k:i].strip() if len(t[k:i].strip()) > 1 else t[k:i].strip()
         a, k = g[1], i + 1
     return out
 
@@ -235,26 +251,64 @@ def read_lines(page: Image.Image, skip=()) -> tuple[np.ndarray, np.ndarray, list
     a = np.asarray(page.convert("RGB"))
     I = ink(a)
     quads = [q for q in eyes.find(page) if not any(b[0] - 6 < q[:, 0].mean() < b[2] + 6 and b[1] - 6 < q[:, 1].mean() < b[3] + 6 for b in skip)]
-    crops, light = [], []
-    for q in quads:
-        c = eyes.take(a, q)
+    crops, light, bends = [], [], []
+    high = [max(np.linalg.norm(q[0] - q[3]), np.linalg.norm(q[1] - q[2])) for q in quads]
+    usual = float(np.median(high)) if high else 0
+    for q, hq in zip(quads, high):
+        bend = _bend(I, q, usual) if len(quads) > 5 and hq > 1.55 * usual and np.linalg.norm(q[0] - q[1]) > 9 * usual else None
+        c = eyes.take(a, q) if bend is None else Image.fromarray(cv2.remap(a, bend["mx"], bend["my"], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
         light.append(float(np.median(np.asarray(c.convert("L")))) < 125)
         crops.append(c)
+        bends.append(bend)
     out = []
-    for q, w, dark in zip(quads, eyes.words(crops), light):
+    for q, w, dark, bend in zip(quads, eyes.words(crops), light, bends):
         if not w["text"].strip() or w["sure"] < .5:
             continue
+        if bend is not None:
+            x, y = q[:, 0], bend["mid"]
+            q = np.array([[x.min(), y.min() - bend["h"] / 2], [x.max(), y.min() - bend["h"] / 2], [x.max(), y.max() + bend["h"] / 2], [x.min(), y.max() + bend["h"] / 2]], np.float32)
         W, H = int(round(max(np.linalg.norm(q[0] - q[1]), np.linalg.norm(q[3] - q[2])))), int(round(max(np.linalg.norm(q[0] - q[3]), np.linalg.norm(q[1] - q[2]))))
         if W < 4 or H < 6 or H > 1.6 * W and len(w["text"].strip()) > 2:
             continue
         M = cv2.getPerspectiveTransform(q.astype(np.float32), np.array([[0, 0], [W, 0], [W, H], [0, H]], np.float32))
-        L = cv2.warpPerspective(I, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        L = cv2.warpPerspective(I, M, (W, H), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE) if bend is None else cv2.remap(I, bend["mx"], bend["my"], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
         L = np.clip(255 - L - 40, 0, 255) if dark else L.copy()
         _alone(L)
         ln = Line(w["text"].strip(), [int(max(0, q[:, 0].min())), int(max(0, q[:, 1].min())), int(min(a.shape[1], q[:, 0].max())), int(min(a.shape[0], q[:, 1].max()))], [], w["sure"], dark)
         ln.back = np.linalg.inv(M)
+        if bend is not None:
+            ln.curve = (bend["x0"], bend["mid"], bend["h"])
         out.append((ln, L, w))
     return a, I, out
+
+
+def _bend(I, q, high):
+    """A long line on paper that is not flat: the way its middle goes, as the maps that lay it straight."""
+    import cv2
+    x0, y0, x1, y1 = int(max(0, q[:, 0].min())), int(max(0, q[:, 1].min() - .3 * high)), int(min(I.shape[1], q[:, 0].max() + 1)), int(min(I.shape[0], q[:, 1].max() + .3 * high))
+    m = (I[y0:y1, x0:x1] > 70).astype(np.uint8)
+    m = cv2.morphologyEx(cv2.dilate(m, np.ones((3, 3), np.uint8)), cv2.MORPH_CLOSE, np.ones((max(3, int(.12 * high)), int(1.5 * high)), np.uint8))
+    n, lab, st, _ = cv2.connectedComponentsWithStats(m)
+    if n < 2:
+        return None
+    i = 1 + int(np.argmax(st[1:, 2]))
+    if st[i][2] < .6 * (x1 - x0) or st[i][4] > 1.5 * high * st[i][2]:
+        return None                             # two lines in one box, or no line
+    own = lab == i
+    xs = np.flatnonzero(own.any(0))
+    mid = np.array([np.average(np.arange(own.shape[0]), weights=own[:, x]) for x in xs])
+    c = np.polyfit((xs - xs.mean()) / 1000, mid, 4)
+    off = np.abs(np.polyval(c, (xs - xs.mean()) / 1000) - mid)
+    if off.mean() > .3 * high:
+        return None
+    X = np.arange(x1 - x0)
+    way = np.polyval(c, (np.clip(X, xs[0], xs[-1]) - xs.mean()) / 1000) + y0
+    if np.ptp(way) < .35 * high:
+        return None
+    h = int(1.25 * high)
+    mx = np.repeat((X + x0).astype(np.float32)[None], h, 0)
+    my = (way[None] + np.arange(h)[:, None] - h / 2).astype(np.float32)
+    return {"mx": mx, "my": my, "x0": x0, "mid": way, "h": h}
 
 
 def _alone(L) -> None:
@@ -272,6 +326,10 @@ def _place(ln, box) -> list[int]:
     """A box in the picture of a line, as a box of the page."""
     import cv2
     x0, y0, x1, y1 = box
+    if getattr(ln, "curve", None):              # a line that was laid straight
+        a, mid, h = ln.curve
+        y = float(mid[int(np.clip((x0 + x1) / 2, 0, len(mid) - 1))]) - h / 2
+        return [int(round(v)) for v in (a + x0, y + y0, a + x1, y + y1)]
     p = cv2.perspectiveTransform(np.array([[[x0, y0], [x1, y0], [x1, y1], [x0, y1]]], np.float32), ln.back)[0]
     return [int(round(v)) for v in (p[:, 0].min(), p[:, 1].min(), p[:, 0].max(), p[:, 1].max())]
 
@@ -338,6 +396,12 @@ def make(im: Image.Image, tell=lambda *_: None) -> dict:
 def build(seen: dict, tell=lambda *_: None) -> dict:
     parts, pics, page, light, a, I = (seen[k] for k in ("parts", "pics", "page", "light", "a", "I"))
     raw = np.asarray(seen["flat"].convert("RGB")).astype(np.float32)
+    got, forms = None, []
+    if seen.get("maths") or sum(bool(typeset.LIKE.search(w["text"])) for _, _, w in seen["rows"]) > 1:                       # a page with formulas is read line by line, as an exercise sheet is
+        from . import sheet
+        tell("Reading its formulas")
+        got = sheet.rows_of(seen)
+        forms = [f for r in got["texts"] for f in r["forms"]]
     lines = []
     for ln, L, w in seen["rows"]:
         L = L.copy()
@@ -346,6 +410,8 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
         if not ln.words:
             continue
         ln.foot, ln.ink = _foot(L), L
+        if len(w["text"].strip()) < 4 and not re.search(r"[gjpqyQJ,;()]", w["text"]) and (L > 70).any():         # the foot of a 7 or a 4 is thin
+            ln.foot = max(ln.foot, float(np.flatnonzero((L > 70).sum(1) > 1)[-1] + 1) if ((L > 70).sum(1) > 1).any() else ln.foot)
         for wd in ln.words:
             wd.at = _place(ln, wd.box)
         ln.under = [_place(ln, u) for u in ln.strokes]
@@ -355,14 +421,27 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     if not lines:
         raise ValueError("No printed text was found on this picture.")
     tell("Recognising its letters")
+    lines = typeset.without_formulas(lines, forms)
     names = _fonts(lines, parts)
+    if got:                                     # a remark in pencil among formulas fits no rule of its own
+        sheet._print(lines, I)
+        for ln in lines:
+            ln.hand = ln.hand and ln.dark < .9 * got["dark"] or ln.dark < .74 * got["dark"] and not sheet.WORDY.search(ln.t)
+    tall = .7 * float(np.median([ln.box[3] - ln.box[1] for ln in lines if not ln.hand and len(ln.t) > 3] or [ln.box[3] - ln.box[1] for ln in lines]))
+    figures = [p["box"] for p in got["drawn"]] if got else []
+    found, bare = typeset.tables(I, lines, tall, [*[p["box"] for p in pics], *figures])
+    typeset.cells_of(found, lines, tall)
+    if figures:
+        bare = bare.copy() if bare is I else bare
+        for b in figures:
+            bare[max(0, int(b[1]) - 4):int(b[3]) + 5, max(0, int(b[0]) - 4):int(b[2]) + 5] = 0
     blocks = _blocks(lines, parts, names)
     # the page: everything that was found, with even margins
-    good = [ln.box for ln in lines] + [p["box"] for p in [*pics, *seen.get("maths", [])]]
+    good = [ln.box for ln in lines] + [p["box"] for p in [*pics, *seen.get("maths", []), *forms]] + [t["box"] for t in found] + figures
     X0, Y0, X1, Y1 = min(b[0] for b in good), min(b[1] for b in good), max(b[2] for b in good), max(b[3] for b in good)
     items, colours = [], Counter()
     tell("Drawing frames and ornaments")
-    left = _drawings(a, I, raw, light, lines, pics, (X0, Y0, X1, Y1), [p["box"] for p in seen.get("maths", [])])
+    left = _drawings(a, bare, raw, light, lines, pics, (X0, Y0, X1, Y1), [p["box"] for p in [*seen.get("maths", []), *forms]] + [f["dot"] for f in forms if f.get("dot")])
     X0, Y0, X1, Y1 = min([X0, *(d["box"][0] for d in left)]), min([Y0, *(d["box"][1] for d in left)]), max([X1, *(d["box"][2] for d in left)]), max([Y1, *(d["box"][3] for d in left)])
     m = .065 * (X1 - X0)
     X0, Y0, X1, Y1 = X0 - m, Y0 - m, X1 + m, Y1 + m
@@ -377,10 +456,16 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
         bare = cutout.clear(cut)                # a logo or a stamp stands on the new paper, not on a piece of the old one
         px, py = P(x0, y0)
         items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": cutout.url(bare) if bare else ("data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()), **({"raw": "data:image/jpeg;base64," + base64.b64encode(b.getvalue()).decode()} if bare else {})})
+    dark_ = _print_ink(lines)
     for d in left:
         x0, y0, x1, y1 = d["box"]
         px, py = P(x0, y0)
         base = {"layer": d["layer"]} if d.get("layer") else {}
+        if got and not base and d["type"] in ("line", "path") and not d.get("white"):          # pencil on an exam sheet
+            z = I[max(0, int(y0) - 2):int(y1) + 3, max(0, int(x0) - 2):int(x1) + 3]
+            thin = d["type"] == "line" and d["sw"] < 2.5
+            if _tone(z) < (.5 if thin else .74) * dark_ or d["type"] == "path" and max(x1 - x0, y1 - y0) < .3 * tall:
+                base = {"layer": "notes", "by": "hand"}
         if d["type"] in ("rect", "mark"):
             it = {"type": d["type"], "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), **base}
             for z in ("fill", "stroke"):
@@ -400,11 +485,20 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
             if d.get("t"):
                 it["t"] = d["t"]
         items.append(it)
-    for p in seen.get("maths", []):
+    for p in seen.get("maths", []):             # what could not be set again stays as it was printed
         x0, y0, x1, y1 = p["box"]
+        if any(eyes._over(p["box"], f["box"]) > .4 or eyes._over(f["box"], p["box"]) > .4 for f in forms) or any(eyes._over(p["box"], b) > .6 for b in figures):
+            continue
         d = trace(I, p["box"], k, X0, Y0)
         if d:
-            items.append({"type": "path", "d": d, "fill": "#161616", "box": [*P(x0, y0), *P(x1, y1)], "kind": "formula"})
+            tone = _tone(I[int(y0):int(y1), int(x0):int(x1)])
+            items.append({"type": "path", "d": d, "fill": "#161616", "box": [*P(x0, y0), *P(x1, y1)], **({"layer": "notes", "by": "hand"} if got and tone < .74 * _print_ink(lines) else {"kind": "formula"})})
+    for n, t in enumerate(found):
+        px, py = P(t["xs"][0], t["ys"][0])
+        items.append({"type": "table", "x": px, "y": py, "w": round((t["xs"][-1] - t["xs"][0]) * k, 2), "h": round((t["ys"][-1] - t["ys"][0]) * k, 2), "xs": [round((v - t["xs"][0]) * k, 2) for v in t["xs"]], "ys": [round((v - t["ys"][0]) * k, 2) for v in t["ys"]],
+                      "cells": [[c["r0"], c["c0"], c["r1"], c["c1"]] for c in t["cells"]], "stroke": "#161616", "sw": round(max(.5, t["sw"] * k), 2), "g": n + 1})
+    for n, b in enumerate(figures):
+        items += _figure(I, a, b, lines, k, X0, Y0, P, len(found) + n + 1, _print_ink(lines), tall)
     for b in blocks:
         for ln in b["lines"]:
             ln.colour = _colour(a, I if not ln.light else 255 - I, max(ln.words, key=lambda w: len(w.t)).at, ln.light)
@@ -415,14 +509,139 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
             if i["type"] in ("line", "path") and i.get(z) and i.get("layer") != "notes" and _rgb(i[z]).max() < 120:
                 near = min(same.values(), key=lambda c: np.abs(_rgb(c) - _rgb(i[z])).max())
                 i[z] = near if np.abs(_rgb(near) - _rgb(i[z])).max() < 60 else i[z]
+    typeset.straighten(found, lines)
     for b in blocks:
-        items.append(_text(b, P, k, same))
-    order = {"rect": 0, "image": 1, "mark": 2, "line": 3, "path": 3, "text": 4}
+        it = _text(b, P, k, same)
+        cell = getattr(b["lines"][0], "cell", None)
+        c = b["lines"][0].box
+        if cell:
+            it.update(g=cell[0] + 1, cell=cell[1], kind="table")
+        elif all(ln.hand for ln in b["lines"]):
+            it.update(layer="notes", by="hand")
+        else:
+            for n, f in enumerate(figures):
+                if f[0] - 2 < (c[0] + c[2]) / 2 < f[2] + 2 and f[1] - 2 < (c[1] + c[3]) / 2 < f[3] + 2:
+                    it.update(g=len(found) + n + 1, kind="figure_letter")
+        items.append(it)
+    plain = [i for i in items if i["type"] == "text" and "g" not in i and i.get("layer") != "notes"]
+    if forms:
+        for f in forms:
+            b = f["box"]
+            f.update(d=trace(I, b, k, b[0], b[1]), box=[*P(b[0], b[1]), *P(b[2], b[3])], **({"dot": [*P(*f["dot"][:2]), *P(*f["dot"][2:])]} if f.get("dot") else {}))
+        most = Counter()
+        for i in plain:
+            most[i["font"], i["colour"]] += sum(len(r["t"]) for ln in i["lines"] for r in ln["runs"])
+        f, c = most.most_common(1)[0][0] if most else ("tinos", "#161616")
+        typeset.join(items, forms, float(np.median([i["size"] for i in plain] or [11])), f, c)
+    typeset.one_row(items)
+    for f in [i for i in items if i.get("kind") == "figure" and "g" in i]:       # a stroke inside a figure moves with it
+        x0, y0, x1, y1 = f["box"]
+        for i in [i for i in items if i["type"] == "text" and "g" not in i and i.get("layer") != "notes"]:
+            for ln in i["lines"]:               # the letter of a corner that stands so near to a sentence that it was read with it
+                r = ln["runs"][-1] if ln["runs"] and "at" in ln else {}
+                m = re.search(r"(?:^|\s)([A-Z]['′]?)\s*$", r.get("t") or "")
+                if not m or len(ln["at"]) < 3 or len(ln["at"][-1]) < 3:
+                    continue
+                p, q = ln["at"][-2:]
+                if q[0] > x0 - 6 and q[2] < x1 and y0 < ln["y"] < y1 + 6 and q[0] - (p[2] if len(p) > 2 else p[0]) > .5 * i["size"] and p[0] < x0:
+                    items.append({**i, "kind": "figure_letter", "g": f["g"], "x": q[0], "w": round(q[2] - q[0], 2), "lead": 0.0, "align": "left", "lines": [{"x": q[0], "y": ln["y"], "w": round(q[2] - q[0], 2), "runs": [{**r, "t": m[1]}], "at": [q]}]})
+                    r["t"] = r["t"][:m.start()]
+                    if not r["t"].strip():
+                        ln["runs"].pop()
+                    ln["at"].pop()
+                    ln["w"] = round((p[2] if len(p) > 2 else p[0]) - ln["x"], 2)
+        for i in items:
+            if i["type"] in ("path", "line") and "g" not in i and i.get("layer") != "notes":
+                b = i["box"] if i["type"] == "path" else [min(i["x0"], i["x1"]), min(i["y0"], i["y1"]), max(i["x0"], i["x1"]), max(i["y0"], i["y1"])]
+                if b[0] > x0 - 3 and b[1] > y0 - 3 and b[2] < x1 + 3 and b[3] < y1 + 3:
+                    i["g"] = f["g"]
+    order = {"rect": 0, "image": 1, "mark": 2, "line": 3, "path": 3, "table": 3, "text": 4}
     items.sort(key=lambda i: (order[i["type"]], -i["w"] * i["h"] if i["type"] == "rect" else 0))
     _added(items)
     for n, i in enumerate(items):
         i["id"] = n + 1
-    return {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": sorted({i["font"] for i in items if i["type"] == "text"}), "doubt": [w.t for ln in lines for w in ln.words if w.sure < .9], "view": [int(v) for v in (X0, Y0, X1, Y1)]}
+    return {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": sorted({i["font"] for i in items if i["type"] == "text"}), "checks": typeset.checks(items, [w.t for ln in lines for w in ln.words if w.sure < .9 and not ln.hand]), "view": [int(v) for v in (X0, Y0, X1, Y1)]}
+
+
+def _figure(I, a, box, lines, k, X0, Y0, P, g, dark, tall) -> list[dict]:
+    """A printed drawing in one piece, and the pencil on it as a note."""
+    import cv2
+    x0, y0, x1, y1 = [int(v) for v in (max(0, box[0] - 3), max(0, box[1] - 3), min(I.shape[1], box[2] + 4), min(I.shape[0], box[3] + 4))]
+    J = np.zeros_like(I)
+    J[y0:y1, x0:x1] = I[y0:y1, x0:x1]
+    for ln in lines:                            # its letters are words
+        q = ln.box
+        if not ln.hand and x0 < (q[0] + q[2]) / 2 < x1 and y0 < (q[1] + q[3]) / 2 < y1:
+            for w in ln.words:
+                J[max(0, w.at[1] - 2):w.at[3] + 3, max(0, w.at[0] - 2):w.at[2] + 3] = 0
+    # along each stroke its darkest dots count: pencil never gets as dark as print
+    top = cv2.dilate(J, np.ones((7, 7), np.uint8)).astype(np.float32)
+    ink_ = (J > 60).astype(np.float32)
+    near = cv2.boxFilter(top * ink_, -1, (31, 31), normalize=False) / np.maximum(1, cv2.boxFilter(ink_, -1, (31, 31), normalize=False)) * ink_
+    near = np.minimum(near, 1.12 * top)         # the print beside it does not make a pencil darker
+    # a thin printed line is pale too, but it goes on without a break; a pencil that is as pale is broad or comes in pieces
+    broad = cv2.dilate(cv2.morphologyEx((J > np.maximum(40, .5 * top)).astype(np.uint8), cv2.MORPH_OPEN, np.ones((4, 4), np.uint8)), np.ones((7, 7), np.uint8))
+    seed = (near > .8 * dark).astype(np.uint8)
+    pale = ((near > np.where(broad > 0, .74, .5) * dark) & (cv2.dilate(seed, np.ones((5, 5), np.uint8)) == 0)).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(pale, cv2.MORPH_CLOSE, np.ones((3, 3), np.uint8)))
+    keep = np.maximum(st[:, 2], st[:, 3]) > 2.4 * tall
+    keep[0] = False
+    strong = cv2.dilate((seed > 0).astype(np.uint8) | (keep[lab] & (ink_ > 0)).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+    n, lab, st, _ = cv2.connectedComponentsWithStats(strong.astype(np.uint8))
+    crumb = np.maximum(st[:, 2], st[:, 3]) < .42 * tall
+    pieces = [i for i in range(1, n) if np.maximum(st[i, 2], st[i, 3]) > .2 * tall]
+    strong &= ~crumb[lab]
+    strong |= _go_on(lab, st, pieces, J > 60, tall)
+    even = np.clip(J * dark / np.maximum(top, 1), 0, 255).astype(J.dtype)                    # thin lines as clear as thick ones
+    out = []
+    for part, more in ((np.where(strong, even, 0), {"kind": "figure", "g": g}), (np.where(strong, 0, J), {"layer": "notes", "by": "hand", "over": True})):
+        d = trace(part, [x0, y0, x1, y1], k, X0, Y0)
+        if d:
+            out.append({"type": "path", "d": d, "fill": "#161616" if "kind" in more else "#6b6b6b", "box": [*P(x0, y0), *P(x1, y1)], **more})
+    return out
+
+
+def _go_on(lab, st, pieces, ink_, tall) -> np.ndarray:
+    """A thin printed line that a pencil crosses looks broken there. A straight piece goes on in its own direction as long as there is ink, when that leads to other print."""
+    import cv2
+    H, W = lab.shape
+    out = np.zeros(lab.shape, np.uint8)
+    for i in pieces:
+        x, y, w, h = [int(v) for v in st[i][:4]]
+        q = (np.argwhere(lab[y:y + h, x:x + w] == i)[:, ::-1] + [x, y]).astype(np.float32)
+        if len(q) < 8 or np.hypot(w, h) < .4 * tall:
+            continue
+        m = q.mean(0)
+        _, long, d = np.linalg.svd(q - m, full_matrices=False)
+        d = d[0]
+        if long[0] < 2 * long[1] or np.percentile(np.abs((q - m) @ np.array([-d[1], d[0]])), 95) > .11 * tall:
+            continue                            # only what is straight
+        far = (q - m) @ d
+        for sign, end in ((1, float(far.max())), (-1, float(-far.min()))):
+            p, u, side, miss, n, last = m + d * sign * end, d * sign, 0.0, 0, 0, None
+            v = np.array([-u[1], u[0]])
+            while n < 16 * tall:
+                n += 1
+                hit = None
+                for r in (0, 1, -1, 2, -2, 3, -3):
+                    c = np.rint(p + u * n + v * (side + r)).astype(int)
+                    if not (0 <= c[0] < W and 0 <= c[1] < H):
+                        break
+                    if ink_[c[1], c[0]]:
+                        hit = (r, c)
+                        break
+                if hit is None:
+                    miss += 1
+                    if miss > max(3, .12 * tall):
+                        break
+                    continue
+                miss, last = 0, hit[1]
+                side = float(np.clip(side + .12 * hit[0], -.02 * n - 2, .02 * n + 2))
+                k = int(lab[last[1], last[0]])
+                if n > 2 and k and k != i and max(st[k, 2], st[k, 3]) > .28 * tall:
+                    cv2.line(out, [int(t) for t in np.rint(p - u * 2)], [int(t) for t in last], 1, max(5, int(.16 * tall)))
+                    break
+    return (out > 0) & ink_
 
 
 def _added(items) -> None:
@@ -443,7 +662,7 @@ def _added(items) -> None:
                 i.update(layer="notes", by="line")
             elif i.get("layer") == "notes":
                 near = any(b[0] - 45 < (x0 + x1) / 2 < b[2] + 45 and b[1] - 30 < (y0 + y1) / 2 < b[3] + 30 for b in hand)
-                i["by"] = "hand" if near else "line"
+                i["by"] = "hand" if near or i.pop("over", None) else "line"
 
 
 def _tone(L) -> float:
@@ -500,10 +719,12 @@ def _fonts(lines, parts) -> dict:
     for kind, group in (("serif", SERIF), ("sans", SANS)):
         use = [ln for ln in lines if not ln.hand and not getattr(ln, "odd", False) and ln.sans == (kind == "sans")]
         pick[kind] = max(group, key=lambda n: sum(ln.marks.get(n, 0) * min(30, len(ln.t)) for ln in use)) if use else group[0]
-    if sum(len(ln.t) for ln in lines if ln.sans and not ln.hand) < .15 * sum(len(ln.t) for ln in lines if not ln.hand):
-        for ln in lines:                        # in a page of serif text, a sans line must be clearly one
-            if ln.sans and ln.marks.get(pick["sans"], 0) < ln.marks.get(pick["serif"], 0) + .08:
-                ln.sans = False
+    print_ = [ln for ln in lines if not ln.hand and not getattr(ln, "odd", False) and ln.marks]
+    all_ = {k: sum(ln.marks.get(pick[k], 0) * min(60, len(ln.t)) for ln in print_) for k in pick}
+    main = max(all_, key=all_.get)              # one page, one typeface: a line in the other kind must be clearly so
+    for ln in lines:
+        if ln.sans != (main == "sans") and ln.marks.get(pick["sans" if ln.sans else "serif"], 0) < ln.marks.get(pick[main], 0) + .1:
+            ln.sans = main == "sans"
     return pick
 
 
@@ -582,14 +803,19 @@ def _weights(lines) -> None:
         v, n = np.array([r[2] for r in some]), np.array([r[3] for r in some])
         o = np.argsort(v)
         mid = float(v[o][np.searchsorted(np.cumsum(n[o]), .5 * n.sum())])
+        lim, seen_ = 1.36, sorted(r[2] / mid for r in some if r[3] > 2)             # clean print falls into two heaps: the border lies between them
+        gaps = [(b - a, (a + b) / 2) for a, b in zip(seen_, seen_[1:]) if a > .98 and 1.1 < (a + b) / 2 < 1.4]
+        if len(seen_) > 24 and gaps and max(gaps)[0] >= .1:
+            lim = max(gaps)[1]
         for ln in {id(r[1]): r[1] for r in some}.values():
             own = [(r[2] / mid, r[3], r[0]) for r in some if r[1] is ln]
             line = float(np.average([x[0] for x in own], weights=[x[1] for x in own]))
             total = sum(r[3] for r in some)
             few = total < 60                    # a font used only for some titles: judged by the font itself
             bold = [(sum(w.fit.get((ln.font, (1, i)), (0,))[0] for i in (0, 1)) > sum(w.fit.get((ln.font, (0, i)), (0,))[0] for i in (0, 1))) for _, _, w in own]
+            even = line > 1.21 and min(x[0] for x in own if x[1] > 2 or len(own) == 1) > 1.17 if (getattr(ln, "cell", None) or ln.under) and any(x[1] > 2 for x in own) else False       # a title in a frame or underlined
             for (r, k, w), b in zip(own, bold):
-                heavy = line > 1.3 or r > 1.36 and k > 2 or few and sum(bold) > .5 * len(bold)
+                heavy = line > 1.3 or line > lim and r > (1 + lim) / 2 or even or r > lim and k > 2 or few and sum(bold) > .5 * len(bold)
                 w.style = (int(heavy), w.style[1])
         for ln in {id(r[1]): r[1] for r in some}.values():
             for i, w in enumerate(ln.words):    # small words between two bold ones
@@ -597,6 +823,8 @@ def _weights(lines) -> None:
                     a, b = ln.words[i - 1].style, ln.words[i + 1].style
                     if a[0] == b[0]:
                         w.style = (a[0], w.style[1])
+                if i and len(w.t) < 4 and ln.words[i - 1].style[0] and re.match(r"\d", w.t):      # "Exercise 1."
+                    w.style = (1, w.style[1])
 
 def _blocks(lines, parts, names) -> list[dict]:
     """Lines that belong together: same part of the page, same font, same size."""
@@ -633,8 +861,8 @@ def _blocks(lines, parts, names) -> list[dict]:
     for ln in body:
         c = ((ln.box[0] + ln.box[2]) / 2, (ln.box[1] + ln.box[3]) / 2)
         fit = [i for i, p in enumerate(texts) if p["box"][0] - 8 < c[0] < p["box"][2] + 8 and p["box"][1] - 5 < c[1] < p["box"][3] + 5]
-        ln.home = min(fit, key=lambda i: (texts[i]["box"][2] - texts[i]["box"][0]) * (texts[i]["box"][3] - texts[i]["box"][1])) if fit else None
-        home.setdefault(ln.home if ln.home is not None else id(ln), []).append(ln)
+        ln.home = None if getattr(ln, "cell", None) else min(fit, key=lambda i: (texts[i]["box"][2] - texts[i]["box"][0]) * (texts[i]["box"][3] - texts[i]["box"][1])) if fit else None
+        home.setdefault(ln.home if ln.home is not None else 10 ** 6 + 1000 * ln.cell[0] + ln.cell[1] if getattr(ln, "cell", None) else id(ln), []).append(ln)
     out = []
     for key, group in home.items():
         group.sort(key=lambda ln: ln.base)
@@ -729,7 +957,7 @@ def _text(b, P, k, same) -> dict:
         for w in ln.words:                      # where each word stands, until the line is edited
             q = font(ln.font, *w.style).getbbox(w.t, anchor="ls")
             more = ((w.at[2] - w.at[0]) / b["stretch"] - (q[2] - q[0]) * b["size"] / 64) / (len(w.t) - 1) if len(w.t) > 1 else 0
-            at.append([round(P(w.at[0] - q[0] * z64, 0)[0], 2), round(min(.5, max(-.035, more / b["size"])) * b["size"] * k, 3)])
+            at.append([round(P(w.at[0] - q[0] * z64, 0)[0], 2), round(min(.5, max(-.035, more / b["size"])) * b["size"] * k, 3), round(P(w.at[2], 0)[0], 2)])
         if at and align != "center":
             at[0][0] = px
         out.append({"x": px, "y": py, "w": round((z - a) * k, 2), "runs": r, "at": at})

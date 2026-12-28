@@ -716,6 +716,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(studio.load(out, d["id"], d.get("page", 1)))
             elif do == "keep":
                 studio.keep(out, d["id"], d["page"], d["model"])
+            elif do == "desk":
+                return self._json(studio.to_desk(out, d["id"], int(d.get("page", 1)), d))
             elif do == "print":
                 made = studio.print_pages(out, d["id"], d.get("page", 1), d.get("notes", True), d.get("clean", False))
             elif do == "sheets":
@@ -1658,6 +1660,9 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"ok": True})
             if d.get("do") == "send":           # a figure of a book, as shapes in FlowCraft
                 together.send(self.out, str(d.get("id")), d.get("page"), d.get("box"), str(d.get("name") or ""), d["turn"] if d.get("turn") in (90, 180, 270) else 0)
+                return self._json({"ok": True})
+            if d.get("do") == "page":           # a page that was built again from a photo, with all its parts
+                together.send_page(self.out, str(d.get("id")), int(d["page"]) if str(d.get("page")).isdigit() else 0, str(d.get("title") or ""), d["keep"] if isinstance(d.get("keep"), dict) else None)
                 return self._json({"ok": True})
             if d.get("do") == "code":
                 p = original(self.out, str(d.get("id")))

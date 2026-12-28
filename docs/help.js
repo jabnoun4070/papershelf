@@ -14,6 +14,7 @@ const ALL = [
   ["Make and change", [
     ["Turn a file into Word, PDF, LaTeX, slides or text", "Quick tasks: put the file there and choose the format.", "quick?task=convert", 1],
     ["Turn a photo or a scan into real text", "Quick tasks, Rebuild a scan.", "quick?task=rebuild", 1],
+    ["Turn a photographed exercise sheet into a Word or LaTeX document", "Rebuild the page, then press Open at the writing desk and Make a file.", "quick?task=rebuild", 1],
     ["Take the tables of a file to Excel", "Quick tasks, Take out.", "quick?task=extract", 1],
     ["Correct the mistakes in a text", "The writing desk marks them in red, with the proposal in green.", "writing", 1],
     ["Write an email or a letter", "Tell Warqa what it must say. She writes it, and you send it.", "ask:Write an email to ", 1],

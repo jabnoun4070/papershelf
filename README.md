@@ -140,7 +140,9 @@ Icons in three sizes, a list or details, as you are used to. Rest the mouse on a
 
 ![Left: a curved photo of a magazine page. Right: the same page rebuilt, with real text, its picture, its box and its rules](assets/rebuild.png)
 
-**Rebuild this page** turns the photo, flattens it and reads it. Then the page is made again: text in a font that fits, big first letters, pictures, frames, thin rules, highlights and handwritten notes, each in its place. Press any part to change it: the words, the font, the size, the colour, the place. Slide the photo over it to compare. Highlights, underlines and handwriting are three separate choices: keep them or leave them out. The PDF has text you can select, copy and search.
+**Rebuild this page** turns the photo, flattens it and reads it. Then the page is made again: text in a font that fits, big first letters, pictures, frames, thin rules, highlights and handwritten notes, each in its place. Press any part to change it: the words, the font, the size, the colour, the place. Slide the photo over it to compare. Highlights, underlines and handwriting are three separate choices; handwriting is hidden at first, never deleted. The PDF has text you can select, copy and search.
+
+An exercise sheet comes back as a document: formulas are typeset inside their sentence and can be changed, tables have straight lines and real cells, and a figure moves in one piece with its letters. **Check them beside the photo** goes through the places that were hard to read. **Open at the writing desk** turns the page into a text, for Word, LaTeX, slides and more; **Open in FlowCraft** turns it into a drawing whose every part can be changed.
 
 **Clean text, one column** gives the same words as a plain document: whole paragraphs in reading order, words cut at the end of a line joined again, pictures with their captions, boxes and lists. **Copy the text** puts it on the clipboard for Word or a message.
 
@@ -417,7 +419,7 @@ Tested on eight arXiv papers that were not used to develop the rules (computer v
 
 "Located" means that a picture was extracted for that number. Some pictures are cut too wide or too narrow.
 
-Photographs, measured on two CPU cores: about 50 seconds to rebuild a full page, about 30 seconds for each photo of exercises. On four real photos of a French maths exam, some curved or turned by 90 degrees, every sentence and formula was read correctly after the last changes; those photos were used to improve the reader, so expect some mistakes on yours. A photo with lines cut at its edge loses those lines.
+Photographs, measured on two CPU cores: about 50 seconds to rebuild a full page, about 30 seconds for each photo of exercises. On four real photos of a French maths exam, some curved or turned by 90 degrees, every sentence and formula was read correctly after the last changes; those photos were used to improve the reader, so expect some mistakes on yours. A photo with lines cut at its edge loses those lines. For version 2.6, three invented sheets were printed, bent, tilted and shaded by a program: of 250 words, 247 were read (the three others are letters in a figure, which stay as they were printed), all 36 formulas, and all three tables with their cells. Real photos are harder: a faint pencil line over a printed figure can stay behind.
 
 Versions of an exam: on the four exercises of a real French maths exam, a long one on sequences got other numbers and all its answers. The three others kept their numbers: most answers were found for trigonometry, one for a figure with a right triangle, and none for vectors. The installer was tested under Wine, not on a real Windows computer.
 
@@ -558,7 +560,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.5.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.6.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
@@ -572,7 +574,7 @@ Included parts keep their own licences:
 - Fonts DejaVu Sans and Mono: see `papershelf/fonts/LICENSE-DejaVu.txt`
 - Word lists made from [Open Multilingual Wordnet](https://omwn.org): CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF) and the Princeton licence, see `papershelf/words/LICENSE.txt`
 - [KaTeX](https://katex.org): MIT, see `papershelf/web/vendor/katex`
-- Fonts for rebuilt pages and sheets (Newsreader, Tinos, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat): SIL Open Font License, see `papershelf/web/types`
+- Fonts for rebuilt pages and sheets (Newsreader, Tinos, Caladea, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat): SIL Open Font License, see `papershelf/web/types`
 - Not included, and downloaded only when you ask: [PP-DocLayoutV3 and PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0) and [Pix2Text MFR](https://github.com/breezedeus/Pix2Text) (MIT) for photographs and formulas; [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and [Qwen3.5](https://huggingface.co/Qwen) (Apache 2.0) for the spirit. Each file is checked by its fingerprint
 - Fonts Alegreya, Literata and Familjen Grotesk: SIL Open Font License, see `papershelf/web/fonts`
 

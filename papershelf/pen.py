@@ -347,7 +347,7 @@ def own(t: str, lang: str) -> list[dict]:
         elif c in ")]":
             if deep and "([".index(deep[-1][1]) == ")]".index(c):
                 deep.pop()
-            elif not re.search(r"(?:^|\s)(?:\d{1,2}|[a-zA-Z]|[ivx]+)$", t[max(0, i - 5):i]):
+            elif not re.search(r"(?:^|\s)(?:\d{1,2}|[a-zA-Z]|[ivx]+)\\?$", t[max(0, i - 5):i]):
                 add(i, i + 1, [], "This bracket is not opened anywhere.", "signs")
     for i, _ in deep:
         add(i, i + 1, [], "This bracket is not closed.", "signs")

@@ -224,7 +224,7 @@ def _start(p: dict | None, what: str, file: Path, *more) -> None:
     if not p:
         raise ValueError("FlowCraft was not found on this computer. Open it once, then try again.")
     if what not in p["does"]:
-        raise ValueError("This needs FlowCraft 2.3 or newer. Update it, open it once, then try again.")
+        raise ValueError(f"This needs FlowCraft {'2.4' if what == 'page' else '2.3'} or newer. Update it, open it once, then try again.")
     subprocess.Popen([*p["start"], str(Path(file).resolve()), *more], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL, close_fds=True)
 
 
@@ -244,6 +244,18 @@ def send(out: Path, pid: str, page: int, box, name="", turn=0) -> None:
     return _start(partner(), "figure", src, "--page", str(int(page)), "--box", ",".join(f"{v:.1f}" for v in box), *more)
 
 
+def send_page(out: Path, pid: str, page: int, title="", keep=None) -> None:
+    """A page that was built again: FlowCraft makes a drawing of all its parts. The page goes there as a file of its own."""
+    from . import studio
+    model = studio.load(out, pid, page)["model"]
+    if not model:
+        raise ValueError("This page was not rebuilt yet.")
+    f = Path(out) / "together" / f"page-{pid}-{int(page)}.json"
+    _write(f, {"papershelf": "page", "together": NUMBER, "page": {k: model[k] for k in ("w", "h", "items", "paper") if k in model}, "show": {k: bool((keep or {}).get(k, k != "hand")) for k in ("mark", "line", "hand")}})
+    title = " ".join(str(title or "").split())
+    _start(partner(), "page", f, "--title", title[:110], "--source", json.dumps({"file": pid, "title": title[:200], "page": int(page)}, ensure_ascii=False))
+
+
 def send_code(path: Path) -> None:
     if path.suffix.lower() not in CODE:
         raise ValueError("FlowCraft cannot draw this kind of file.")
@@ -251,7 +263,7 @@ def send_code(path: Path) -> None:
 
 
 # ---------- a drawing, or a figure of a book, inside a text or an exercise sheet ----------
-REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)")
+REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)|(page):([0-9a-f]{12})/(\d{1,4})/(\d{1,6})")
 
 
 def _heads(folder: Path):
@@ -337,6 +349,15 @@ def picture(out: Path, ref: str, keep=True) -> dict:
             raise ValueError("This drawing has no picture yet. Open it once in FlowCraft and save it." if head else "This drawing was not found. It may have been deleted in FlowCraft.")
         with Image.open(io.BytesIO(b)) as im:
             (w, h), dpi = im.size, (im.info.get("dpi") or (192,))[0] or 192
+        w, h = w * 72 / dpi, h * 72 / dpi
+    elif m[10]:                                 # a figure of a page that was built again from a photo
+        from . import studio
+        f = studio.figure_file(out, m[11], int(m[12]), int(m[13]))
+        if not f.is_file():
+            raise ValueError("This figure was not found.")
+        b = f.read_bytes()
+        with Image.open(io.BytesIO(b)) as im:
+            (w, h), dpi = im.size, (im.info.get("dpi") or (300,))[0] or 300
         w, h = w * 72 / dpi, h * 72 / dpi
     else:
         from . import fixes

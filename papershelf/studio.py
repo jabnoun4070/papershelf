@@ -1,6 +1,7 @@
 """The desk for photographs: pages rebuilt from a photo, exercise sheets made of photos, and their PDF."""
 from __future__ import annotations
 
+import base64
 import io
 import json
 import re
@@ -74,7 +75,7 @@ def done(out, pid) -> list[int]:
     return sorted(int(f.stem.split("-")[1]) for f in folder(out).glob(f"{pid}-*.json")) if KEY.fullmatch(str(pid)) else []
 
 
-STEPS = ["Turning the page", "Making it flat", "Looking at its parts", "Reading its words", "Recognising its letters", "Drawing frames and ornaments"]
+STEPS = ["Turning the page", "Making it flat", "Looking at its parts", "Reading its words", "Reading its formulas", "Recognising its letters", "Drawing frames and ornaments"]
 
 
 def rebuild(out, pid, which, step) -> str:
@@ -96,7 +97,7 @@ def rebuild(out, pid, which, step) -> str:
         seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
         model["first"] = True
         write_json(place(out, pid, page), model)
-        said(out, pid, page, " ".join("".join(r["t"] for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
+        said(out, pid, page, " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
     if bad == len(todo):
         raise ValueError("No printed text was found on these pages.")
     return "The page is rebuilt." if len(todo) == 1 else f"{len(todo) - bad} pages are rebuilt." + (f" {bad} had no printed text." if bad else "")
@@ -130,6 +131,31 @@ def keep(out, pid, page, model) -> None:
         raise ValueError("This page was not rebuilt yet.")
     model.pop("first", None)
     vault.save(p, model)
+
+
+def figure_file(out, pid, page, i) -> Path:
+    p = place(out, pid, page)
+    return p.with_name(f"{p.stem}-{int(i)}.png")
+
+
+def to_desk(out, pid, page, d) -> dict:
+    """The page as a text at the writing desk. Its figures are kept beside the page."""
+    from PIL import Image
+    from . import drafts, parts
+    if not place(out, pid, page).exists():
+        raise ValueError("This page was not rebuilt yet.")
+    figs = d.get("figures") if isinstance(d.get("figures"), dict) else {}
+    for i, f in list(figs.items())[:200]:
+        m = re.match(r"data:image/(?:png|jpeg|webp);base64,(.+)$", str(f.get("src") if isinstance(f, dict) else ""), re.S)
+        if not m or not str(i).isdigit():
+            continue
+        with Image.open(io.BytesIO(base64.b64decode(m[1]))) as im:
+            wide = max(5.0, min(2000.0, float(f.get("w") or 200)))
+            b = io.BytesIO()
+            im.convert("RGB").save(b, "PNG", dpi=(im.width / wide * 72,) * 2)
+        figure_file(out, pid, page, int(i)).write_bytes(b.getvalue())
+    text = str(d.get("text") or "")
+    return drafts.save(Path(out), {"text": text, "title": "" if text.startswith("# ") else str(d.get("title") or ""), "lang": parts.language(text) if parts.language(text) in ("en", "fr", "ar") else ""})
 
 
 def print_pages(out, pid, which, notes=True, clean=False) -> Path:
