@@ -209,7 +209,7 @@ def test_she_answers_from_the_books_with_ollama(tmp_path, monkeypatch):
     assert sp.ollama() == ["qwen3.5:2b"]
     sp.keep(ollama="qwen3.5:2b")
     rows = list(spirit.respond(sp, out, {"text": "Where does the cat sleep?"}))
-    assert "".join(r.get("say", "") for r in rows) == "The roof of the school [1]." and rows[-1]["cited"] == [1] and not any(r.get("unsure") for r in rows)
+    assert "".join(r.get("say", "") for r in rows) == "The roof of the school [1]." and next(r["cited"] for r in rows if "cited" in r) == [1] and rows[-1]["by"] == "qwen3.5:2b" and not rows[-1]["far"] and not any(r.get("unsure") for r in rows)
     assert "roof of the school" in Ollama.seen[-1]["messages"][-1]["content"] and Ollama.seen[-1]["think"] is False
     n = len(Ollama.seen)
     assert "nothing" in "".join(r.get("say", "") for r in spirit.respond(sp, out, {"text": "What is the price of petrol?"})).lower() and len(Ollama.seen) == n

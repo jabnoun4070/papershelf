@@ -195,7 +195,7 @@ def test_files_of_it(out):
 
 def test_help_from_the_mind():
     class S:
-        def whole(self, m, n, heat):
+        def whole(self, m, n, heat, **k):
             self.asked = m[0]["content"]
             return "Here:\n```python\nx = 2\n```\nDone."
     s = S()

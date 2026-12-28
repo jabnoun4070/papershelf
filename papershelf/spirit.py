@@ -25,7 +25,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-from . import eyes, minds, power
+from . import eyes, minds, power, talk
 from .library import original, read_json, write_json
 from .metadata import fold
 from .search import Index, words
@@ -56,11 +56,19 @@ def advised() -> str:
     return power.advised()
 
 
+AGAIN = type("Again", (str,), {})("")           # a mind broke off, and another one starts the answer anew
+SOON = 20                                       # seconds that she waits for a full service before she gives up
+
+
+class Closed(ValueError):
+    """No mind may do this: the services get no books, and none lives here."""
+
+
 class Spirit:
     def __init__(self, out: Path):
         self.out, self.lock, self.talk = Path(out), threading.RLock(), threading.Lock()
         self.proc, self.port, self.key, self.used, self.state = None, 0, "", 0.0, "asleep"
-        self.file = home() / "spirit.json"
+        self.file, self.by = home() / "spirit.json", None       # by: who answered last
         atexit.register(self.sleep)
 
     # ---------- what is on this computer ----------
@@ -88,10 +96,14 @@ class Spirit:
 
     def choice(self) -> dict | None:
         """The mind that is used: {how: "own", file} or {how: "ollama", model}."""
+        use = minds._uses(self) if self.settings().get("cloud") else {}
+        far = minds.line(self.out, self, "strong", False) if use else []
+        up = next((c for c in far if not minds.resting(use, c)), None)
+        return up or self.near() or (far[0] if far else None)
+
+    def near(self) -> dict | None:
+        """The mind that lives on this computer."""
         s = self.settings()
-        far = minds.chosen(self.out, s) if s.get("cloud") else None
-        if far:
-            return far
         if s.get("own"):                        # a file the reader pointed to
             p = Path(s["own"])
             if p.is_file() and self.server():
@@ -105,9 +117,9 @@ class Spirit:
 
     def about(self, wide=False) -> dict:
         c, s = self.choice(), self.settings()
-        got = {"ready": bool(c), "mind": c and c["name"], "state": self.state if c else "asleep", "name": s.get("name") or "Warqa"}
+        got = {"spoken": len(talk.load(self.out)["rows"]), "ready": bool(c), "mind": c and c["name"], "state": self.state if c else "asleep", "name": s.get("name") or "Warqa"}
         if wide:
-            got |= {"minds": [{"id": m["id"], "name": m["file"], "size": m["size"], "here": self.mind(m["id"]).is_file(), "used": bool(c and c.get("id") == m["id"]), "fits": memory() >= m["needs"], "advised": m["id"] == advised(), "say": m["say"]} for m in MINDS], "ollama": self.ollama(), "memory": round(memory()), "using": s.get("ollama", "") if not s.get("cloud") else "", "places": minds.about(self.out, self), "far": bool(c and c["how"] == "key"), "engine": sys.platform in ENGINE}
+            got |= {"minds": [{"id": m["id"], "name": m["file"], "size": m["size"], "here": self.mind(m["id"]).is_file(), "used": bool(c and c.get("id") == m["id"]), "fits": memory() >= m["needs"], "advised": m["id"] == advised(), "say": m["say"]} for m in MINDS], "ollama": self.ollama(), "memory": round(memory()), "using": s.get("ollama", "") if not s.get("cloud") else "", "places": minds.about(self.out, self), "switch": s.get("switch", True), "far": bool(c and c["how"] == "key"), "engine": sys.platform in ENGINE}
         return got
 
     def fetch(self, mid, step) -> str:
@@ -150,8 +162,8 @@ class Spirit:
         self.mind(mid).unlink(missing_ok=True)
 
     # ---------- waking and sleeping ----------
-    def wake(self) -> dict:
-        c = self.choice()
+    def wake(self, near=False) -> dict:
+        c = self.near() if near else self.choice()
         if not c:
             raise ValueError("She has no mind yet. Choose one first.")
         with self.lock:
@@ -215,14 +227,45 @@ class Spirit:
                     p.kill()
 
     # ---------- talking to the model ----------
-    def say(self, messages, most=400, shape=None, heat=.2):
-        """The words of the model, one after the other."""
-        c = self.wake()
+    def say(self, messages, most=400, shape=None, heat=.2, need="strong", books=True):
+        """The words of the model, one after the other. When a service is full or silent the next one answers; if it had begun already, AGAIN comes first and what was said is void.
+
+        need: strong for real writing, light for small things. books: whether passages of the reader's files are in the messages."""
+        far = minds.line(self.out, self, need, books) if self.settings().get("cloud") else []
+        last, begun = None, False
+        for turn in range(2):
+            use = minds._uses(self)
+            up = [c for c in far if not minds.resting(use, c)]
+            for c in up:
+                try:
+                    self.state = "awake"
+                    for w in minds.say(c, messages, most, shape, heat, self, 60 if len(far) > 1 or self.near() else 180):
+                        begun = True
+                        yield w
+                    self.by = {"name": c["name"], "far": True}
+                    return
+                except minds.Trouble as e:
+                    minds.rest(self, c, e)
+                    last = e
+                    if begun:
+                        begun = False
+                        yield AGAIN
+            if self.near() or turn or not far:
+                break
+            use = minds._uses(self)             # all are full: when one of them opens in a moment, she waits for it
+            soon = min((v[0] - time.time() for c in far if (v := minds.resting(use, c)) and v[1] in ("full", "busy")), default=99)
+            last = last or next((minds.Trouble(v[2]) for c in far if (v := minds.resting(use, c))), None)
+            if soon > SOON:
+                break
+            time.sleep(max(.2, soon + .1))
+        if not self.near():
+            if self.settings().get("cloud") and not far:
+                raise Closed("Your services may not see your books, and there is no mind on this computer.")
+            if last:
+                raise ValueError(f"All your services are full or silent now. {last}" if len({c['place'] for c in far}) > 1 else str(last))
+        c = self.wake(near=True)
         with self.talk:
-            self.used = time.monotonic()
-            if c["how"] == "key":
-                yield from minds.say(c, messages, most, shape, heat)
-                return
+            self.used, self.by = time.monotonic(), {"name": c["name"], "far": False}
             if c["how"] == "ollama":
                 url, head = OLLAMA + "/api/chat", {}
                 body = {"model": c["model"], "messages": messages, "stream": True, "think": False, "keep_alive": f"{REST}s", "options": {"temperature": heat, "num_predict": most, "num_ctx": 6144}, **({"format": shape} if shape else {})}
@@ -257,7 +300,13 @@ class Spirit:
                 raise ValueError("She fell asleep in the middle of the sentence. Ask again.") from e
 
     def whole(self, *a, **k) -> str:
-        return "".join(self.say(*a, **k)).strip()
+        got = []
+        for w in self.say(*a, **k):
+            if w is AGAIN:
+                got = []
+            else:
+                got.append(w)
+        return "".join(got).strip()
 
 
 # ---------- understanding a wish ----------
@@ -277,6 +326,7 @@ RULES = [
     ("find", rf"^{V}(?:find|search(?: for)?|look for|where (?:is|are)|show me|show|cherche[rz]?|trouve[rz]?|ou (?:est|sont)|montre(?: moi)?|ابحث عن|اين)(?: me| moi)?(?: the| my| le| la| les| mon| ma| mes| all| tous)?\s+"),
 ]
 ASKS = re.compile(r"\?\s*$|؟\s*$|^(?:what|who|when|where|why|how|which|is|are|does|do|did|can|explain|tell me|quand|qui|quoi|que|quel|quelle|quels|quelles|pourquoi|comment|est ce|explique|dis moi|c est quoi|ما|من|متى|لماذا|كيف|هل|اشرح)\b")
+REQUEST = re.compile(r"^(?:(?:can|could|would|will) you\b|do (?:the|it|this|that|a|an|my|something)\b|(?:est ce que )?(?:tu peux|peux tu|pouvez vous|pourrais tu)\b|هل (?:يمكنك|تستطيعين|تستطيع))")      # a wish in the form of a question
 THIS = re.compile(r"^(?:this|ce|cet|cette|هذا)?\s*(?:book|file|document|page|paper|livre|fichier|cours|it|الكتاب)?\s*[.!?]*$")
 
 
@@ -301,6 +351,10 @@ def understand(text: str) -> dict | None:
     """A wish that needs no model."""
     from . import aide
     todo = aide.understand(text, _flat(text), "")
+    if todo:
+        return todo
+    from . import wishes
+    todo = wishes.understand(text, _flat(text))
     if todo:
         return todo
     for act, rule in RULES:
@@ -414,26 +468,92 @@ ME = "You are {name}, the spirit of a personal library. You are kind and brief. 
 
 
 def respond(sp: Spirit, out: Path, ask: dict):
-    """The answer as a row of events: {act}, {say} (words), {books}, {from} (places in the books), {go}, {file}, {end}."""
-    from .spells import Room, total
-    text, here = str(ask.get("text") or "").strip()[:4000], str(ask.get("book") or "")
+    """The answer as a row of events: {act}, {say} (words), {over} (what was said is void), {books}, {from} (places in the books), {draft}, {go}, {file}, {by}, {end}. What was said is kept for the next time."""
+    from . import talk
+    text = str(ask.get("text") or "").strip()[:4000]
     if not text:
         return
+    sp.by, said, flags, private = None, "", {}, False
+    try:
+        for e in _respond(sp, Path(out), ask, text):
+            if e.get("over"):
+                said = ""
+            said += e.get("say") or ""
+            if e.get("from") or e.get("books") or e.get("days"):
+                flags["books"] = True
+            if e.get("draft"):
+                flags["draft"] = e["draft"]["id"]
+                said += "\n" + e["draft"]["text"][:900]
+            private = private or bool(e.get("mail"))
+            yield e
+        if sp.by:
+            yield {"by": sp.by["name"], "far": sp.by["far"]}
+    finally:
+        if ask.get("keep") is not False:
+            talk.add(out, {"t": text, **({"mail": True} if private else {})}, {"t": said, "me": True, **flags, **({"mail": True} if private and not flags.get("draft") else {})})
+
+
+def _respond(sp, out, ask, text):
+    from . import talk, wishes
+    from .remind import tongue
+    from .spells import Room
+    at, here = str(ask.get("at") or "")[:300], str(ask.get("book") or "")
     room = Room(out)
     here = here if here in room.of and not room.of[here].get("private") else ""
-    from .remind import tongue
     speak = lang(text, {"fr": "French", "ar": "Arabic"}.get(tongue(out), "English"))
     fr, ar = speak == "French", speak == "Arabic"
     T = lambda e, f, a=None: a if ar and a else f if fr else e
-    wish, minded = understand(text), bool(sp.choice())
-    if not wish and minded:
+    flat = _flat(text)
+    wish, minded, note = understand(text), bool(sp.choice()), ""
+    w = talk.waiting(out)
+    if w:                                       # she had asked what to write: this is the answer
+        talk.wait(out, None)
+        if not wish or wish["act"] in ("ask", "find") and not text.rstrip().endswith(("?", "؟")):
+            wish = {"act": w["act"], "to": w.get("to", ""), "text": text, "wish": f"{w.get('wish', '')}: {text}"}
+    if wish == {"act": "go", "to": "mail"} and re.match(r"(?:please )?(?:check|verify|correct|verifie|corrige|راجع|صحح) (?:my|the|mon|le|l) ?", flat) and talk.draft(out):
+        wish = {"act": "check", "text": "", "last": True}      # the one that was just written, not the inbox
+    steps = [wish] if wish else []
+    past, planned = talk.recent(out), False
+    several = wish and re.search(r"\b(?:and|then|et|puis|ثم)\b (?:then |ensuite |after that )?(?:make|turn|convert|send|write|translate|save|put|email|mail|remind|summari[sz]e|fais|transforme|convertis|envoie|ecris|traduis|enregistre|mets|rappelle|resume|حول|اكتب|ترجم|ارسل|ذكرني)", flat) and wish["act"] not in ("email", "remind", "mark", "fix", "check")
+    if minded and (not wish or several or wish["act"] == "ask" and (past and talk.leans(text, flat) and not here or REQUEST.search(flat))):
         yield {"act": "thinking"}
         try:
-            d = json.loads(sp.whole([{"role": "system", "content": 'You sort the wishes of a reader. find: look for books or files. open: open one book. ask: a question whose answer may be in the books. summary: sum up one book. talk: small talk. In "words", write the few key words of the wish, in its own language.'}, {"role": "user", "content": text[:500]}], 60, SHAPE, 0))
-            wish = {"act": d["act"], "text": d["words"] if d["act"] in ("find", "open") and d["words"].strip() else text}
-        except (ValueError, KeyError, TypeError):
-            wish = {"act": "ask", "text": text}
-    wish = wish or {"act": "find", "text": text}
+            p = wishes.plan(sp, text, talk.past(out, False), bool(here), bool(talk.draft(out)))
+            if p["question"]:
+                yield {"say": p["question"]}
+                return
+            planned = True
+            steps = wishes.steps_of(p, text) or steps or [{"act": "ask", "text": text}]
+        except ValueError as e:                 # all are full or silent: what works without a mind goes on
+            note = str(e)
+    if not steps:
+        steps = [{"act": "find", "text": keys(text)}]
+    if note:
+        yield {"note": note}
+    ctx: dict = {"at": at, "planned": planned}
+    for n, wish in enumerate(steps):
+        if n:
+            yield {"say": "\n\n"}
+        ctx["more"] = n + 1 < len(steps)
+        if wish["act"] in wishes.MINE:
+            yield from wishes.do(sp, out, room, wish, text, at, ctx, T, speak)
+        else:
+            yield from _step(sp, out, room, wish, wish.get("text") if len(steps) > 1 and wish["act"] == "ask" else text, here, ctx, T, speak)
+
+
+def _flow(*a, **k):
+    """The words of a mind; None when it broke off and another one begins anew."""
+    sp, *rest = a
+    for w in sp.say(*rest, **k):
+        yield None if w is AGAIN else w
+
+
+def _step(sp, out, room, wish, text, here, ctx, T, speak):
+    from . import talk, wishes
+    from .spells import total
+    minded = bool(sp.choice())
+    if wish["act"] == "ask" and wish.get("text"):
+        text = wish["text"]
     if wish["act"] == "when":                   # her calendar knows it, or the books are asked
         from . import agenda
         days = agenda.find(out, wish["text"])
@@ -463,7 +583,7 @@ def respond(sp: Spirit, out: Path, ask: dict):
     elif act == "go":
         yield {"go": wish["to"], "say": T("Follow me.", "Suis-moi.", "اتبعني.")}
     elif act in ("remind", "days", "mark", "brief", "tour", "recall", "have", "convert", "share", "template"):
-        yield from _do(out, room, wish, here, T)
+        yield from _do(out, room, wish, here, T, ctx if ctx.get("text") else {"draft": talk.draft(out), **ctx})
     elif act == "order":
         yield {"go": "files", "say": T("Open the folder that is in a mess and press “Put in order”. I propose a place for each file, and you decide.", "Ouvre le dossier en désordre et choisis « Put in order ». Je propose une place pour chaque fichier, et tu décides.")}
     elif act == "shelf":
@@ -500,8 +620,8 @@ def respond(sp: Spirit, out: Path, ask: dict):
     elif act == "translate":
         to = next((n for n, w in (("English", "english|anglais|الانجليزية"), ("French", "french|francais|الفرنسية"), ("Arabic", "arabic|arabe|العربية")) if re.search(rf"\b(?:{w})", _flat(text[:120]))), None) or ("English" if lang(body) != "English" else "French")
         yield {"act": "thinking"}
-        for w in sp.say([{"role": "system", "content": f"Translate the text of the reader into {to}. Write only the translation."}, {"role": "user", "content": body[:2400]}], 900, heat=.1):
-            yield {"say": w}
+        for w in _flow(sp, [{"role": "system", "content": f"Translate the text of the reader into {to}. Write only the translation."}, {"role": "user", "content": body[:2400]}], 900, heat=.1, books=False):
+            yield {"over": True} if w is None else {"say": w}
     elif act in ("summary", "name"):
         pid = here if act == "name" or THIS.match(_flat(body)) else ""
         if not pid and body and act == "summary":
@@ -521,23 +641,79 @@ def respond(sp: Spirit, out: Path, ask: dict):
             yield {"say": T("I would call it:", "Je l’appellerais :")}
             yield {"file": {"path": str(p), "name": name + p.suffix, "was": p.name}} if p and name and not m.get("inside") else {"say": " " + name}
             return
-        for w in sp.say([{"role": "system", "content": f"Sum up the text of the reader in {speak}, in 4 or 5 plain sentences. Say only what the text says."}, {"role": "user", "content": f"{m['title']}\n\n{parts}"}], 320):
-            yield {"say": w}
+        got = ""
+        try:
+            for w in _flow(sp, [{"role": "system", "content": f"Sum up the text of the reader in {speak}, in 4 or 5 plain sentences. Say only what the text says."}, {"role": "user", "content": f"{m['title']}\n\n{parts}"}], 320):
+                got = "" if w is None else got + w
+                yield {"over": True} if w is None else {"say": w}
+        except Closed:
+            yield from _closed(sp, out, T)
+            return
+        ctx |= {"text": got.strip(), "books": True, "title": m["title"], "draft": ""}
         yield {"from": [{"id": pid, "title": m["title"], "page": 1, "text": ""}]}
     elif act == "talk":
         yield {"act": "thinking"}
-        past = [{"role": "assistant" if x.get("me") else "user", "content": str(x.get("t", ""))[:300]} for x in (ask.get("past") or [])[-4:]]
-        for w in sp.say([{"role": "system", "content": ME.format(name=sp.about()["name"]) + f"Answer in {speak} in one or two sentences. You can find books, answer from them, sum them up, correct spelling, translate, make shelves. You know nothing about the world outside the library."}, *past, {"role": "user", "content": text}], 120, heat=.5):
-            yield {"say": w}
+        for w in _flow(sp, [{"role": "system", "content": ME.format(name=sp.about()["name"]) + f"Answer in {speak} in one or two sentences. You can find books, answer from them, sum them up, correct spelling, translate, make shelves. You know nothing about the world outside the library."}, *talk.past(out, False), {"role": "user", "content": text}], 160, heat=.5, need="light", books=False):
+            yield {"over": True} if w is None else {"say": w}
     else:
         got = passages(out, room, text, here) or passages(out, room, text)
+        if not got and (sp.choice() or {}).get("how") == "key" and not ctx.get("planned"):       # perhaps it was no question for the books at all
+            yield {"act": "thinking"}
+            try:
+                other = [s for s in wishes.steps_of(wishes.plan(sp, text, talk.past(out, False), bool(here), bool(talk.draft(out))), text) if s["act"] not in ("ask", "find", "open")][:1]
+            except ValueError:
+                other = []
+            if other:
+                ctx["planned"] = True
+                if other[0]["act"] == "said" and ASKS.search(_flat(text)):
+                    yield {"own": True}         # what a mind knows by itself, not what the books say
+                yield from wishes.do(sp, out, room, other[0], text, ctx.get("at", ""), ctx, T, speak) if other[0]["act"] in wishes.MINE else _step(sp, out, room, other[0], text, here, ctx, T, speak)
+                return
         if not got:
             yield {"say": T("I found nothing about this in your books, so I will not guess.", "Je n’ai rien trouvé là-dessus dans tes livres, et je ne veux pas inventer.", "لم أجد شيئا عن هذا في كتبك، ولا أريد أن أخمّن.")}
             return
+        k = talk.key(text, got, speak)
+        old = talk.known(out, k)
+        if old:                                 # the same question on the same pages: nothing is asked twice
+            yield {"act": "thinking", "from": got}
+            yield {"say": old["say"]}
+            yield {"cited": old["cited"], "kept": True}
+            return
         yield {"act": "thinking", "from": got}
         given = "\n".join(f"[{n}] ({g['title'][:70]}, page {g['page']}) {g['text']}" for n, g in enumerate(got, 1))
-        said = held = ""
-        for w in sp.say([{"role": "system", "content": f"You answer from the numbered passages of the reader's own books, in {speak}, in at most 3 short sentences. After each fact, write the number of its passage, like [1]. If the passages do not hold the answer, write only: NOTHING"}, {"role": "user", "content": f"{given}\n\nQuestion: {text}"}], 260, heat=.1):
+        said = held = shown = ""
+        words_ = _flow(sp, [{"role": "system", "content": f"You answer from the numbered passages of the reader's own books, in {speak}, in at most 3 short sentences. After each fact, write the number of its passage, like [1]. If the passages do not hold the answer, write only: NOTHING"}, {"role": "user", "content": f"{given}\n\nQuestion: {text}"}], 260, heat=.1)
+        while True:
+            try:
+                w = next(words_)
+            except StopIteration:
+                break
+            except Closed:
+                yield from _closed(sp, out, T)
+                yield {"cited": []}
+                return
+            except ValueError as e:             # full or silent: the pages are still worth something
+                yield {"over": True}
+                l = minds.closed(out, sp)
+                if l and not ctx.get("planned"):        # those that see no books may still know that no book was meant
+                    ctx["planned"] = True
+                    try:
+                        other = [s for s in wishes.steps_of(wishes.plan(sp, text, talk.past(out, False), bool(here), bool(talk.draft(out))), text) if s["act"] in wishes.MINE][:1]
+                    except ValueError:
+                        other = []
+                    if other:
+                        if other[0]["act"] == "said" and ASKS.search(_flat(text)):
+                            yield {"own": True}
+                        yield from wishes.do(sp, out, room, other[0], text, ctx.get("at", ""), ctx, T, speak)
+                        yield {"cited": [], "drop": True}
+                        return
+                yield {"say": T("My minds are full or silent now. The answer should stand on one of these pages:", "Mes esprits sont pleins ou muets pour l’instant. La réponse devrait se trouver sur une de ces pages :", "عقولي ممتلئة أو صامتة الآن. قد تجد الجواب في إحدى هذه الصفحات:"), "note": str(e), "allow": l}
+                yield {"cited": []}
+                return
+            if w is None:
+                said = held = shown = ""
+                yield {"over": True}
+                continue
             said += w
             if "NOTHING".startswith(said.strip()[:7]):
                 continue
@@ -550,9 +726,11 @@ def respond(sp: Spirit, out: Path, ask: dict):
                     break
                 continue                        # perhaps the same sentence again: wait before it is shown
             yield {"say": held}
+            shown += held
             held = ""
         if held.strip():
             yield {"say": held}
+            shown += held
         if said.strip().startswith("NOTHING") or not said.strip():
             from . import agenda
             days = agenda.find(out, text)
@@ -564,10 +742,19 @@ def respond(sp: Spirit, out: Path, ask: dict):
             yield {"unsure": True}
         elif re.search(r"^(?:when|quand)\b|what date|quelle date|متى|موعد", _flat(text)) and not re.search(r"\d{4}|\d{1,2}[/.\-:h]\d|(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", fold(said)):
             yield {"say": T("\n\nBut no date answers your question on these pages.", "\n\nMais aucune date ne répond à ta question dans ces pages.")}
-        yield {"cited": sorted({int(n) for n in re.findall(r"\[(\d)\]", said) if int(n) <= len(got)})}
+        cited = sorted({int(n) for n in re.findall(r"\[(\d)\]", said) if int(n) <= len(got)})
+        if shown.strip() and cited:
+            talk.learn(out, k, {"say": shown, "cited": cited})
+        yield {"cited": cited}
 
 
-def _do(out, room, wish, here, T):
+def _closed(sp, out, T):
+    l = minds.closed(out, sp)
+    n = ", ".join(x["name"] for x in l)
+    yield {"say": T(f"This needs passages from your books. {n} may learn from what they get, so I send them none unless you allow it.", f"Il me faut des passages de tes livres. {n} peuvent apprendre de ce qu’ils reçoivent ; je ne leur envoie donc rien sans ton accord.", f"أحتاج هنا إلى مقاطع من كتبك. قد تتعلم {n} مما تتلقاه، لذلك لا أرسل إليها شيئا دون إذنك."), "allow": l}
+
+
+def _do(out, room, wish, here, T, ctx=None):
     """What she does herself, or opens where it is done. She changes and sends nothing without the reader's press."""
     from . import aide, remind
     act = wish["act"]
@@ -629,6 +816,16 @@ def _do(out, room, wish, here, T):
     elif act == "template":
         yield {"go": f"templates/{wish['id']}", "say": T("I have a template for that. Your details are already in it.", "J’ai un modèle pour cela. Tes informations y sont déjà.", "عندي قالب لذلك، وبياناتك موجودة فيه.")}
     if act not in ("convert", "share"):
+        return
+    if act == "convert" and ctx and (ctx.get("text") or not here and not wish.get("which") and ctx.get("draft")):       # the text that was just written, as a file
+        from . import drafts
+        i = ctx.get("draft") or drafts.save(out, {"title": ctx.get("title") or "", "text": ctx["text"]})["id"]
+        try:
+            p = drafts.make(room, drafts.load(out, i), wish["to"])
+        except ValueError as e:
+            yield {"say": str(e)}
+            return
+        yield {"say": T(f"It is saved as “{p.name}”, in the folder “My texts”.", f"C’est enregistré sous « {p.name} », dans le dossier « My texts ».", f"حُفظ باسم «{p.name}» في المجلد «My texts»."), "made": p.name}
         return
     got = books(out, room, wish["which"], 3) if wish.get("which") else []
     if got:                                     # named in the wish; otherwise the open book is meant

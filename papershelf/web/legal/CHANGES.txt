@@ -1,5 +1,18 @@
 # What changed
 
+## 2.2.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.2.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### In this version
+- **Several services, no interruption.** When one is full, silent or breaks off, the next one goes on with the same question, and the first one is used again when it opens. Page “Minds for Warqa” shows what was used today, what is left, and until when one is full. A mind on this computer, if there is one, stands behind them all.
+- **The right model for the work.** Small things go to a light model with a large free allowance, real writing to a strong one. The lists no longer show models for speech, pictures or video, and those that cost money stand apart.
+- **You choose what each service sees.** Services that may learn from free use get questions, but no passages of your books, unless you allow it.
+- **She remembers the conversation**, on this computer only: “make it shorter”, “and in French?” work, also after a restart and with another mind. “Forget it” erases it. A question that was answered before is not sent again.
+- **She does tasks.** She writes emails and letters, answers a mail with your words, checks a text on the writing desk, changes, translates, makes a quiz from a book, shows what came lately, changes the language of the app, and does up to three steps in a row: “sum up this course and make it a Word file”. She sends, moves and deletes nothing by herself.
+- **Open as a mail**: a text of the writing desk goes into a new mail of Gmail or of your mail program, and you send it.
+- When no mind can answer, she shows the pages where the answer should stand, and writes a letter as a frame with your words.
+
 ## 2.1.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.1.1-parts1.zip`.

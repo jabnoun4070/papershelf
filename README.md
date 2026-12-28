@@ -176,6 +176,10 @@ On the computer open the spell **From your phone**, press **Show the code** and 
 
 Warqa sleeps on her pillow in a corner. Wake her and ask in English, French or Arabic. She finds and opens books, adds up receipts, makes shelves and takes you to a page without any model. With a small language model (Qwen3.5, downloaded once, or your own Ollama) she also answers from your pages with their numbers, sums up a book, corrects spelling, translates and suggests file names. The model runs on your computer only while she is awake, and leaves the memory after five quiet minutes. When the pages do not hold the answer she says so, and answers whose words are not in the pages are marked. A correction can change the form of a word, but never remove one.
 
+**She does small jobs too.** “Write an email to Ada to say the meeting moved to Monday”, then “make it shorter”; “check this text: …”; “translate this page to French”; “a quiz from the course on pointers”; “sum up this course and make it a Word file”. The common ones are understood by rules, without any model. She writes, and you send: nothing leaves, moves or disappears by itself.
+
+**Several services stand in for each other.** With keys for two or more of them (Gemini, Groq, OpenRouter, Mistral, …) the next one goes on when one is full or silent, and a model on your own computer stands behind them all. Small things go to a light model, real writing to a strong one. For each service you choose whether it may see passages of your books; those that may learn from free use start without. What was said is kept on your computer, so any of them can go on from it.
+
 ### Programs and datasets stay off the shelves
 
 Installed programs, DLLs and system files get no book. The source of an app or a folder of thousands of small files becomes one book, with its README and what it uses; the documents inside keep their own. **Files, Kept whole** lists these folders, and you can open any of them up or leave another folder out.
@@ -550,7 +554,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.1.1`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.2.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

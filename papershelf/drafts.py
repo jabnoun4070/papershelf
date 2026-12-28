@@ -321,7 +321,7 @@ def help_with(spirit, text: str, how: str, lang: str) -> str:
     lang = lang or pen.language(text)
     say = HOW[how].get(lang) or HOW[how].get("*") or HOW[how]["en"]
     more = "" if how == "review" else {"fr": " Garde les signes comme ⟦0⟧. Écris seulement le nouveau texte.", "ar": " حافظ على العلامات مثل ⟦0⟧. اكتب النص الجديد فقط."}.get(lang, " Keep signs like ⟦0⟧. Write only the new text.")
-    got = spirit.whole([{"role": "user", "content": f"{say}{more}\n\n{plain}"}], min(3000, 200 + len(plain) // (2 if lang != "ar" else 1)), heat=.2)
+    got = spirit.whole([{"role": "user", "content": f"{say}{more}\n\n{plain}"}], min(3000, 200 + len(plain) // (2 if lang != "ar" else 1)), heat=.2, books=False)
     got = re.sub(r"^\s*```\w*\n|\n```\s*$", "", got).strip()
     if how != "review" and held and sorted(re.findall(r"⟦\d+⟧", got)) != sorted(re.findall(r"⟦\d+⟧", plain)):
         raise ValueError("A formula or a citation was lost on the way, so this proposal is not shown. Try a shorter piece.")

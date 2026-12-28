@@ -94,7 +94,7 @@ def understand(bare: str, today: dt.date | None = None) -> dict | None:
     when = span(bare, today)
     left = [w for w in (when[2] if when else bare).split() if w not in SMALL]
     core, have = set(left), bool(HAVE.match(bare))
-    if core and core <= MAIL:
+    if core and core <= MAIL and not re.search(r"\b(?:this|that|ce|cet|cette)\b|هذا|هذه", bare):
         return {"act": "go", "to": "mail"}
     if core and core <= BELL:
         return {"act": "go", "to": "reminders"}

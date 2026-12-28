@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, vault
+from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, stage, studio, tray, update, talk, vault, wishes
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -277,7 +277,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self.server.post.about())
         if path == "/api/pen":
             m = self.server.spirit.about()
-            return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
+            return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "box": wishes.gmail(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
         if path == "/api/code":
             s = lab.state(self.out)
             return self._json({**s, "room": lab.ready(), "wheels": lab.wheels(), "size": lab.SIZE, "books": lab.everything(self.out), "pythons": lab.pythons(self.out) if s["own"] else [], "github": "github" in locker.about(self.out), "repos": hubs.state(self.out)["repos"], "mind": bool(self.server.spirit.about()["ready"]), "work": self.server.study.state})
@@ -764,7 +764,21 @@ class Handler(SimpleHTTPRequestHandler):
                 if k not in p or d.get("model") and d["model"] not in (p[k].get("models") or []):
                     raise ValueError("This mind is unknown.")
                 sp.sleep()
-                sp.keep(cloud=k, places={**p, k: {**p[k], **({"model": d["model"]} if d.get("model") else {})}})
+                if "model" in d or "see" in d:
+                    if d.get("see") not in (None, "books", "words", "off"):
+                        raise ValueError("The request could not be read.")
+                    sp.keep(places={**p, k: {**p[k], **({"model": str(d["model"] or "")} if "model" in d else {}), **({"see": d["see"]} if d.get("see") else {})}})
+                else:                           # this one first; the others stand behind it
+                    sp.keep(cloud=k, mine=True, order=[k, *(x for x in sp.settings().get("order") or [] if x != k)])
+            elif do == "switch":
+                sp.keep(switch=bool(d.get("on")))
+            elif do == "again":                 # the reader wants a full one to be tried now
+                minds._forget(sp, str(d.get("place")))
+            elif do == "clear":
+                talk.clear(self.out)
+            elif do == "said":
+                m = talk.load(self.out)
+                return self._json({"rows": m["rows"], "gist": m["gist"]})
             elif do == "unkey":
                 minds.drop(self.out, sp, str(d.get("place")))
             elif do == "wake":
@@ -805,6 +819,8 @@ class Handler(SimpleHTTPRequestHandler):
             traceback.print_exc()
             put({"error": f"She stumbled ({type(e).__name__}). Ask again."})
         put({"end": True})
+        if spirit_ := self.server.spirit:
+            threading.Thread(target=talk.shorten, args=(self.out, spirit_), daemon=True).start()
 
     def _twins(self, step):
         rows = self.server.disk.twins(step)
@@ -1890,6 +1906,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
         return [f for f in [src.get("folder"), *other_folders(out), *disk.personal(), *(srv.disk.state["roots"] if srv.disk.state["on"] else [])] if f]
     srv.hands = moves.Hands(out, allowed)
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)
+    minds.tune(out, srv.spirit)
     srv.phones = phone.Phones(out, watcher, WORK)
     srv.tray = tray.Tray(out)
     srv.post = post.Post(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))), lambda: watcher.folder if watcher else None)

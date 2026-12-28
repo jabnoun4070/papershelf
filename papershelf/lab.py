@@ -515,7 +515,7 @@ def help_with(spirit, how: str, code: str, more: str, lang="en") -> str:
     if how not in ASK:
         raise ValueError("The request could not be read.")
     t = ASK[how].replace("{lang}", {"fr": "French", "ar": "Arabic"}.get(lang, "English")).replace("{code}", code[-7000:]).replace("{more}", more[-2500:])
-    got = spirit.whole([{"role": "user", "content": t}], 1200 if how in ("write", "fix") else 400, heat=.2)
+    got = spirit.whole([{"role": "user", "content": t}], 1200 if how in ("write", "fix") else 400, heat=.2, books=False)
     if how in ("write", "fix"):
         m = re.search(r"```(?:python|py)?[^\n]*\n(.*?)```", got, re.S)
         got = (m[1] if m else got).strip("\n")
