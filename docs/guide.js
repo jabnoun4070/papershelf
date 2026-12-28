@@ -10,6 +10,7 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.07, "wand", "A photographed sheet, written again", "An exam or an exercise sheet comes back as a new, clean page: headings, numbers, choices, formulas, tables and figures in place. “Like the page” is one choice away.", "quick?task=rebuild"],
   [2.06, "wand", "From a photo to a document", "Formulas come typeset, tables have real cells, figures move in one piece, and handwriting is hidden, not deleted. What was hard to read is shown beside the photo.", "quick?task=rebuild"],
   [2.05, "figure", "Figures travel", "Open a figure of a book in FlowCraft as shapes you can change, and put your drawings into texts and exercise sheets. They follow when you change them.", "writing"],
   [2.04, "pen", "Your drawings from FlowCraft", "The diagrams and posters you make there stand on the shelves as books, and open there again with one press.", "together"],

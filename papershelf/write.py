@@ -231,7 +231,7 @@ def html_table(p) -> str:
 
 def html_body(d: Doc, src, close="") -> tuple[str, list]:
     """The text as HTML, and its headings: (level, id, words)."""
-    W, base, out, toc, lists = words(d), least(d), [], [], []
+    W, base, out, toc, lists, said = words(d), least(d), [], [], [], {}
 
     def shut(n=0):
         while len(lists) > n:
@@ -250,7 +250,13 @@ def html_body(d: Doc, src, close="") -> tuple[str, list]:
             else:
                 out.append("</li>")
             own = p["mark"] + " " if p.get("ordered") and tag == "ul" else ""
-            out.append(f"<li>{xml(own)}{html_run(p['runs'])}")
+            at, value = int(re.match(r"\d+", p["mark"])[0]) if tag == "ol" else 0, ""
+            if tag == "ol" and not out[-1].startswith("<ol"):       # 1, 2, 4 on the page stays 1, 2, 4
+                due = said.get(len(lists), 0) + 1
+                at = due if at == 1 else at
+                value = "" if at == due else f' value="{at}"'
+            said[len(lists)] = at
+            out.append(f'<li{value}{" style=" + chr(34) + "list-style:none" + chr(34) if own else ""}>{xml(own)}{html_run(p["runs"])}')
             continue
         shut()
         if k == "head":
@@ -390,6 +396,7 @@ def docx(d: Doc, target: Path, **_) -> list:
     rels, media, body, lost = [], {}, [], []
     rtl = d.lang == "ar"
     base, W = least(d), words(d)
+    count = 0
     nums: list[tuple] = []                      # each numbered list starts again at 1
 
     def link(kind, to, out=False):
@@ -470,11 +477,18 @@ def docx(d: Doc, target: Path, **_) -> list:
         elif k == "item":
             o, deep = bool(p.get("ordered") and re.fullmatch(r"\d+[.)]", p.get("mark", ""))), min(8, p.get("depth", 0))
             start = int(re.match(r"\d+", p["mark"])[0]) if o else 0
-            if o and not (last and nums and (start > 1 or deep)):
+            if o and not deep:
+                if last and nums and start > 1 and start != count + 1:           # 1, 2, 4 on the page stays 1, 2, 4
+                    nums.append((len(nums) + 2, start))
+                count = count + 1 if last and start == 1 else start
+            if o and not (last and nums and (start > 1 or deep or last.get("mark") == p["mark"])):
                 nums.append((len(nums) + 2, start))
             i = nums[-1][0] if o and nums else 1
-            own = [run(p["mark"] + " ")] if p.get("ordered") and not o else []
-            par(words_(own + p["runs"]), "ListParagraph", f'<w:numPr><w:ilvl w:val="{deep}"/><w:numId w:val="{i}"/></w:numPr>', plain(p["runs"]))
+            if p.get("ordered") and not o:       # its own letter, no bullet
+                par(words_([run(p["mark"])]) + "<w:r><w:tab/></w:r>" + words_(p["runs"]), "ListParagraph", f'<w:tabs><w:tab w:val="left" w:pos="{720 * (deep + 1)}"/></w:tabs><w:ind w:left="{720 * (deep + 1)}" w:hanging="360"/>', plain(p["runs"]))
+                last = p
+                continue
+            par(words_(p["runs"]), "ListParagraph", f'<w:numPr><w:ilvl w:val="{deep}"/><w:numId w:val="{i}"/></w:numPr>', plain(p["runs"]))
         elif p.get("to") or p.get("tight"):
             if rtl and p["runs"] and not arabic.RTL.search(plain(p["runs"])):      # a phone number keeps its order
                 p = {**p, "runs": [{**r, "t": f"\u202a{r['t']}\u202c"} for r in p["runs"]]}

@@ -1253,7 +1253,10 @@ def from_markdown(d: Doc, text: str, find=lambda r: None) -> None:
                 body.append(lines[k].strip())
             r = runs(" ".join(body))
             if r:
-                d.add("item", runs=r, ordered=m[2][0].isdigit(), mark=m[2] if m[2][0].isdigit() else "•", depth=len(m[1].expandtabs(4)) // 2)
+                own = not m[2][0].isdigit() and re.match(r"\(?(?:[a-hA-H]|[ivx]{1,4})[.)]\s+", r[0].get("t") or "") and "b" not in r[0] and re.match(r"(\S+)\s+(.*)", r[0]["t"], re.S)     # "- a) …" keeps its own letter
+                if own:
+                    r = [*([{**r[0], "t": own[2]}] if own[2] else []), *r[1:]]
+                d.add("item", runs=r, ordered=bool(own) or m[2][0].isdigit(), mark=own[1] if own else m[2] if m[2][0].isdigit() else "•", depth=len(m[1].expandtabs(4)) // 2)
         elif l.lstrip().startswith(">"):
             flush()
             body = []

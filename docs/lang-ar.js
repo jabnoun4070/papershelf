@@ -4175,5 +4175,11 @@ Lang.add({
 "Turn a photographed exercise sheet into a Word or LaTeX document": "تحويل ورقة تمارين مصورة إلى مستند Word أو LaTeX",
 "Rebuild the page, then press Open at the writing desk and Make a file.": "أعد بناء الصفحة، ثم اضغط على افتح في مكتب الكتابة ثم إنشاء ملف.",
 "This needs FlowCraft 2.4 or newer. Update it, open it once, then try again.": "يلزم FlowCraft 2.4 أو أحدث. حدّثه وافتحه مرة، ثم أعد المحاولة.",
+"Written again, clean": "مكتوبة من جديد، نظيفة",
+"To correct a word, choose “Like the page”, or go on at the writing desk.": "لتصحيح كلمة، اختر «مثل الصفحة»، أو واصل في مكتب الكتابة.",
+"A photographed sheet, written again": "ورقة مصورة مكتوبة من جديد",
+"An exam or an exercise sheet comes back as a new, clean page: headings, numbers, choices, formulas, tables and figures in place. “Like the page” is one choice away.": "يعود الاختبار أو ورقة التمارين صفحة جديدة نظيفة: العناوين والأرقام والاختيارات والصيغ والجداول والأشكال في أماكنها. ويبقى خيار «مثل الصفحة» متاحا.",
+"Get a clean new sheet from a photographed exam": "الحصول على ورقة جديدة نظيفة من اختبار مصور",
+"Rebuild the page. Under Version, “Written again, clean” sets it new, “Like the page” keeps its look.": "أعد بناء الصفحة. ضمن النسخة، «مكتوبة من جديد، نظيفة» تصفّها من جديد، و«مثل الصفحة» تحافظ على مظهرها.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });

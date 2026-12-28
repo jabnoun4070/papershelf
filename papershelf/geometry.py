@@ -169,6 +169,10 @@ class Figure:
             for names in re.findall(rf"{N}{{4}}", m[1] + m[2]):
                 if len(set(names)) == 4:
                     self.quad(names, kind)
+        for m in re.finditer(rf"\b(carr[eé]|square|rectangle|parall[eé]logramme|parallelogram|losange|rhombus|trap[eèé]ze|trapezoid) ({N}{{4}})\b", t):
+            kind = next(k for w, k in (("carr", "square"), ("squ", "square"), ("rect", "rectangle"), ("par", "parallelogram"), ("los", "rhombus"), ("rho", "rhombus"), ("trap", "trapezoid")) if m[1].lower().startswith(w))
+            if len(set(m[2])) == 4:
+                self.quad(m[2], kind)
         for m in re.finditer(rf"\b({N}) (?:est |is |soit |et )*(?:le |un |the |a )?(?:point )?(?:du |de |d'|of |on |sur )(?:la |le |the )?(?:demi-droite|segment|droite|ray|line|side|c[oô]t[eé])? ?([\[(])({N})({N})([\])])((?: (?:tels? que|such that|with|avec|et) {N}{N}=\S+)?)", t):
             n, a, b, ray = m[1], m[3], m[4], m[2] == "[" and m[5] == ")"
             if n in P or not self.has(a, b):
@@ -187,7 +191,7 @@ class Figure:
                 self.segs[:] = [s for s in self.segs if {s[0], s[1]} != {a, b}]
                 self.seg(a, n)
             self.note(f"{n} on {m[2]}{a}{b}{m[5]}")
-        for m in re.finditer(rf"\b({N}) (?:est |is |soit )?(?:le |the )?(?:milieu|midpoint) (?:du segment |de |of )?\[?({N})({N})\]?", t):
+        for m in re.finditer(rf"\b({N}) (?:est |is |soit )?(?:le |the )?(?:milieu|midpoint) (?:du segment |de (?:la |le )?segment |of (?:the )?segment |de |of )?\[?({N})({N})\]?", t):
             if m[1] not in P and self.has(m[2], m[3]):
                 P[m[1]] = [(P[m[2]][i] + P[m[3]][i]) / 2 for i in (0, 1)]
                 self.note(f"{m[1]}, midpoint of {m[2]}{m[3]}")

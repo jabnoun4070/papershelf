@@ -1,5 +1,30 @@
 # What changed
 
+## 2.7.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.7.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### The sheet, written again
+A photographed exam is no longer only copied with its faults. **Written again, clean** sets it as a new sheet:
+- headings, numbered questions and their letters in line, choices beside each other, tables with straight cells, one typeface made for mathematics (Latin Modern);
+- `y = 2x + 1`, `[AB]`, `ABCD` and `f` in a sentence become typeset mathematics as well;
+- a figure of geometry is drawn new from the words of the exercise, when they describe it, and stands beside the text.
+
+It comes first for a sheet of questions. **Like the page** is one choice away, and comes first for worksheets and posters. At the writing desk, in Word and LaTeX, 1) 2) 4) and a) b) stay as they are on the page.
+
+### Pictures and screenshots
+- **Coloured pictures are cut out whole**, never drawn again line by line.
+- **A screenshot of a phone** loses its bars, and the ends of the pages before and after.
+- Lines of dots to write on, tinted cells, coloured titles and frames are kept.
+
+### Repaired
+- A number alone before a question (“3.”) could be missed, and so could the minus before a fraction.
+- A sentence with a sign in it was sometimes read as one long formula.
+- White words on a dark cell cut the cell in two.
+
+### Not solved
+A page with a picture or a watermark behind its words, very small pictures, and formulas in a hand-drawn poster still need your eye. **Check them beside the photo** helps.
+
 ## 2.6.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.6.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

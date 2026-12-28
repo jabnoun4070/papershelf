@@ -110,13 +110,32 @@ def _formula(page, box, said="", low=False, room=None) -> tuple[str, float]:
             best, mark = (s, sure), good
         if good > .93:
             break
+    if re.fullmatch(r"\\frac\{[^{}]*\}\{[^{}]*\}", best[0]) and _minus(np.asarray(ways[0][0].convert("L"))):
+        best = ("-" + best[0], best[1])
+    if re.search(r"\\begin\b", best[0]) and not re.search(r"\\end\b", best[0]) or abs(best[0].replace("\\{", "").replace("\\}", "").count("{") - best[0].replace("\\{", "").replace("\\}", "").count("}")):
+        w = eyes.words([c])[0]                  # it broke off in the middle: better plain words than a broken formula
+        return "\\text{" + re.sub(r"([{}\\_^$%#&])", " ", w["text"]).strip() + "}", min(.3, w["sure"])
     return best[0], max(0.0, min(best[1], mark + .05))
+
+
+def _minus(g) -> bool:
+    """A minus right before a fraction runs into its line and is not seen: then the line reaches much further to the left than to the right."""
+    m = g < .5 * (float(g.min()) + float(np.percentile(g, 95)))
+    h = len(m)
+    if h < 14:
+        return False
+    line = h // 4 + int(m[h // 4:3 * h // 4].sum(1).argmax())
+    ends = lambda a, b: (lambda x: (x[0], x[-1]) if len(x) else None)(np.flatnonzero(m[max(0, line + int(a * h)):line + int(b * h)].any(0)))
+    up, mid, low = ends(-.36, -.09), ends(-.05, .06), ends(.09, .36)
+    return bool(up and mid and low) and (min(up[0], low[0]) - mid[0]) - (mid[1] - max(up[1], low[1])) > .1 * h
 
 
 def neat(s: str) -> str:
     """The formula as a person would write it."""
     s = tidy(s)
     s = re.sub(r"\\(?:mathbf|mathit|boldsymbol|bm)\s*(?=\{)", "", s)
+    s = re.sub(r"\\(?:bar|overline)\s*(?=\\frac)", "-", s)
+    s = re.sub(r"^\s*[\^_]\s*\{?\s*([-+=])\s*\}?\s*$", r"\1", s)
     s = re.sub(r"\\stackrel\s*\{?\s*\\wedge\s*\}?", r"\\hat", s)
     s = re.sub(r"\\operatorname\*?\s*\{\s*([a-z ]+?)\s*\}", lambda m: "\\" + m[1].replace(" ", "") + " " if m[1].replace(" ", "") in ("cos", "sin", "tan", "lim", "ln", "log", "exp", "max", "min") else m[0], s)
     s = re.sub(r"\\(quad|qquad|cdot|times|hat|cos|sin|tan|lim|ln|log|exp)(?=[A-Zf-gx-z0-9])", r"\\\1 ", s)
@@ -391,12 +410,15 @@ def rows_of(seen: dict) -> dict:
                 out.append(b[1])
                 forms += [{"box": [int(v) for v in b[2]], "sure": .95, "end": re.sub(r"^\$[^$]*\$", "", b[1]), "said": True}] if b[0] == "k" else []
                 continue
-            box = _grow(inky, b[2], int(max(0, top - .35 * tall)), int(min(H, low + .35 * tall)))
+            alike = [m for m in maths if m[2] > b[2][0] and m[0] < b[2][2] and m[3] - m[1] > .7 * (b[2][3] - b[2][1])]            # the formula of the next line is another one
+            box = _grow(inky, b[2], int(max(0, top - .35 * tall, *[m[3] for m in alike if m[3] < b[2][1] + .3 * tall])), int(min(H, low + .35 * tall, *[m[1] for m in alike if m[1] > b[2][3] - .3 * tall])))
             f, sure = _formula(clean, box, b[1], box[3] - box[1] < 1.7 * tall, b[4] if len(b) > 4 else None)
             end = b[3] if len(b) > 3 else ""
             two = re.fullmatch(r"([A-Z]{2}) ?[.·] ?([A-Z]{2})[.,;]?", b[1])
             if two and re.search("overline|overrightarrow|vec", f):
                 f = rf"\overrightarrow{{{two[1]}}}\cdot\overrightarrow{{{two[2]}}}"
+            if m := re.search(r"\\mathrm\{\s*(in|and|or|is|et|ou|est|the|for|pour|sur|si|if|where|avec|with)\s*\}$", f):       # the word after it is no part of it
+                f, end = f[:m.start()].strip(), f" {m[1]}" + end
             if "'" not in b[1] and "’" not in b[1]:
                 f = re.sub(r"\)\s*\^\{?\\prime\}?$", ")", f)
             if m := re.search(r"(?:\\[,;: ]|\s)*\[?\?\]?$", f):       # a question mark is no sign of the formula
@@ -528,7 +550,7 @@ def _shapes(page, I, lines, known, tall, dark) -> tuple[list, list]:
     for b in big:
         if not _paper(page, b):
             continue
-        q, own = list(b), [ln for ln in lines if ln not in words and _touch(ln.box, b, 1.1 * tall)]
+        q, own = list(b), [ln for ln in lines if ln not in words and not re.fullmatch(r"\(?(?:[a-hA-H]|\d{1,2})[.)]", ln.t.strip()) and _touch(ln.box, b, 1.1 * tall)]
         wall = [max([ln.box[2] for ln in words if ln.box[2] <= b[0] + tall and ln.box[1] < b[3] and ln.box[3] > b[1]], default=0), min([ln.box[0] for ln in words if ln.box[0] >= b[2] - tall and ln.box[1] < b[3] and ln.box[3] > b[1]], default=W)]
         for i in range(1, n):                   # letters that were not read, and points
             x, y, w, h, ar = [int(v) for v in st[i]]

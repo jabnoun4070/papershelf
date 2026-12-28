@@ -146,6 +146,10 @@ An exercise sheet comes back as a document: formulas are typeset inside their se
 
 **Clean text, one column** gives the same words as a plain document: whole paragraphs in reading order, words cut at the end of a line joined again, pictures with their captions, boxes and lists. **Copy the text** puts it on the clipboard for Word or a message.
 
+**Written again, clean** goes one step further. A sheet of questions is set as a new page: headings, numbers and letters in line, choices beside each other, formulas typeset, and a figure of geometry drawn new from the words of the exercise. It comes first for exams; **Like the page** comes first for worksheets with pictures. Screenshots of a phone lose their bars by themselves.
+
+![Left: a photo of an invented exam. Right: the same exam written again as a clean sheet](assets/written-again.png)
+
 **Pictures without their background.** A logo, a stamp or a signature on plain paper gets a transparent background by itself. For any other picture press it and choose **Clean the background**, then take away more or less. The photo can always be put back.
 
 ### Screenshots of exercises become a sheet
@@ -560,7 +564,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.6.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.7.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 

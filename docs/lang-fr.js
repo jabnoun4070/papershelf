@@ -4175,5 +4175,11 @@ Lang.add({
 "Turn a photographed exercise sheet into a Word or LaTeX document": "Transformer une feuille d’exercices photographiée en document Word ou LaTeX",
 "Rebuild the page, then press Open at the writing desk and Make a file.": "Refaites la page, puis appuyez sur Ouvrir au bureau d’écriture et Faire un fichier.",
 "This needs FlowCraft 2.4 or newer. Update it, open it once, then try again.": "Il faut FlowCraft 2.4 ou plus récent. Mettez-le à jour, ouvrez-le une fois, puis réessayez.",
+"Written again, clean": "Réécrit, propre",
+"To correct a word, choose “Like the page”, or go on at the writing desk.": "Pour corriger un mot, choisissez « Comme la page », ou continuez au bureau d’écriture.",
+"A photographed sheet, written again": "Une feuille photographiée, réécrite",
+"An exam or an exercise sheet comes back as a new, clean page: headings, numbers, choices, formulas, tables and figures in place. “Like the page” is one choice away.": "Un devoir ou une feuille d’exercices revient en page neuve et propre : titres, numéros, choix, formules, tableaux et figures à leur place. « Comme la page » reste à un choix de là.",
+"Get a clean new sheet from a photographed exam": "Obtenir une feuille neuve à partir d’un devoir photographié",
+"Rebuild the page. Under Version, “Written again, clean” sets it new, “Like the page” keeps its look.": "Refaites la page. Sous Version, « Réécrit, propre » la compose à neuf, « Comme la page » garde son aspect.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

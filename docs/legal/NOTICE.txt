@@ -10,6 +10,7 @@ The code of Papershelf is under the [MIT licence](LICENSE), copyright 2026 Jihed
 | [KaTeX](https://katex.org) | MIT | `papershelf/web/vendor/katex/LICENSE` |
 | Fonts Alegreya, Amiri, Familjen Grotesk, Literata | SIL Open Font License 1.1 | `papershelf/web/fonts` |
 | Fonts Newsreader, Tinos, Caladea, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat | SIL Open Font License 1.1 | `papershelf/web/types` |
+| Font Latin Modern | GUST Font License (based on LPPL 1.3c) | `papershelf/web/types/LICENSE-latin-modern.txt` |
 | Fonts DejaVu Sans and Mono | Bitstream Vera and Arev licence | `papershelf/fonts/LICENSE-DejaVu.txt` |
 | Word lists from [Open Multilingual Wordnet](https://omwn.org) | CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF), Princeton WordNet licence | `papershelf/words/LICENSE.txt` |
 | Root certificates of Mozilla, from [certifi](https://github.com/certifi/python-certifi) | MPL 2.0 | `papershelf/certs/LICENSE.txt` |

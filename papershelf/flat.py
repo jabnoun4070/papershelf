@@ -7,6 +7,33 @@ from PIL import Image, ImageOps
 from . import eyes
 
 
+def screen(im: Image.Image) -> Image.Image:
+    """The page alone, out of the screenshot of a phone: without its bars, and without the ends of the pages before and after it."""
+    im = ImageOps.exif_transpose(im).convert("RGB")
+    W, H = im.size
+    if H < 1.75 * W or W < 400:
+        return im
+    a, e = np.asarray(im).astype(np.int16), max(6, int(.012 * W))
+    side = np.stack([np.median(a[:, 2:e], axis=1), np.median(a[:, -e:-2], axis=1)], 1)        # the colour at the left and at the right of each row
+    paper = np.median(side[int(.25 * H):int(.75 * H)].reshape(-1, 3), axis=0)
+    page = np.abs(side - paper).max((1, 2)) <= 6
+    if page[:int(.03 * H)].mean() > .5:         # no bar at the top: a long page, not a screen
+        return im
+    runs, y, gap = [], 0, int(.012 * H)
+    gone = np.abs(side - paper).max(2).min(1) > 6                              # both sides have another colour: not the page
+    while y < H:
+        if gone[y]:
+            y += 1
+            continue
+        z = y
+        while z < H and not gone[z:z + gap].all():
+            z += 1
+        runs.append((y, z))
+        y = z + 1
+    y0, y1 = max(runs, key=lambda r: r[1] - r[0], default=(0, H))
+    return im.crop((0, y0, W, y1)) if y1 - y0 > .3 * H else im
+
+
 def upright(im: Image.Image) -> tuple[Image.Image, list]:
     """The picture turned so that its lines can be read, with the lines found in it."""
     import cv2

@@ -62,8 +62,8 @@ function text(i) {
 function draw(i) {
   if (i.type === "text") return text(i);
   if (i.type === "image") return s("image", {x: i.x, y: i.y, width: i.w, height: i.h, preserveAspectRatio: "none", href: i.src});
-  if (i.type === "table") return i.cells.map(([a, b, c, d]) => s("rect", {x: i.x + i.xs[b], y: i.y + i.ys[a], width: i.xs[d] - i.xs[b], height: i.ys[c] - i.ys[a], fill: i.fill || "none", stroke: i.stroke, "stroke-width": i.sw}));
-  if (i.type === "line") return s("line", {x1: i.x0, y1: i.y0, x2: i.x1, y2: i.y1, stroke: i.stroke, "stroke-width": i.sw});
+  if (i.type === "table") return i.cells.map(([a, b, c, d], n) => s("rect", {x: i.x + i.xs[b], y: i.y + i.ys[a], width: i.xs[d] - i.xs[b], height: i.ys[c] - i.ys[a], fill: i.tints?.[n] || i.fill || "none", stroke: i.stroke, "stroke-width": i.sw}));
+  if (i.type === "line") return s("line", {x1: i.x0, y1: i.y0, x2: i.x1, y2: i.y1, stroke: i.stroke, "stroke-width": i.sw, "stroke-dasharray": i.dots ? `0 ${+(i.sw * 2.1).toFixed(2)}` : null, "stroke-linecap": i.dots ? "round" : null});
   if (i.type === "path") return s("path", {d: i.d, fill: i.fill, "fill-rule": "evenodd", transform: i.dx || i.dy || i.k ? `translate(${i.dx || 0} ${i.dy || 0})` : null});
   return s("path", {d: round(i), fill: i.fill || "none", stroke: i.stroke || null, "stroke-width": i.stroke ? i.sw || 1 : null});
 }
@@ -83,6 +83,7 @@ function order(m) {
 }
 /* A clean version: the same words in one column, whole paragraphs, without the lines and columns of the paper. */
 function clean(pages, keep = true) {
+  if (window.Rewrite && pages.some(m => m.sheet)) return window.Rewrite.make(pages, keep);
   const art = h("article", {class: "cleanp"}), notes = [], small = []; let last = null;
   for (const m of pages) {
     const frames = m.items.filter(i => !i.layer && i.type === "rect" || i.type === "path" && !i.layer && !["figure", "formula"].includes(i.kind) && i.box && i.box[2] - i.box[0] > 40 && i.box[3] - i.box[1] > 30).map(i => ({i, b: box(i)})), dots = m.items.filter(i => i.type === "path" && !i.layer && i.box && i.box[2] - i.box[0] < 12 && i.box[3] - i.box[1] < 12), marks = m.items.filter(i => by(i) === "mark" && seen(i, keep)), under = m.items.filter(i => by(i) === "line" && seen(i, keep)).map(i => ({b: box(i)}));
@@ -113,18 +114,26 @@ function clean(pages, keep = true) {
 function put(e, w, more) {
   let before = more ? e.textContent : "";
   if (more && /\p{L}-$/u.test(before) && /^\p{Ll}/u.test(w[0]?.t || "")) { let n = e; while (n.lastChild) n = n.lastChild; n.data = n.data.replace(/-$/, ""); } else if (more) e.append(" ");
-  let node = null, look_ = ""; w.forEach((q, n) => { if (q.f != null) { node = null; const x = h("span", {class: "m", dir: "ltr", "data-tex": q.f}); if (big(q.f) && !(q.r.h && q.r.h[0] + q.r.h[1] < 1.5 * (em(q.f).up + em(q.f).down) * 10 && w.length > 1 && !/\\(lim|begin)/.test(q.f))) x.append(katex("\\displaystyle " + q.f)); else x.append(katex(q.f)); e.append(x); if (n < w.length - 1 && !/^[.,;:)?!]/.test(w[n + 1].t)) e.append(" "); return; } const cut = q.end && n < w.length - 1 && /\p{L}-$/u.test(q.t) && /^\p{Ll}/u.test(w[n + 1].t), gap = n < w.length - 1 && !(cut || q.end && /\p{L}-$/u.test(q.t)), key = z => `${z.b || 0}${z.i || 0}${z.u || 0}${z.k}`, k = key(q), same = gap && key(w[n + 1]) === k, t = (cut ? q.t.slice(0, -1) : q.t) + (same ? " " : ""); const rest = () => gap && !same && (e.append(" "), node = null); if (node && k === look_) { node.data += t; return void rest(); } node = document.createTextNode(t); look_ = k; let x = node; if (q.b && !/^H\d$/.test(e.tagName)) x = h("b", {}, x); if (q.i) x = h("i", {}, x); if (q.u) x = h("u", {}, x); if (q.k) x = h("mark", {style: {background: q.k}}, x); e.append(x); rest(); });
+  let node = null, look_ = "", skip = -1; w.forEach((q, n) => { if (n === skip) return; if (q.f != null) { node = null; const x = h("span", {class: "m", dir: "ltr", "data-tex": q.f}); if (big(q.f) && !(q.r.h && q.r.h[0] + q.r.h[1] < 1.5 * (em(q.f).up + em(q.f).down) * 10 && w.length > 1 && !/\\(lim|begin)/.test(q.f))) x.append(katex("\\displaystyle " + q.f)); else x.append(katex(q.f)); const stop = w[n + 1]?.t; if (w[n + 1]?.f == null && /^[.,;:)?!]+$/.test(stop || "")) { e.append(h("span", {class: "nb"}, x, stop)); skip = n + 1; if (n + 2 < w.length) e.append(" "); return; } e.append(x); if (n < w.length - 1 && !/^[.,;:)?!]/.test(stop)) e.append(" "); return; } const cut = q.end && n < w.length - 1 && /\p{L}-$/u.test(q.t) && /^\p{Ll}/u.test(w[n + 1].t), gap = n < w.length - 1 && !(cut || q.end && /\p{L}-$/u.test(q.t)), key = z => `${z.b || 0}${z.i || 0}${z.u || 0}${z.k}`, k = key(q), same = gap && key(w[n + 1]) === k, t = (cut ? q.t.slice(0, -1) : q.t) + (same ? " " : ""); const rest = () => gap && !same && (e.append(" "), node = null); if (node && k === look_) { node.data += t; return void rest(); } node = document.createTextNode(t); look_ = k; let x = node; if (q.b && !/^H\d$/.test(e.tagName)) x = h("b", {}, x); if (q.i) x = h("i", {}, x); if (q.u) x = h("u", {}, x); if (q.k) x = h("mark", {style: {background: q.k}}, x); e.append(x); rest(); });
 }
 /* The clean version in the signs of the writing desk. name(id) gives the name of a figure. */
 function markdown(art, name) {
   const inl = n => [...n.childNodes].map(c => { if (c.nodeType === 3) return c.data.replace(/([*_`$\\#|])/g, "\\$1"); if (c.dataset?.tex != null) return `$${c.dataset.tex.replace(/\s*\n\s*/g, " ")}$`; const t = inl(c); return !t.trim() ? t : c.nodeName === "B" ? `**${t.trim()}**` : c.nodeName === "I" ? `*${t.trim()}*` : t; }).join(""), out = [];
+  /* A page that was written again: labels, choices, lines to write on. */
+  const said = e => { const L = [...e.children].filter(q => q.className === "lb").map(q => q.textContent).join(" "), x = e.querySelector(":scope>.tx"); return x ? [L, inl(x).trim()].filter(Boolean).join(" ") : inl(e).trim(); };
+  const item = (e, deep) => { const x = said(e); if (/^\d+[.)] /.test(x)) return x; if (/^• /.test(x)) return "   ".repeat(deep) + "- " + x.slice(2); if (/^[a-z]{1,4}[.)] /i.test(x)) return "   ".repeat(deep) + "- " + x; const l = e.querySelector(".lb")?.textContent; return l ? `**${l}** ${inl(e.querySelector(".tx")).trim()}` : x; };
+  const put = (x, list) => { const p = out[out.length - 1], num = /^\d/.test(x); if (list && p?.list) { p.x += "\n" + x; p.num ||= num; } else out.push({x, list, num}); }, under = () => out[out.length - 1]?.num ? 1 : 0;
   const walk = e => { for (const c of e.children) { const t = c.nodeName;
+    if (c.classList.contains("it")) { const l = !c.classList.contains("l0"); put(item(c, c.classList.contains("l1") || c.classList.contains("after") ? 0 : under()), l); continue; }
+    if (c.classList.contains("ch")) { const deep = under(); [...c.children].filter(q => q.children.length).sort((a, b) => a.dataset.label.localeCompare(b.dataset.label, "en", {numeric: true})).forEach(q => put(item(q, deep), true)); continue; }
+    if (c.classList.contains("wr")) { out.push("…".repeat(40)); continue; }
+    if (t === "DIV") { walk(c); continue; }
     if (t === "H1") out.push("# " + inl(c).trim()); else if (t === "H2") out.push("## " + inl(c).trim());
     else if (t === "P") { const x = c.childNodes.length === 1 && c.firstChild.dataset?.tex; out.push(x ? `$$\n${x}\n$$` : inl(c).trim().replace(/^(\d+)([.)])\s/, "$1\\$2 ")); }
     else if (t === "UL") out.push([...c.children].map(l => "- " + inl(l).trim()).join("\n"));
-    else if (t === "TABLE") { const g = []; [...c.querySelectorAll("tr")].forEach((r, y) => { g[y] ||= []; let x = 0; for (const d of r.children) { while (g[y][x] != null) x++; const v = [...d.children].map(q => inl(q).trim()).filter(Boolean).join(" / "); for (let a = 0; a < d.rowSpan; a++) for (let b = 0; b < d.colSpan; b++) (g[y + a] ||= [])[x + b] = a || b ? "" : v; x += d.colSpan; } }); const n = Math.max(...g.map(r => r.length)), row = r => "| " + Array.from({length: n}, (_, k) => r[k] || " ").join(" | ") + " |"; out.push([row(g[0]), "|" + " --- |".repeat(n), ...g.slice(1).map(row)].join("\n")); }
+    else if (t === "TABLE") { const g = []; [...c.querySelectorAll("tr")].forEach((r, y) => { g[y] ||= []; let x = 0; for (const d of r.children) { while (g[y][x] != null) x++; const v = (d.children.length && ![...d.childNodes].some(q => q.nodeType === 3 && q.data.trim()) && [...d.children].every(q => /^(DIV|P)$/.test(q.nodeName)) ? [...d.children].map(said) : [inl(d).trim()]).filter(Boolean).join(" / "); for (let a = 0; a < d.rowSpan; a++) for (let b = 0; b < d.colSpan; b++) (g[y + a] ||= [])[x + b] = a || b ? "" : v; x += d.colSpan; } }); const n = Math.max(...g.map(r => r.length)), row = r => "| " + Array.from({length: n}, (_, k) => r[k] || " ").join(" | ") + " |"; out.push([row(g[0]), "|" + " --- |".repeat(n), ...g.slice(1).map(row)].join("\n")); }
     else if (t === "FIGURE") { const q = c.querySelector("figcaption"); out.push(`![${q ? q.textContent.replace(/[\[\]]/g, " ").trim() : ""}](${name(c.dataset.id)})`); } else if (["ASIDE", "FOOTER", "SECTION"].includes(t)) walk(c); } };
-  walk(art); return out.filter(Boolean).join("\n\n") + "\n";
+  walk(art); return out.map(q => q.x ?? q).filter(Boolean).join("\n\n") + "\n";
 }
 /* New words in a text: broken into lines again, in the same place and with the same steps. */
 function flow(i, runs) {
@@ -199,7 +208,7 @@ function key(k) {
   return h("article", {class: "sheetp plain keyp", dir: lang === "ar" ? "rtl" : "ltr", lang, style: {fontFamily: `'${L.font}', Amiri, sans-serif`, fontSize: L.size + "pt"}}, h("header", {class: "hp"}, h("h1", {}, [H.title, W.key].filter(Boolean).join(" : ")), h("p", {}, [H.subject, H.klass, H.year].filter(Boolean).join("   |   "))),
     k.versions.map(v => h("section", {class: "kv"}, v.name && h("h2", {class: "kn"}, `${W.version} ${v.name}`), v.items.map((e, n) => h("section", {class: "ex"}, h("h2", {}, h("u", {}, `${e.word || W.word} ${L.renumber !== false ? n + 1 : e.n || n + 1}`), " :", v.name && v.name !== "A" && e.src !== n && h("span", {class: "pts"}, ` (${W.was.replace("%s", e.src + 1)})`)), String(e.answer || "").trim() ? String(e.answer).split("\n").filter(t => t.trim()).map(para) : h("p", {class: "gone"}, W.none))))));
 }
-window.Paper = {key, page, order, clean, by, seen, sheet, flow, box, move, maths, total, points, FAMILY, wide, fonts, katex, fitted, words, em, swap, markdown, hold};
+window.Paper = {key, page, order, clean, by, seen, sheet, flow, box, move, maths, total, points, FAMILY, wide, fonts, katex, fitted, words, em, swap, markdown, hold, pieces: words, put, view: (own, b) => s("svg", {viewBox: `${b[0]} ${b[1]} ${b[2] - b[0]} ${b[3] - b[1]}`}, own.map(q => s("g", {}, draw(q))))};
 
 /* ---------- printing ---------- */
 if (window.DATA) (async () => {

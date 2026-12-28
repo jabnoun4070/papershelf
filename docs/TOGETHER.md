@@ -84,8 +84,8 @@ When `does` holds `page`, the file may be a page that Papershelf built again fro
 Everything is in points from the top left. `items` are, in the words of Papershelf's `remake.py`:
 
 - `text`: `font`, `size`, `align`, `colour`, `lines` with `x`, `y` (the base line), `w`, `runs`, `at` (for each word: left, space between letters, right). A run is words, `{"t", "b", "i", "u"}`, or a formula, `{"f": LaTeX, "w", "h": [up, down], "d": the printed outline}`.
-- `table`: `xs`, `ys` (its lines, from its corner), `cells` as `[row, column, row after, column after]`. The words are texts of their own with the same `g` and their `cell`.
-- `path` (`d`, `fill`, `kind: "figure"`), `line`, `rect`, `mark`, `image`. Things with the same `g` belong together.
+- `table`: `xs`, `ys` (its lines, from its corner), `cells` as `[row, column, row after, column after]`. The words are texts of their own with the same `g` and their `cell`. `tints` (since 2.7.0) gives a cell its colour, or null.
+- `path` (`d`, `fill`, `kind: "figure"`), `line`, `rect`, `mark`, `image`. Things with the same `g` belong together. Since 2.7.0 a `line` with `dots` is one to write on, and a `path` with `back` lies under everything else.
 - `layer: "notes"` with `by` = `mark`, `line` or `hand` was added to the paper by a reader. What `show` says no to is there but hidden.
 
 FlowCraft makes equations, tables, words and shapes of it. A kind it does not know is left out; a formula it cannot set keeps its printed outline.
@@ -113,3 +113,4 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 | 2.1.0, 2.2.0 | 2.4.0 | 1 |
 | 2.3.0 | 2.5.0 | 2 |
 | 2.4.0 | 2.6.0 | 2 |
+| 2.4.1 | 2.7.0 | 2 |

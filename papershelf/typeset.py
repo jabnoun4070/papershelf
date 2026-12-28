@@ -46,7 +46,7 @@ def tables(I, lines, size, taken=()) -> tuple[list[dict], np.ndarray]:
             continue
         net = (lab[y:y + h, x:x + w] == i).astype(np.uint8)
         # what is not long is a letter that touches the line
-        long = cv2.morphologyEx(net, cv2.MORPH_OPEN, np.ones((1, max(9, int(1.3 * size))), np.uint8)) | cv2.morphologyEx(net, cv2.MORPH_OPEN, np.ones((max(9, int(.9 * size)), 1), np.uint8))
+        long = cv2.morphologyEx(net, cv2.MORPH_OPEN, np.ones((1, max(9, int(1.3 * size))), np.uint8)) | cv2.morphologyEx(net, cv2.MORPH_OPEN, np.ones((max(9, int(1.5 * size)), 1), np.uint8))
         # a line that the paper bends is short in every straight piece: long and thin pieces of what is left belong to the net
         k, rest, rs, _ = cv2.connectedComponentsWithStats(net & (1 - cv2.dilate(long, np.ones((3, 3), np.uint8))))
         for j in range(1, k):
@@ -91,6 +91,24 @@ def tables(I, lines, size, taken=()) -> tuple[list[dict], np.ndarray]:
                     used[r, q] = 1
         if not good or len(used) < .8 * (len(xs) - 1) * (len(ys) - 1):
             continue
+        # white words on a dark cell can look like a line across it: the part that is left over belongs to the cell under it, or above
+        for c in cells:
+            while c["r0"] and all((c["r0"] - 1, q) not in used for q in range(c["c0"], c["c1"])):
+                c["r0"] -= 1
+                used.update({(c["r0"], q): 1 for q in range(c["c0"], c["c1"])})
+                c["box"][1] = ys[c["r0"]]
+                c["top"] = np.minimum(c["top"], ys[c["r0"]])
+        for c in cells:
+            while c["r1"] < len(ys) - 1 and all((c["r1"], q) not in used for q in range(c["c0"], c["c1"])):
+                used.update({(c["r1"], q): 1 for q in range(c["c0"], c["c1"])})
+                c["r1"] += 1
+                c["box"][3] = ys[c["r1"]]
+                c["low"] = np.maximum(c["low"], ys[c["r1"]])
+        for r in reversed(range(1, len(ys) - 1)):
+            if not any(r in (c["r0"], c["r1"]) for c in cells):
+                del ys[r]
+                for c in cells:
+                    c["r0"], c["r1"] = c["r0"] - (c["r0"] > r), c["r1"] - (c["r1"] > r)
         end = min(c["box"][3] for c in cells if c["r1"] == len(ys) - 1)     # nothing under the table is covered
         rows = [np.median([c["box"][3] - c["box"][1] for c in cells if c["r0"] == r and c["r1"] == r + 1] or [ys[r + 1] - ys[r]]) for r in range(len(ys) - 1)]
         for r in reversed(range(len(rows))):
