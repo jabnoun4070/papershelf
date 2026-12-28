@@ -45,6 +45,7 @@ CAPS = re.compile(r"(?<![\w$\\'’-])([A-Z])(?![\w'’.-])")
 def letters(items) -> None:
     """In a text with formulas, "f", "[AB]" and "ABCD" are set as mathematics too. The words themselves are not changed."""
     _dots(items)
+    _frame(items)
     _join(items)
     formulas = " ".join(r["f"] for _, ln in _lines(items) for r in ln["runs"] if "f" in r)
     if formulas.count("{") + formulas.count("=") < 3:
@@ -106,6 +107,18 @@ def letters(items) -> None:
         if not changed:
             continue
         _put(ln, out)
+
+
+def _frame(items) -> None:
+    """The third name of a frame (O, I, J) is a J: on poor paper it is read as D, 3 or ]."""
+    for _, ln in _lines(items):
+        if not re.search(r"rep[eè]re|frame", _said(ln)):
+            continue
+        for k, r in enumerate(ln["runs"]):
+            if "t" in r:
+                r["t"] = re.sub(r"(\([oO], ?I, ?)[D3\]](?=\))", r"\1J", r["t"])
+            elif k and re.search(r"\([oO], ?I, ?$", ln["runs"][k - 1].get("t") or ""):
+                r["f"] = re.sub(r"^[D3\]](?=\)?$)", "J", r["f"])
 
 
 def _dots(items) -> None:

@@ -94,6 +94,12 @@ def test_a_speck_over_a_letter_and_a_real_derivative():
     assert a["runs"][0]["f"].strip() == "A\\times B" and b["runs"][1]["f"] == "\\dot{x}"
 
 
+def test_the_names_of_a_frame():
+    a, b = line(T("dans un repère (o, I, D)")), line(T("le point (o, I, D)"))
+    sense._frame([text(a), text(b)])
+    assert a["runs"][0]["t"].endswith("(o, I, J)") and b["runs"][0]["t"].endswith("(o, I, D)")
+
+
 def test_a_word_is_no_formula():
     a = line(T("weeks"), F("\\operatorname{since}"), T("he came"))
     sense._dots([text(a)])
