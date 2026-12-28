@@ -126,12 +126,17 @@ def _sum(p: Path, how="sha512") -> bytes:
     return h.digest()
 
 
+def runtime() -> list[str]:
+    """What runs a model, with the part of Windows it needs when Windows does not have it."""
+    lack = sys.platform == "win32" and not (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "msvcp140.dll").is_file()
+    return ["onnxruntime", *(["msvc-runtime"] if lack else [])]
+
+
 def fetch(step) -> str:
     folder, total, done = home(), sum(n for n, _ in PARTS.values()), 0
     folder.mkdir(parents=True, exist_ok=True)
     step(0, total // 1_000_000)
-    runtime = sys.platform == "win32" and not (Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "msvcp140.dll").is_file()
-    add("onnxruntime", "opencv-python-headless", *(["msvc-runtime"] if runtime else []), only=("onnxruntime", "cv2"))
+    add(*runtime(), "opencv-python-headless", only=("onnxruntime", "cv2"))
     if there():
         return "The eyes are ready."
     for name, (size, sha) in PARTS.items():

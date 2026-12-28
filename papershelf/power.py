@@ -219,6 +219,39 @@ def humble() -> None:
         pass
 
 
+def humble_thread() -> None:
+    """Only this one line of work steps back."""
+    try:
+        if sys.platform == "win32":
+            import ctypes
+            k = ctypes.windll.kernel32
+            k.GetCurrentThread.restype = ctypes.c_void_p
+            k.SetThreadPriority.argtypes = [ctypes.c_void_p, ctypes.c_int]
+            k.SetThreadPriority(k.GetCurrentThread(), -1)
+    except (OSError, AttributeError):
+        pass
+
+
+TOUCH = [time.time()]           # the last time somebody asked the library for something
+
+
+def idle() -> float:
+    """Seconds since somebody touched the computer. Where the system does not tell, since somebody used the library."""
+    mine = time.time() - TOUCH[0]
+    if sys.platform == "win32":
+        try:
+            import ctypes
+
+            class Last(ctypes.Structure):
+                _fields_ = [("size", ctypes.c_uint), ("at", ctypes.c_uint)]
+            v = Last(ctypes.sizeof(Last), 0)
+            if ctypes.windll.user32.GetLastInputInfo(ctypes.byref(v)):
+                return ((ctypes.windll.kernel32.GetTickCount() - v.at) & 0xFFFFFFFF) / 1000
+        except (OSError, AttributeError):
+            pass
+    return mine
+
+
 def _born(side: int) -> None:
     humble()
     from . import library, ocr      # noqa: F401  (loaded now, so the first file does not wait)

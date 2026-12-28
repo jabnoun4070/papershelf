@@ -634,6 +634,8 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
                     by_file[f]["subject"] = max(set(top), key=top.count)
         ties += together.ties(by_file, lambda f: Path(source) / f)
         odd = write_facts(out, papers, entries, spare, db)
+    from . import sight
+    sight.settle(out, papers)
     db.extra({m["id"]: {k: m[k] for k in DECIDED if m.get(k)} for m in papers})
     papers.sort(key=lambda m: fold(m["title"]))
     lib = {"app": __version__, "name": settings["name"] or source.name, "now": {a: b for a, b in follow.recent(out).items() if b in {m["id"] for m in papers}}, "built": datetime.now(timezone.utc).isoformat(timespec="seconds"),

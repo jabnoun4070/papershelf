@@ -1,5 +1,26 @@
 # What changed
 
+## 2.8.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.8.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
+
+### Eyes for pictures
+Papershelf can now look at the figures in your documents and at the photos that stand alone. Everything happens on your computer; no picture is sent anywhere, also when a service with your own key answers for Warqa. It is optional and comes in three steps:
+- **The words.** A caption often says what a figure is. This needs no download.
+- **The glance** (SigLIP 2, 382 MB). Every picture is seen once: a chart, a circuit, a triangle, a map, a photo? The Figures page gets a choice of kinds, a search in your own words, and “Those that look alike”. A file that had no subject may get one from its pictures. No file is moved.
+- **The description** (the eyes of Warqa's own mind, 205 to 672 MB). One sentence and up to three details, made from the picture, its caption and the words read on it. The search finds them. You can correct them, and your words stay.
+
+**MiniCPM-V 4.6** can describe instead, if you prefer it (1.6 GB).
+
+### It proves itself first
+**Eyes for pictures** has a test with sixteen pictures whose answers are known. Descriptions are written without your asking only when the test on your computer went well, one picture takes less than 40 seconds, and you switched it on. Then it works while the computer rests, plugged in, and stops when you come back.
+
+### What is held back
+A number that was not read on the picture is left out of the description. People are not named, unless their name is written there. Identity papers and private files are not described.
+
+### Good to know
+A small model can be wrong, so every description says who wrote it. Do not take the values of a chart from it: open the figure and read them there. These models were not run while this version was made; the test shows how good they are on your computer.
+
 ## 2.7.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.7.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.

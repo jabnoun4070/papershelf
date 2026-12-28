@@ -64,10 +64,15 @@ class Closed(ValueError):
     """No mind may do this: the services get no books, and none lives here."""
 
 
+class Later(ValueError):
+    """Not now: the reader needs her. The same can be asked again in a moment."""
+
+
 class Spirit:
     def __init__(self, out: Path):
         self.out, self.lock, self.talk = Path(out), threading.RLock(), threading.Lock()
         self.proc, self.port, self.key, self.used, self.state = None, 0, "", 0.0, "asleep"
+        self.eye, self.looking = "", False      # her eyes are open only while she looks at a picture
         self.file, self.by = home() / "spirit.json", None       # by: who answered last
         atexit.register(self.sleep)
 
@@ -162,8 +167,10 @@ class Spirit:
         self.mind(mid).unlink(missing_ok=True)
 
     # ---------- waking and sleeping ----------
-    def wake(self, near=False) -> dict:
-        c = self.near() if near else self.choice()
+    def wake(self, near=False, seer=None) -> dict:
+        """seer: the model that looks at a picture, with its eyes. It may be another one than her mind."""
+        c = {"how": "own", "file": str(seer["file"]), "name": seer["name"]} if seer else self.near() if near else self.choice()
+        eye = str(seer["eye"]) if seer else ""
         if not c:
             raise ValueError("She has no mind yet. Choose one first.")
         with self.lock:
@@ -171,17 +178,17 @@ class Spirit:
             if c["how"] in ("ollama", "key"):
                 self.state = "awake"
                 return c
-            if self.proc and self.proc.poll() is None and self.file_now == c["file"]:
+            if self.proc and self.proc.poll() is None and self.file_now == c["file"] and (not eye or self.eye == eye):
                 return c
             self.sleep()
             self.state = "waking"
             with socket.socket() as s:
                 s.bind(("127.0.0.1", 0))
                 self.port = s.getsockname()[1]
-            self.key, self.file_now = secrets.token_hex(16), c["file"]
+            self.key, self.file_now, self.eye = secrets.token_hex(16), c["file"], eye
             threads = power.plan()["mind"]["threads"]       # the rest of the computer stays quick
             exe = self.server()
-            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(threads), "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}']
+            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(threads), "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}', *(["--mmproj", eye, "--image-max-tokens", "640"] if eye else [])]
             more = {"creationflags": 0x08000000 | 0x00004000} if sys.platform == "win32" else {}
             log = open(home() / "engine.log", "wb")
             try:
@@ -263,6 +270,9 @@ class Spirit:
                 raise Closed("Your services may not see your books, and there is no mind on this computer.")
             if last:
                 raise ValueError(f"All your services are full or silent now. {last}" if len({c['place'] for c in far}) > 1 else str(last))
+        if self.looking:                        # who asks her something does not wait for a picture
+            self.looking = False
+            self.sleep()
         c = self.wake(near=True)
         with self.talk:
             self.used, self.by = time.monotonic(), {"name": c["name"], "far": False}
@@ -298,6 +308,41 @@ class Spirit:
                 raise ValueError("She lost the thread. Ask again with fewer words.") from e
             except (OSError, ValueError) as e:
                 raise ValueError("She fell asleep in the middle of the sentence. Ask again.") from e
+
+    def see(self, seer: dict, messages, shape, halt=lambda: False) -> str:
+        """The answer of a model that looks at a picture. It gives way as soon as the reader needs her."""
+        if self.talk.locked():
+            raise Later("Warqa is answering. Try again in a moment.")
+        self.wake(seer=seer)
+        port, key, self.looking, got = self.port, self.key, True, []
+        body = {"messages": messages, "stream": True, "max_tokens": 260, "temperature": 0, "response_format": {"type": "json_schema", "json_schema": {"name": "a", "strict": True, "schema": shape}}}
+        over = threading.Event()
+
+        def guard():                            # the reader came back: the work is dropped at once
+            while not over.wait(.5):
+                self.used = time.monotonic()    # looking at a picture takes a while before the first word
+                if halt() and self.looking:
+                    self.looking = False
+                    self.sleep()
+                    return
+        threading.Thread(target=guard, daemon=True).start()
+        try:
+            with LOCAL.open(urllib.request.Request(f"http://127.0.0.1:{port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {key}"}), timeout=420) as r:
+                for line in r:
+                    line = line.strip()
+                    if line.startswith(b"data:") and line[5:].strip() != b"[DONE]":
+                        got.append("".join((x.get("delta") or {}).get("content") or "" for x in json.loads(line[5:]).get("choices") or []))
+                    self.used = time.monotonic()
+        except urllib.error.HTTPError as e:
+            raise ValueError("The model could not look at this picture.") from e
+        except (OSError, ValueError) as e:
+            if not self.looking:
+                raise Later("It was interrupted. It goes on later.") from e
+            raise ValueError("The model stopped in the middle. The computer may have too little free memory.") from e
+        finally:
+            over.set()
+            self.looking = False
+        return "".join(got)
 
     def whole(self, *a, **k) -> str:
         got = []

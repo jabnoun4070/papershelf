@@ -96,6 +96,7 @@ class Watcher:
         self.state = {"version": 1, "busy": False, "done": 0, "total": 0, "file": "", "error": ""}
         self.wake, self.stop = threading.Event(), threading.Event()
         self.seen, self.moved, self.agreed = None, False, False
+        self.fresh = False                      # something was learnt about the files: the shelves are worked out again
         self.plugged, self.again = plugins.mark(self.out), {}
 
     def folders(self, more: list) -> None:
@@ -248,8 +249,8 @@ class Watcher:
             now = self._look()
             last, cost = time.monotonic(), time.monotonic() - start
             # Wait until a file stops growing: it may still be downloading.
-            if now is not None and now == before and (now != self.seen or self.plugged != plugins.mark(self.out)):
-                if self._changed(now):
+            if now is not None and now == before and (self.fresh or now != self.seen or self.plugged != plugins.mark(self.out)):
+                if self._changed(now) or self.fresh:
                     if self._fewer(now):
                         before = now
                         self.wake.wait(20)
@@ -266,6 +267,7 @@ class Watcher:
                         self.wake.clear()
                         continue
                     self.plugged = plugins.mark(self.out)
+                    self.fresh = False
                     self._build()
                     power.now = False
                 self.seen, self.state["fewer"], self.agreed = now, None, False

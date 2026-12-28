@@ -10,11 +10,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, eyes, hubs, lab, locker, minds, ocr, pen, post, spirit, together, vault
+from . import __version__, eyes, hubs, lab, locker, minds, ocr, pen, post, sight, spirit, together, vault
 
 LOCK = threading.RLock()
 USES = ("study", "research", "office", "mail", "code", "photos")
-NEED = {"photos": {"study", "photos"}, "mind": {"study", "research", "office"}, "pen": {"study", "research", "office"}, "room": {"code"}}      # what each use wants
+NEED = {"photos": {"study", "photos"}, "mind": {"study", "research", "office"}, "pen": {"study", "research", "office"}, "room": {"code"}, "glance": {"photos"}, "sight": set(), "mini": set()}      # what each use wants
 TABS = {"research": {"research"}, "mail": {"mail"}, "code": {"code"}}
 MB = 1_000_000
 
@@ -40,6 +40,8 @@ def _mind(d: dict) -> dict:
 
 def _part(i: str, d: dict, sp) -> tuple[str, int]:
     """(ok, get, old or no; how much there is to fetch). Old: it was here, and the new version of the program wants another one."""
+    if i in ("glance", "sight", "mini"):
+        return sight.part(i, sp)
     if i == "photos":
         s = eyes.state()
         old = eyes.home().is_dir() and any(eyes.home().glob("*.onnx"))
@@ -61,7 +63,9 @@ def _part(i: str, d: dict, sp) -> tuple[str, int]:
 
 
 def _bring(i: str, d: dict, sp, step) -> None:
-    if i == "photos":
+    if i in ("glance", "sight", "mini"):
+        sight.bring(i, sp, step)
+    elif i == "photos":
         eyes.fetch(step)
     elif i == "mind":
         have = next((m["id"] for m in spirit.MINDS if sp.mind(m["id"]).is_file()), None)
@@ -203,10 +207,11 @@ def rows(srv, out) -> list[dict]:
     folder = Path(src.get("folder") or "")
     add("folder", "folder", "Your folder", str(folder) if src.get("folder") else "", "ok" if src.get("folder") and folder.is_dir() else "bad", "files?see=folders", "Choose folders", say="" if src.get("folder") and folder.is_dir() else "This folder was not found. Is its disk connected?")
     for i, icon, name, why in (("photos", "camera", "Reading photos and formulas", "Photos of pages become text, tables and formulas you can change."), ("mind", "lamp", "Warqa's mind", "She answers from your pages, sums up, corrects and translates."),
+                               ("glance", "eye", "A glance at your pictures", "Optional. Figures and photos are sorted by what they show, and found by it."), ("sight", "figure", "Pictures in words", "Optional. One sentence about a picture, written here on this computer."),
                                ("pen", "pen", "The checkers for writing", "Mistakes in English, French and Arabic, with what is right."), ("room", "code", "The closed room for code", "Code you do not know runs in it, without internet and without your files.")):
         st, size = _part(i, d, sp)
         said = get.said.get(i)
-        k = {"part": True, "wanted": bool(NEED[i] & uses) if uses else i != "room"}
+        k = {"part": True, "wanted": bool(NEED[i] & uses) if uses else i not in ("room", "glance", "sight")}
         if i == "mind":
             k["minds"] = [{"id": m["id"], "size": m["size"], "say": m["say"], "advised": m["id"] == spirit.advised(), "fits": spirit.memory() >= m["needs"]} for m in spirit.MINDS]
             c = sp.choice()
@@ -218,7 +223,7 @@ def rows(srv, out) -> list[dict]:
                     said = p
         if i in get.wants() and st != "ok":
             st = "busy" if get.now == i else "wait"
-        add(i, icon, name, why, st, {"mind": "minds", "pen": "writing", "room": "code", "photos": "quick?task=rebuild"}[i], "", size, said[1] if said and not said[0] else "", **k)
+        add(i, icon, name, why, st, {"mind": "minds", "pen": "writing", "room": "code", "photos": "quick?task=rebuild", "glance": "pictures", "sight": "pictures"}[i], "", size, said[1] if said and not said[0] else "", **k)
     if not ocr.program():
         add("scans", "search", "Reading scans", "The text of scanned pages.", "bad", say="Tesseract is missing. The installer for Windows brings it; elsewhere, install the package tesseract-ocr.")
     boxes = post.state(out)["accounts"]

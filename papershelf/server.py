@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes
+from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -259,6 +259,8 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/places":
             room = spells.Room(self.out)
             return self._json({"tidy": keeper.tidy_place(room), "disks": keeper.disks(), "health": read_json(self.out / "health.json", None)})
+        if path == "/api/sight":
+            return self._json(sight.about(self.server, self.out, "pics" in ask))
         if path == "/api/power":
             return self._json(power.about())
         if path == "/api/care":
@@ -1802,6 +1804,7 @@ class Handler(SimpleHTTPRequestHandler):
             self.close_connection = True
 
     def do_POST(self):
+        power.TOUCH[0] = time.time()
         if not self._own():
             self._hear()
             return self._send(403, b"{}")
@@ -1831,7 +1834,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -1885,6 +1888,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._research(d)
             if self.path == "/api/look":
                 return self._look(d)
+            if self.path == "/api/sight":
+                try:
+                    got = sight.do(self.server, self.out, d)
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
+                return self._json({**(sight.about(self.server, self.out) if not got else {}), **got})
             if self.path == "/api/power":
                 return self._power(d)
             if self.path == "/api/show":
@@ -1959,6 +1968,31 @@ def _brought(watcher, fn, *a):
     return say
 
 
+def _looks(out, srv, watcher):
+    """What the worker for the pictures asks and tells: the books, whether the library is at work, and what is new."""
+    kept = [0, []]
+
+    def papers():
+        f = out / "data" / "library.js"
+        if kept[0] != (at := f.stat().st_mtime_ns):
+            raw = f.read_text(encoding="utf-8")
+            kept[:] = at, json.loads(raw[raw.index("=") + 1:-1])["papers"]
+        return kept[1]
+
+    def busy():
+        return bool(watcher and watcher.state["busy"] or WORK.state.get("busy") or srv.study.state.get("busy") or srv.getter.now)
+
+    def told(pids):
+        user, said = read_json(out / "user.json", {}), fixes.spoken(out)
+        with Index(out) as ix:
+            for i in pids or said:
+                ix.again(i, user.get(i, {}), said.get(i, ""))
+        if watcher and not pids and sight.settle(out, [dict(m) for m in papers()]):
+            watcher.fresh = True
+            watcher.wake.set()
+    return papers, busy, told
+
+
 def _mail_files(out, folder, ids, step):
     """Attachments the reader asked for. A closed door becomes a sentence for the page."""
     try:
@@ -1995,6 +2029,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.post = post.Post(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))), lambda: watcher.folder if watcher else None)
     srv.lab = lab.Lab(out)
     srv.getter = ready.Getter(out, srv.spirit)
+    srv.looker = sight.Looker(out, srv.spirit, *_looks(out, srv, watcher))
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

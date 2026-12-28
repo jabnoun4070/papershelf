@@ -1,0 +1,139 @@
+[
+ {
+  "file": "01.webp",
+  "kinds": [
+   "bar",
+   "spread"
+  ],
+  "facts": [
+   "vente|sale",
+   "miroir|mirror"
+  ],
+  "words": "Ventes de miroirs (en milliers de dinars) · 30 · 25 · 20 · 15 · 10 · 5 · 0 · Jan · Fév · Mar · Avr · Mai"
+ },
+ {
+  "file": "02.webp",
+  "kinds": [
+   "line",
+   "curve",
+   "scatter"
+  ]
+ },
+ {
+  "file": "03.webp",
+  "kinds": [
+   "pie"
+  ]
+ },
+ {
+  "file": "08.webp",
+  "kinds": [
+   "matrix",
+   "table"
+  ]
+ },
+ {
+  "file": "09.webp",
+  "kinds": [
+   "curve",
+   "line"
+  ]
+ },
+ {
+  "file": "11.webp",
+  "kinds": [
+   "geometry"
+  ],
+  "facts": [
+   "triangle",
+   "right|rectangle|90"
+  ],
+  "words": "C · 3 · B · A · 4"
+ },
+ {
+  "file": "14.webp",
+  "kinds": [
+   "circuit"
+  ],
+  "facts": [
+   "circuit",
+   "resist"
+  ],
+  "words": "R1 · 12 · V · R2"
+ },
+ {
+  "file": "18.webp",
+  "kinds": [
+   "automaton",
+   "graph",
+   "flow"
+  ],
+  "facts": [
+   "automat|state|transition|graph|diagram",
+   "q0|q1|q2|three|3"
+  ],
+  "words": "b · qo · a · q2 · a · b · q1"
+ },
+ {
+  "file": "22.webp",
+  "kinds": [
+   "graph",
+   "automaton"
+  ]
+ },
+ {
+  "file": "23.webp",
+  "kinds": [
+   "flow"
+  ]
+ },
+ {
+  "file": "25.webp",
+  "kinds": [
+   "model",
+   "flow",
+   "table"
+  ]
+ },
+ {
+  "file": "28.webp",
+  "kinds": [
+   "table"
+  ]
+ },
+ {
+  "file": "31.webp",
+  "kinds": [
+   "paper",
+   "table",
+   "text"
+  ]
+ },
+ {
+  "file": "35.webp",
+  "kinds": [
+   "hand"
+  ]
+ },
+ {
+  "file": "44.webp",
+  "kinds": [
+   "photo"
+  ],
+  "facts": [
+   "cat"
+  ],
+  "words": ""
+ },
+ {
+  "file": "45.webp",
+  "kinds": [
+   "photo"
+  ],
+  "facts": [
+   "coffee|cup",
+   "spoon|table|saucer|wood"
+  ],
+  "words": ""
+ }
+]

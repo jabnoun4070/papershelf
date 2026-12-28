@@ -87,6 +87,9 @@ def spoken(out: Path) -> dict:
     all_ = {pid: " ".join(str(v) for f in own.values() for v in (f.get("caption"), f.get("text"), f.get("latex")) if v)[:20_000] for pid, own in load(out).items()}
     for pid, own in read_json(Path(out) / "said.json", {}).items():     # what the eyes read on a photo
         all_[pid] = (all_.get(pid, "") + " " + " ".join(own.values()))[:60_000].strip()
+    from . import sight
+    for pid, t in sight.said(out).items():      # what the pictures show
+        all_[pid] = (all_.get(pid, "") + " " + t[:20_000]).strip()
     return all_
 
 

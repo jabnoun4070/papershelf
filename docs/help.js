@@ -9,6 +9,8 @@ const ALL = [
     ["Find a file whose name I forgot", "Warqa asks you a few questions and narrows it down.", "recall", 1],
     ["Find any file of this computer by its name", "Files, then Find.", "files?see=find", 1],
     ["See my files as pictures, or look inside without opening", "On Documents and Files, choose a view at the right. Rest the mouse on a file to look inside.", ""],
+    ["Find a picture by what it shows", "Open “Inside them”, then Figures, and say it in your words: the circuit with two resistors.", "figures", 1],
+    ["Get a sentence about a figure or a photo", "Press “Describe it” under the picture. “Eyes for pictures” shows what is needed and how much is done.", "pictures", 1],
     ["See all figures, tables and equations of my files", "“Inside them” collects them from every document.", "figures"],
     ["Ask a question and get the answer from my own files", "Wake Warqa and ask. She shows the pages she used.", "ask:", 1]]],
   ["Make and change", [

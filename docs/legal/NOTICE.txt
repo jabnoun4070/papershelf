@@ -44,6 +44,8 @@ Every part in this repository is open source or in the public domain. (Versions 
 
 The licence texts are in the folder of the program, beside each package. `OTHER LICENSES.txt` there also names the libraries inside Tesseract.
 
+The sixteen pictures of the test for the eyes were drawn for Papershelf. Two are photos in the public domain (CC0) from [scikit-image](https://scikit-image.org): a cat and a cup of coffee.
+
 ## Downloaded only when you ask
 
 | Part | Licence |
@@ -52,7 +54,10 @@ The licence texts are in the folder of the program, beside each package. `OTHER 
 | [Pix2Text MFR](https://github.com/breezedeus/Pix2Text) | MIT |
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
-| [Qwen3.5](https://huggingface.co/Qwen) | Apache 2.0 |
+| [Qwen3.5](https://huggingface.co/Qwen), also its eyes for pictures | Apache 2.0 |
+| [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) by Google, in the [ONNX form](https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX) | Apache 2.0 |
+| [SentencePiece](https://github.com/google/sentencepiece) | Apache 2.0 |
+| [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) by OpenBMB, only if you choose it | Apache 2.0 |
 | [Pyodide](https://pyodide.org), the closed room | MPL 2.0 |
 | [Python](https://www.python.org), inside it | Python Software Foundation licence |
 | [NumPy](https://numpy.org), [pandas](https://pandas.pydata.org) and other packages for it | BSD, MIT and others; each package holds its licence |

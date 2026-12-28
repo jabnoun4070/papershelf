@@ -190,6 +190,12 @@ Warqa sleeps on her pillow in a corner. Wake her and ask in English, French or A
 
 **Several services stand in for each other.** With keys for two or more of them (Gemini, Groq, OpenRouter, Mistral, …) the next one goes on when one is full or silent, and a model on your own computer stands behind them all. Small things go to a light model, real writing to a strong one. For each service you choose whether it may see passages of your books; those that may learn from free use start without. What was said is kept on your computer, so any of them can go on from it.
 
+### Eyes for pictures
+
+Figures in documents, and photos that stand alone, are sorted by what they show: charts, circuits, automata, geometry, maps, photos. Say “the circuit with two resistors” to find one, see which look alike, or ask for a sentence about it. The sentence joins the search.
+
+It is optional, and as light as it can be: the caption first, then a glance of a part of a second (SigLIP 2, 382 MB), and only where you want it a description by Warqa's own mind with eyes, or by MiniCPM-V 4.6. A test with sixteen known pictures shows how right and how quick it is on your computer. Only after a good test may descriptions be written while the computer rests. Numbers that were not read on a picture are left out, people are not named, and no picture leaves the computer. A small model can be wrong: read the values of a chart in the chart.
+
 ### Programs and datasets stay off the shelves
 
 Installed programs, DLLs and system files get no book. The source of an app or a folder of thousands of small files becomes one book, with its README and what it uses; the documents inside keep their own. **Files, Kept whole** lists these folders, and you can open any of them up or leave another folder out.
@@ -564,7 +570,7 @@ pip install -e ".[dev]"
 pytest
 ```
 
-`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.7.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
+`python tools/installer.py` makes the installer. It needs uv, NSIS and 7-Zip, and works on Windows and Linux. Beside it stands the small update, `Papershelf-Update-VERSION-partsN.zip`; `--update-only` makes that one alone. Publish a release with a tag such as `v2.8.0`: GitHub then makes both on Windows, installs and opens the result once to try it, and adds the files to the release, where the Update button finds them. Raise `ENGINE` in `papershelf/__init__.py` when Python, a package or Tesseract changes: the small update is then refused, and the installer is offered.
 
 Map data: country shapes from [Natural Earth](https://www.naturalearthdata.com/) (public domain) through world-atlas, city names from [GeoNames](https://www.geonames.org/) (CC BY 4.0).
 
@@ -579,7 +585,7 @@ Included parts keep their own licences:
 - Word lists made from [Open Multilingual Wordnet](https://omwn.org): CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF) and the Princeton licence, see `papershelf/words/LICENSE.txt`
 - [KaTeX](https://katex.org): MIT, see `papershelf/web/vendor/katex`
 - Fonts for rebuilt pages and sheets (Newsreader, Tinos, Caladea, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat): SIL Open Font License, see `papershelf/web/types`
-- Not included, and downloaded only when you ask: [PP-DocLayoutV3 and PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0) and [Pix2Text MFR](https://github.com/breezedeus/Pix2Text) (MIT) for photographs and formulas; [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and [Qwen3.5](https://huggingface.co/Qwen) (Apache 2.0) for the spirit. Each file is checked by its fingerprint
+- Not included, and downloaded only when you ask: [PP-DocLayoutV3 and PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0) and [Pix2Text MFR](https://github.com/breezedeus/Pix2Text) (MIT) for photographs and formulas; [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and [Qwen3.5](https://huggingface.co/Qwen) (Apache 2.0) for the spirit; [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) (Apache 2.0) and, if you choose it, [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) (Apache 2.0) for pictures. Each file is checked by its fingerprint
 - Fonts Alegreya, Literata and Familjen Grotesk: SIL Open Font License, see `papershelf/web/fonts`
 
 Made by [Jihed Jabnoun](https://github.com/jabnoun4070).

@@ -34,6 +34,7 @@ Only for the things in this list, and only after you ask for them:
 | Look for a new version, or switch that on | GitHub | that someone asked, with your internet address |
 | Download the eyes (for photos) | the npm registry | the same |
 | Download the mind of the spirit | GitHub and Hugging Face | the same |
+| Download the eyes for pictures | Hugging Face, PyPI and GitHub | the same. The pictures themselves are never sent |
 | Complete the details of a paper | arXiv, Crossref | the number of the paper |
 | Look for papers, or follow a subject | Crossref, arXiv, DBLP, OpenAlex: the ones you tick | the words you typed, or the name of the person |
 | Check references | Crossref, DataCite, arXiv, OpenAlex | the text of each reference, its title and number |
