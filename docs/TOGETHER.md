@@ -16,7 +16,7 @@ Each program writes a small card when it starts, and reads the card of the other
 FlowCraft's card:
 
 ```json
-{"program": "flowcraft", "version": "2.3.0", "together": 2, "does": ["figure", "code"], "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
+{"program": "flowcraft", "version": "2.4.0", "together": 2, "does": ["figure", "code", "page"], "start": ["pythonw.exe", "FlowCraft.pyw"], "projects": "C:\\Users\\…\\Documents\\FlowCraft", "plugin": "…\\papershelf_plugin.py"}
 ```
 
 Papershelf's card:
@@ -75,9 +75,24 @@ start <file.pdf or picture> --page 3 --box 72.0,90.5,410.0,320.0 --title "Name" 
 
 `--box` is x0,y0,x1,y1 from the top left of the page as it is shown, in points (in a picture: pixels). When `does` holds `code`, a program file opens under "Make a diagram"; it is read, never run.
 
+When `does` holds `page`, the file may be a page that Papershelf built again from a photo, `<library>/together/page-<book id>-<page>.json`. It has to begin with `{"papershelf": "page"`:
+
+```json
+{"papershelf": "page", "together": 2, "page": {"w": 595, "h": 842, "paper": "#ffffff", "items": []}, "show": {"mark": true, "line": true, "hand": false}}
+```
+
+Everything is in points from the top left. `items` are, in the words of Papershelf's `remake.py`:
+
+- `text`: `font`, `size`, `align`, `colour`, `lines` with `x`, `y` (the base line), `w`, `runs`, `at` (for each word: left, space between letters, right). A run is words, `{"t", "b", "i", "u"}`, or a formula, `{"f": LaTeX, "w", "h": [up, down], "d": the printed outline}`.
+- `table`: `xs`, `ys` (its lines, from its corner), `cells` as `[row, column, row after, column after]`. The words are texts of their own with the same `g` and their `cell`.
+- `path` (`d`, `fill`, `kind: "figure"`), `line`, `rect`, `mark`, `image`. Things with the same `g` belong together.
+- `layer: "notes"` with `by` = `mark`, `line` or `hand` was added to the paper by a reader. What `show` says no to is there but hidden.
+
+FlowCraft makes equations, tables, words and shapes of it. A kind it does not know is left out; a formula it cannot set keeps its printed outline.
+
 ## 6. A drawing inside a text of Papershelf
 
-A text names the figure and does not hold it: `![Caption](flowcraft:<project id>)`. A figure of a book is `![Caption](book:<book id>/<page>/<x0,y0,x1,y1>)`. Exercise sheets keep the picture and the name.
+A text names the figure and does not hold it: `![Caption](flowcraft:<project id>)`. A figure of a book is `![Caption](book:<book id>/<page>/<x0,y0,x1,y1>)`, a figure of a page that was built again is `![Caption](page:<book id>/<page>/<item id>)`. Exercise sheets keep the picture and the name.
 
 - Papershelf reads the picture from the project file (`preview`) each time it is needed, so a change in FlowCraft shows by itself.
 - The ids that are used stand in `<library>/together/uses.json`: `{"together": 2, "projects": ["<id>"]}`. For these FlowCraft also keeps `projects/.flowcraft-more/figures/<id>.png` after each change: up to 3600 pixels, true size in pHYs, and `updated_at` of the state it shows in the tEXt field `flowcraft`. It counts only when that is the `updated_at` of the project.
@@ -97,3 +112,4 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 |---|---|---|
 | 2.1.0, 2.2.0 | 2.4.0 | 1 |
 | 2.3.0 | 2.5.0 | 2 |
+| 2.4.0 | 2.6.0 | 2 |
