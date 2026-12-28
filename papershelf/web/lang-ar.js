@@ -4359,5 +4359,16 @@ Lang.add({
 "In FlowCraft:": "في FlowCraft:",
 "A guide, and answers to “How do I …”": "دليل، وأجوبة عن «كيف …»",
 "Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.": "في المساعدة ملف PDF فيه صفحة لكل ما يمكنك فعله. ويمكنك أيضا أن تسأل ورقة كيف يُفعل شيء: تجيبك وتأخذك إليه.",
+"{} invitations for different people. Look for yours.": "{} دعوات لأشخاص مختلفين. ابحث عن دعوتك.",
+"An invitation for you, on page {}. Shall I mark its dates?": "دعوة لك في الصفحة {}. هل أسجل تواريخها؟",
+"An invitation, on page {}. Shall I mark its dates?": "دعوة في الصفحة {}. هل أسجل تواريخها؟",
+"An invitation for you: “{}”.": "دعوة لك: «{}».",
+"An invitation: “{}”.": "دعوة: «{}».",
+"“{}” holds {} invitations for different people.": "«{}» فيه {} دعوات لأشخاص مختلفين.",
+"Your name was not read in them. Look for yours.": "لم يُقرأ اسمك فيها. ابحث عن دعوتك.",
+"Tell me your name under “What she knows about you”, and I find yours.": "أخبرني باسمك تحت «ما تعرفه عنك» وسأجد دعوتك.",
+"{} dates, the first on {}, page {}. Shall I mark them?": "{} تواريخ، أولها {}، الصفحة {}. هل أسجلها؟",
+"On {}, page {}. Shall I mark it?": "يوم {}، الصفحة {}. هل أسجله؟",
+"An invitation came": "وصلت دعوة",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });

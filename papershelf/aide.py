@@ -181,7 +181,7 @@ def brief(out, on_disk=False) -> dict:
         n = remind._away(e["from"], today)
         rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": ("Today" if n == 0 else "Tomorrow" if n == 1 else f"In {n} days") + (f", {e['time']}" if e.get("time") else "") + f": {e['say'][:90]}", "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
     for x in agenda.waiting(out, c["facts"], {p["id"]: p for p in c["papers"]})[:2]:
-        rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": f"“{x['title'][:80]}” is a calendar with {x['n']} dates.", "why": "Shall I mark them in your calendar? You choose which ones.", "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
+        rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": agenda.told(x)[0], "why": agenda.told(x)[1], "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
     rows += _mail(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:

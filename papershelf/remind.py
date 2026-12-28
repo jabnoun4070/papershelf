@@ -198,7 +198,8 @@ def due(out, now: dt.datetime | None = None) -> list[dict]:
             new = next((w for w in agenda.waiting(out, _script(out, "facts.js").get("of") or {}, papers) if f"agenda-{w['book']}" not in d["told"]), None)
             if new:
                 d["told"][f"agenda-{new['book']}"], change = today, True
-                rows.append({"title": "This file is a calendar", "text": f"{new['title'][:90]}: {new['n']} dates. Shall I mark them?", "go": f"calendar/from/{new['book']}", "kind": "calendar"})
+                own = new.get("letter")
+                rows.append({"title": "An invitation came" if own else "This file is a calendar", "text": (f"“{own['about'][:90]}”, {'/'.join(str(int(x)) for x in own['from'].split('-')[::-1])}{f', +{own[chr(110)] - 1}' if own['n'] > 1 else ''}" if own.get("about") else f"{new['title'][:90]} ({own['others']})") if own else f"{new['title'][:90]}: {new['n']} dates. Shall I mark them?", "go": f"calendar/from/{new['book']}", "kind": "calendar"})
         if s["days"] and not quiet:             # the calendar: in the evening before, and in the morning of the day
             from . import agenda
             for part, day, word in (("eve", (now.date() + dt.timedelta(1)).isoformat(), "Tomorrow") if now.hour >= 17 else ("morning", today, "Today"),):
@@ -323,8 +324,8 @@ def _rest(raw, cut) -> str:
 
 
 # ---------- the watch ----------
-SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "Tomorrow in your calendar": "Demain dans votre calendrier", "Today in your calendar": "Aujourd’hui dans votre calendrier", "This file is a calendar": "Ce fichier est un calendrier", ": {} dates. Shall I mark them?": " : {} dates. Je les note ?", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel.", "A mail account needs a new key": "Un compte mail a besoin d’une nouvelle clé"},
-        "ar": {"A date in your files": "تاريخ في ملفاتك", "Tomorrow in your calendar": "غدا في تقويمك", "Today in your calendar": "اليوم في تقويمك", "This file is a calendar": "هذا الملف رزنامة", ": {} dates. Shall I mark them?": ": {} موعدًا. هل أسجّلها؟", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", "This is how a reminder looks.": "هكذا يبدو التذكير.", "A mail account needs a new key": "حساب بريد يحتاج إلى مفتاح جديد"}}
+SAID = {"fr": {"A date in your files": "Une date dans vos fichiers", "Tomorrow in your calendar": "Demain dans votre calendrier", "Today in your calendar": "Aujourd’hui dans votre calendrier", "This file is a calendar": "Ce fichier est un calendrier", "An invitation came": "Une invitation est arrivée", ": {} dates. Shall I mark them?": " : {} dates. Je les note ?", "While Papershelf was closed: ": "Pendant que Papershelf était fermé : ", ": today": " : aujourd’hui", ": tomorrow": " : demain", ": in {} days": " : dans {} jours", ", and {} more": ", et {} autres", "This is how a reminder looks.": "Voici à quoi ressemble un rappel.", "A mail account needs a new key": "Un compte mail a besoin d’une nouvelle clé"},
+        "ar": {"A date in your files": "تاريخ في ملفاتك", "Tomorrow in your calendar": "غدا في تقويمك", "Today in your calendar": "اليوم في تقويمك", "This file is a calendar": "هذا الملف رزنامة", "An invitation came": "وصلت دعوة", ": {} dates. Shall I mark them?": ": {} موعدًا. هل أسجّلها؟", "While Papershelf was closed: ": "عندما كان Papershelf مغلقا: ", ": today": ": اليوم", ": tomorrow": ": غدا", ": in {} days": ": بعد {} يوم", "This is how a reminder looks.": "هكذا يبدو التذكير.", "A mail account needs a new key": "حساب بريد يحتاج إلى مفتاح جديد"}}
 
 
 def tongue(out) -> str:

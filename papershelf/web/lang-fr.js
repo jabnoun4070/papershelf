@@ -4359,5 +4359,16 @@ Lang.add({
 "In FlowCraft:": "Dans FlowCraft :",
 "A guide, and answers to “How do I …”": "Un guide, et des réponses à « Comment … »",
 "Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.": "L’aide a un PDF avec une page pour chaque chose possible. Vous pouvez aussi demander à Warqa comment faire : elle répond et vous y emmène.",
+"{} invitations for different people. Look for yours.": "{} invitations pour des personnes différentes. Cherchez la vôtre.",
+"An invitation for you, on page {}. Shall I mark its dates?": "Une invitation pour vous, page {}. Je note ses dates ?",
+"An invitation, on page {}. Shall I mark its dates?": "Une invitation, page {}. Je note ses dates ?",
+"An invitation for you: “{}”.": "Une invitation pour vous : « {} ».",
+"An invitation: “{}”.": "Une invitation : « {} ».",
+"“{}” holds {} invitations for different people.": "« {} » contient {} invitations pour des personnes différentes.",
+"Your name was not read in them. Look for yours.": "Votre nom n’y a pas été lu. Cherchez la vôtre.",
+"Tell me your name under “What she knows about you”, and I find yours.": "Donnez-moi votre nom sous « Ce qu’elle sait de vous », et je trouve la vôtre.",
+"{} dates, the first on {}, page {}. Shall I mark them?": "{} dates, la première le {}, page {}. Je les note ?",
+"On {}, page {}. Shall I mark it?": "Le {}, page {}. Je le note ?",
+"An invitation came": "Une invitation est arrivée",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

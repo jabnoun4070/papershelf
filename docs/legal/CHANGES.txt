@@ -1,5 +1,14 @@
 # What changed
 
+## 2.10.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.10.1-parts1.zip`.
+
+**Invitations.** Until now Warqa proposed dates only from calendars and lists. A letter with one or two dates said nothing. Now an invitation or a convocation, in French, English or Arabic, also as a scan, is told to you with its days, hours and place.
+- **One file with a letter for each person:** she finds yours by your name, also when you write it in Latin letters and the file has it in Arabic, and names the page.
+- Files that are already on the shelves are looked at again by themselves, without reading them anew.
+- She needs your name for this: it stands under *What she knows about you*.
+
 ## 2.10.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.10.0-parts1.zip`. **New here?** Download `Papershelf-Setup.exe`.
