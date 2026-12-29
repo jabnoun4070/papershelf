@@ -1,5 +1,15 @@
 # What changed
 
+## 2.12.3
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.3-parts1.zip`.
+
+**Rebuild this page: nothing false, nothing lost**
+- **Arabic stays exactly as in the scan.** Its reader knows no Arabic yet. It left words out, wrote Latin letters over signatures, and put the texts of a calendar beside the wrong dates. If you rebuilt an Arabic page before, rebuild it again.
+- **A photo keeps all it shows.** Some tall photos were taken for a screenshot, and their lower part was cut away.
+- **A line that was seen but could not be set stays in its place as a picture,** and the page says how many there are.
+- **A diagram stays one sharp picture,** taken as it lies in the PDF, with the button **Make it editable in FlowCraft**. FlowCraft 2.7.3 turns it into boxes and real arrows. This takes the place of the loose pieces of 2.12.2.
+
 ## 2.12.2
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.2-parts1.zip`.
