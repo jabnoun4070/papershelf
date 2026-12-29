@@ -94,6 +94,10 @@ async function search(q, first) {
   if (f.length > 1) {
     const t = me.text ||= await textOf(me.b.id); if (me !== now || !me.root) return;
     for (const pass of t) for (const l of pass.l) { const s = foldText(l[4]).replace(/\s+/g, " "); let at = s.indexOf(f), n = 0; while (at >= 0 && n++ < 8) { const w = (l[2] - l[0]) / Math.max(s.length, 1), rtl = /[\u0590-\u08ff]/.test(s) && (s.match(/[\u0590-\u08ff]/g).length > s.length * .4), a = rtl ? l[2] - (at + f.length) * w : l[0] + at * w; me.hits.push({ p: pass.p, y: l[1], boxes: [[Math.max(l[0], a - 1), l[1], Math.min(l[2], a + f.length * w + 1), l[3]]] }); at = s.indexOf(f, at + f.length); } }
+    for (const t of me.b.items || []) if (t.kind === "table" && t.rows?.length && t.box) {      // the words of a table are kept with the table, not with the lines of the page
+      const [x0, y0, x1, y1] = t.box, tall = (y1 - y0) / t.rows.length; if (me.hits.some(h => h.p === t.page && h.y >= y0 - 2 && h.y < y1)) continue;
+      t.rows.forEach((r, i) => { if (foldText(r.map(c => c ?? "").join(" ")).replace(/\s+/g, " ").includes(f)) me.hits.push({ p: t.page, y: y0 + i * tall, boxes: [[x0, y0 + i * tall, x1, y0 + (i + 1) * tall]] }); });
+    }
     me.hits.sort((a, b) => a.p - b.p || a.y - b.y); if (me.hits.length) me.hit = Math.max(0, me.hits.findIndex(h => h.p >= (first || me.page)));
   }
   told(); for (const n of new Set([...old, ...me.hits.map(h => h.p)])) mark(n); if (me.hit >= 0) show();

@@ -1352,6 +1352,7 @@ Lang.add({
 "Papershelf changes your files only when you press a button. Each action is written here first, and can be undone.": "لا يغيّر Papershelf ملفاتك إلا إذا ضغطت زرا. تُكتب كل عملية هنا أولا ويمكن التراجع عنها.",
 ", undone": "، تم التراجع",
 ", partly undone": "، تم التراجع جزئيا",
+", interrupted": "، انقطعت العملية",
 "The library reads these folders now. New books appear one after the other.": "تقرأ المكتبة هذه المجلدات الآن. تظهر الكتب الجديدة تباعا.",
 "D:\\My files": "D:\\My files",
 "Path of a folder": "مسار مجلد",

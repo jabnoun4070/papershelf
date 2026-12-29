@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+from papershelf import moves
 from papershelf.disk import Disk
 from papershelf.moves import Hands, Refused, open_file
 
@@ -125,3 +126,56 @@ def test_nothing_outside_is_touched(place, tmp_path):
     with pytest.raises(Refused):
         open_file(top / "setup.exe")
     assert (tmp_path / "other.txt").exists()
+
+
+def test_a_move_that_was_cut_off_can_be_undone(place, monkeypatch):
+    """The program or the computer stopped in the middle: what had moved comes back, what had not stays."""
+    top, _, h = place
+    before = sorted(str(p) for p in top.rglob("*") if p.is_file())
+    files = [str(top / f) for f in ("video.mp4", "setup.exe", "Cours/Redis/notes.txt")]
+    (top / "New").mkdir()
+    (top / "New" / "setup.exe").write_text("another one")
+    carry, n = moves._carry, []
+
+    def stop(a, b):
+        n.append(a)
+        if len(n) > 2:
+            raise KeyboardInterrupt
+        carry(a, b)
+    monkeypatch.setattr(moves, "_carry", stop)
+    with pytest.raises(KeyboardInterrupt):
+        h.move(files, str(top / "New"))
+    monkeypatch.setattr(moves, "_carry", carry)
+    e = h.journal(1)[0]
+    assert e["state"] == "begun" and (top / "New" / "setup (2).exe").exists() and not (top / "video.mp4").exists()
+    u = h.undo(e["id"])
+    assert u["state"] == "undone" and not u["bad"]
+    assert sorted(str(p) for p in top.rglob("*") if p.is_file()) == sorted([*before, str(top / "New" / "setup.exe")]) and (top / "New" / "setup.exe").read_text() == "another one"
+
+
+def test_a_delete_that_was_cut_off_can_be_undone(place, monkeypatch):
+    if os.name == "nt":
+        pytest.skip("Windows has its own bin")
+    top, _, h = place
+    real, n = moves.to_bin, []
+
+    def stop(p):
+        n.append(p)
+        if len(n) > 1:
+            raise KeyboardInterrupt
+        return real(p)
+    monkeypatch.setattr(moves, "to_bin", stop)
+    with pytest.raises(KeyboardInterrupt):
+        h.delete([str(top / "Cours/Redis/TP1 énoncé.pdf"), str(top / "video.mp4")])
+    assert not (top / "Cours/Redis/TP1 énoncé.pdf").exists()
+    assert h.undo(h.journal(1)[0]["id"])["state"] == "undone" and (top / "Cours/Redis/TP1 énoncé.pdf").stat().st_size == 900 and (top / "video.mp4").exists()
+
+
+def test_an_undo_in_part_can_go_on(place):
+    top, _, h = place
+    e = h.move([str(top / "video.mp4"), str(top / "setup.exe")], str(top / "Away"))
+    os.rename(top / "Away" / "video.mp4", top / "elsewhere.mp4")
+    assert h.undo(e["id"])["state"] == "partly undone" and (top / "setup.exe").exists()
+    (top / "Away").mkdir(exist_ok=True)         # it was empty, so it went too
+    os.rename(top / "elsewhere.mp4", top / "Away" / "video.mp4")
+    assert h.undo(e["id"])["state"] == "undone" and (top / "video.mp4").exists() and not (top / "setup (2).exe").exists()

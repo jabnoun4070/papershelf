@@ -6,7 +6,7 @@ import numpy as np
 import pytest
 from PIL import Image, ImageDraw, ImageFont
 
-from papershelf import eyes, flat, remake, studio
+from papershelf import eyes, flat, press, remake, studio
 
 
 def steps(size=(1300, 700)):
@@ -53,3 +53,32 @@ def test_a_diagram_is_rebuilt_with_its_boxes_and_words():
     fills = {i.get("fill") for i in m["items"] if i["type"] == "rect"}
     assert len([i for i in m["items"] if i["type"] == "rect" and i.get("fill")]) >= 4 and len(fills) >= 3
     assert not [i for i in m["items"] if i["type"] == "image" and i["w"] * i["h"] > .3 * m["w"] * m["h"]]
+
+
+@pytest.mark.skipif(not eyes.state().get("ready"), reason="needs the eyes")
+def test_dark_boxes_and_arrows_are_drawn_once():
+    """Boxes in strong colours with arrows between them were cut out as one picture, and then drawn again over it."""
+    im = Image.new("RGB", (1500, 900), "white")
+    q = ImageDraw.Draw(im)
+    f = ImageFont.truetype(str(press.FONTS / "DejaVuSans.ttf"), 22)
+    names = ("Read", "Clean", "Sort", "Count", "Draw")
+    for n, t in enumerate(names):
+        x = 60 + 285 * n
+        q.rectangle([x, 380, x + 220, 470], fill="#1d4ed8", outline="#1e3a8a", width=3)
+        q.text((x + 110, 425), t, font=f, fill="white", anchor="mm")
+        q.line([x + 110, 470, 750, 690], fill="#6b7280", width=2)
+    q.rectangle([500, 690, 1000, 790], fill="#93c5fd", outline="#2563eb", width=3)
+    q.text((750, 740), "One table for all", font=f, fill="#111111", anchor="mm")
+    q.text((750, 200), "How a file becomes a table", font=f, fill="#111111", anchor="mm")
+    m = remake.make(im)
+    said = " ".join(r.get("t", "") for i in m["items"] if i["type"] == "text" for ln in i["lines"] for r in ln["runs"])
+    assert "One table for all" in said and sum(t in said for t in names) >= 4
+    assert sum(i["type"] == "rect" and bool(i.get("fill")) for i in m["items"]) >= 6
+    big = [i for i in m["items"] if i["type"] == "image" and i["w"] * i["h"] > .05 * m["w"] * m["h"]]
+    assert not big, "the boxes are drawn, so no picture of them stands under them"
+    assert not any(i["type"] == "mark" for i in m["items"])
+
+
+def test_how_much_lies_in_a_box():
+    assert remake._lies([10, 10, 20, 20], [0, 0, 30, 30]) == 1 and remake._lies([0, 0, 30, 30], [10, 10, 20, 20]) < .2
+    assert remake._lies([10, 15, 20, 15], [0, 0, 30, 30]) == 1 and remake._lies([40, 40, 50, 50], [0, 0, 30, 30]) == 0

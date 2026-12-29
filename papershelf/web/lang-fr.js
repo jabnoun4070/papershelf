@@ -1352,6 +1352,7 @@ Lang.add({
 "Papershelf changes your files only when you press a button. Each action is written here first, and can be undone.": "Papershelf ne change vos fichiers que si vous appuyez sur un bouton. Chaque action est d’abord écrite ici, et peut être annulée.",
 ", undone": ", annulé",
 ", partly undone": ", annulé en partie",
+", interrupted": ", interrompu",
 "The library reads these folders now. New books appear one after the other.": "La bibliothèque lit maintenant ces dossiers. De nouveaux livres apparaissent l’un après l’autre.",
 "D:\\My files": "D:\\Mes fichiers",
 "Path of a folder": "Chemin d’un dossier",

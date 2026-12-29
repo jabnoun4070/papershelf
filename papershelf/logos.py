@@ -26,7 +26,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-RULE = 2        # what counts as a logo; a new rule looks at the files again
+RULE = 3        # what counts as a logo; a new rule looks at the files again
 SMALL = {"of", "the", "de", "du", "des", "la", "le", "les", "et", "and", "for", "d", "l", "in", "sa", "del", "di"}
 NOISE = re.compile(r"^(www\.|https?:|@)|\.(com|org|net|gov|edu|tn|fr|ph)\b|^\W*$|^[\d\W]+[BMK%€$]?$", re.I)
 
@@ -369,6 +369,37 @@ def written(cut: np.ndarray) -> str:
     return _plain(" ".join(e[4] for e in sorted(good, key=lambda e: (round(e[3] * 6), e[2]))))
 
 
+def under(cut: np.ndarray) -> str:
+    """The small words along the foot of a logo, in Latin or in Arabic letters: much enlarged, and only what is read surely in two copies out of three."""
+    import cv2
+    from . import ocr
+    have, best = ocr.languages(), ("", 0)
+    H, W = cut.shape[:2]
+    for part in (.72, .6):
+        c = cut[int(part * H):]
+        z = min(5.0, 1400 / W)
+        b = cv2.copyMakeBorder(cv2.resize(c, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC), 30, 30, 30, 30, cv2.BORDER_REPLICATE)
+        for lang, letters in (("eng+fra", r"[A-Za-zÀ-ÿ]"), ("ara", r"[\u0620-\u064a]")):
+            if not set(lang.split("+")) & set(have):
+                continue
+            seen: dict = {}
+            for n, v in enumerate((cv2.cvtColor(b, cv2.COLOR_RGB2GRAY), b.min(2), 255 - b.max(2))):
+                for i, q in enumerate(_read(np.dstack([v] * 3), "6", lang)):
+                    t = q[4].strip(" -–_,;:|«»\"'“”")
+                    if q[5] > 80 and len(re.findall(letters, t)) > 1 and len(re.findall(letters, t)) > .6 * len(t.replace(".", "")):
+                        e = seen.setdefault(re.sub(r"\W", "", t).lower(), [set(), 0, n * 100 + i, t])
+                        e[0].add(n)
+                        e[1] = max(e[1], q[5])
+            got = sorted((e for e in seen.values() if len(e[0]) > 1), key=lambda e: e[2] % 100)
+            n = sum(len(re.findall(letters, e[3])) for e in got)
+            if any(len(re.findall(letters, e[3])) > 3 for e in got) and n > best[1]:
+                best = (" ".join(e[3] for e in got), n)
+    t = best[0]
+    if t.isupper() and " " in t:
+        t = " ".join(w if "." in w or len(w) < 4 and w.lower() not in SMALL | {"on"} else w.lower() if w.lower() in SMALL | {"on"} else w.capitalize() for w in t.split())
+    return t[:80].strip()
+
+
 def _seal(strip: np.ndarray, off: float) -> list[tuple[str, float]]:
     """The words of an unrolled ring. Near its two ends stand the words of the other half, upside down: they are left out."""
     import cv2
@@ -706,10 +737,59 @@ def proof(im: Image.Image, got: list, title="", few=False) -> list[tuple[dict, s
         t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else written(cut)
         if not t and wall and o in crowd:               # it stands among logos, so a less certain reading may be proposed
             t = inside(cut)
+        if o["how"] == "head" and t.islower() and len(t) < 5:       # the crumbs of two titles printed over each other
+            t = ""
         ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head"
         out.append((o, t, bool(o["name"]) and t.lower() == o["name"].lower() and len(t) > 3, ok))
     most = crowd and sum(bool(t) and not o.get("under") for o, t, _, _ in out if o in crowd) >= .5 * len(crowd)       # most of a wall can be read: the others are logos too
     return [(o, t, sure) for o, t, sure, ok in out if ok or most and o in crowd]
+
+
+HOUSE = re.compile(r"(?i)^\W*((?:universit[éey]|facult[éey]|institut|[ée]cole|centre|center|laborato|minist|academy|acad[ée]mie|college|coll[èe]ge|school|department of|société|association|fondation|foundation)\w*\b.*)|((?:جامعة|كلية|المعهد|معهد|المدرسة|وزارة|مركز|مخبر)\s.*)")
+
+
+def _houses(out, pid: str, page: int) -> list[str]:
+    """The institutions named in the head of a page, each on lines of its own."""
+    from .library import read_json
+    rows = [x for t in read_json(Path(out) / "papers" / pid / "text.json", []) if t.get("p") == page for x in t["l"]]
+    if not rows:
+        return []
+    low, got = max(x[3] for x in rows) * .24, []
+    for n, x in enumerate(rows):
+        if x[1] > low or not (m := HOUSE.match(x[4])) or len(x[4]) > 90:
+            continue
+        t = (m[1] or m[2]).strip()
+        if n + 1 < len(rows) and rows[n + 1][1] - x[3] < 1.2 * (x[3] - x[1]) and re.match(r"(et|de|du|des|of|and|for)\s", rows[n + 1][4]):       # the name goes on in the next line
+            t += " " + rows[n + 1][4].strip()
+        got.append(re.sub(r"\s+", " ", t).strip(" ,;:-+")[:80])
+    return list(dict.fromkeys(got))
+
+
+def propose(out, stop=lambda: False) -> int:
+    """A question for every logo without a name: what a like one is called, what stands along its foot, or the only institution in the head of a page with only this logo. The reader says if it is right."""
+    n = 0
+    d = load(out)
+    alone: dict = {}
+    for k, i in d["items"].items():
+        for w in i["from"]:
+            alone.setdefault((w["pid"], w["page"]), set()).add(k)
+    for k, i in d["items"].items():
+        if i["name"] or i["guess"] or i["own"]:
+            continue
+        near = max(((_same(i["look"], j["look"]), j["name"]) for j in d["items"].values() if j["yours"] and j["name"]), default=(0, ""))
+        t = near[1] if near[0] > .75 else ""
+        if not t and i.get("asked") != RULE and not stop() and (f := _own(out) / f"{k}.png").is_file():
+            with Image.open(f) as im:
+                t = under(np.asarray(im.convert("RGB")))
+            if not t:
+                t = next((h[0] for w in i["from"] if len(alone[w["pid"], w["page"]]) == 1 and len(h := _houses(out, w["pid"], w["page"])) == 1), "")
+        with _L:
+            e = load(out)
+            if k in e["items"] and not e["items"][k]["name"]:
+                e["items"][k].update(asked=RULE, **({"guess": t} if t else {}))
+                _keep(out, e)
+                n += bool(t)
+    return n
 
 
 def search(out, f: Path, pid: str, title="", stop=lambda: False) -> int:
@@ -770,6 +850,8 @@ def look(out, papers: list, step=lambda *a: None, stop=lambda: False) -> str:
                 d = load(out)
                 d["seen"][m["id"]] = s
                 _keep(out, d)
+    if not stop():
+        propose(out, stop)
     k = len(load(out)["items"])
     return f"{k} logos are in the folder." if k != 1 else "1 logo is in the folder."
 
@@ -846,6 +928,9 @@ def do(out, b: dict) -> dict:
                 raise ValueError("Write a name first.")
             _rename(folder, i, t)
             i.update(sure=True, yours=True, guess="")
+            for j in d["items"].values():               # another copy of it, in grey or badly scanned, is asked about with the same name
+                if j is not i and not j["yours"] and not j["name"] and _same(i["look"], j["look"]) > .75:
+                    j["guess"] = t
         elif what == "plain":                           # as it was found, or cleaned
             i["plain"] = bool(b.get("plain"))
             with Image.open(_own(out) / f"{k}.png") as im:
