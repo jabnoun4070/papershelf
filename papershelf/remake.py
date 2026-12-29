@@ -22,7 +22,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-from . import cutout, eyes, flat, pieces, sense, typeset
+from . import cutout, eyes, flat, kept, pieces, sense, typeset
 
 TYPES = Path(__file__).parent / "web" / "types"
 DISPLAY = ("newsreader-display", "playfair-display", "gelasio", "tinos", "eb-garamond")
@@ -164,6 +164,8 @@ def _colour(a, I, box, light=False) -> str:
     if not (i > 60).any():
         return "#141414"
     c = np.median(p[i >= max(60, np.percentile(i, 96) * .93)], axis=0)
+    if light and p.min(1).max() > 225:         # small white letters are mostly soft edge
+        return "#ffffff"
     if not light:                               # the darkest dots of thin red letters are nearly black: the hue comes from all of them
         way = (255 - p[i > max(60, .5 * np.percentile(i, 96))].astype(float)).mean(0)
         if way.min() < .92 * way.max():
@@ -252,7 +254,7 @@ def _corner(m, k) -> list[float]:
     return r
 
 
-def read_lines(page: Image.Image, skip=()) -> tuple[np.ndarray, np.ndarray, list]:
+def read_lines(page: Image.Image, skip=(), found=None) -> tuple[np.ndarray, np.ndarray, list]:
     """Every printed or written line outside the boxes to skip: [(line, its picture, what was read)]."""
     import cv2
     a = np.asarray(page.convert("RGB"))
@@ -270,7 +272,10 @@ def read_lines(page: Image.Image, skip=()) -> tuple[np.ndarray, np.ndarray, list
         crops.append(c)
         bends.append(bend)
     out = []
-    for q, w, dark, bend in zip(quads, eyes.words(crops), light, bends):
+    read = eyes.words(crops)
+    if found is not None:
+        found += zip(quads, read)
+    for q, w, dark, bend in zip(quads, read, light, bends):
         if not w["text"].strip() or w["sure"] < .5:
             continue
         if bend is not None:
@@ -440,10 +445,18 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     for p in maths:
         x0, y0, x1, y1 = [int(v) for v in p["box"]]
         bare[max(0, y0 - 2):y1 + 2, max(0, x0 - 2):x1 + 2] = 250
-    a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics])
+    found = []
+    a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics], found)
     a = np.asarray(page)
     I = ink(a)
-    return {"shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
+    lines, all_ = kept.arabic(page, found)
+    if lines and not all_:                      # a few Arabic lines on another page: they stay as they look, and a table with one of them stays whole
+        hold = [p["box"] for p in parts if p["kind"] == "table" and any(_lies(b, p["box"]) > .7 for b in lines)]
+        hold += [[b[0] - 6, b[1] - 5, b[2] + 6, b[3] + 5] for b in lines if not any(_lies(b, h) > .7 for h in hold) and not any(_lies(b, p["box"]) > .7 for p in pics)]
+        pics = [*[p for p in pics if not any(_lies(p["box"], h) > .7 for h in hold)], *[{"box": h, "kind": "image", "sure": 1.0, "kept": 1} for h in hold]]
+        rows = [r for r in rows if not any(_lies(r[0].box, h) > .5 for h in hold)]
+        maths = [p for p in maths if not any(_lies(p["box"], h) > .5 for h in hold)]
+    return {"found": found, "arabic": lines, "kept": all_, "shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
 
 
 def make(im: Image.Image, tell=lambda *_: None) -> dict:
@@ -452,6 +465,8 @@ def make(im: Image.Image, tell=lambda *_: None) -> dict:
 
 
 def build(seen: dict, tell=lambda *_: None) -> dict:
+    if seen.get("kept"):
+        return kept.whole(seen)
     parts, pics, page, light, a, I = (seen[k] for k in ("parts", "pics", "page", "light", "a", "I"))
     raw = np.asarray(seen["flat"].convert("RGB")).astype(np.float32)
     got, forms = None, []
@@ -505,12 +520,18 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     found = [t for t in found if not any(eyes._over(t["box"], b) > .5 and len(t["cells"]) > 3 * sum(b[0] < (ln.box[0] + ln.box[2]) / 2 < b[2] and b[1] < (ln.box[1] + ln.box[3]) / 2 < b[3] for ln in lines) for b in figures)]
     figures = [b for b in figures if not any(eyes._over(b, t["box"]) > .5 or eyes._over(t["box"], b) > .5 for t in found)]
     more = pieces.pictures(a, I, [ln for ln in lines if not ln.hand], [*[p["box"] for p in pics], *figures, *[p["box"] for p in [*seen.get("maths", []), *forms]]], found, tall / .7, seen_by_eye)
+    if more and seen.get("ground"):             # coloured fields with words in them are the boxes of a diagram: they are drawn again, not cut out as one picture
+        boxes = []
+        _fields(raw, seen["ground"], boxes, float(np.median([ln.size for ln in lines] or [30])))
+        boxes = [d["box"] for d in boxes if any(_lies(w.at, d["box"]) > .8 for ln in lines for w in ln.words)]
+        more = [b for b in more if sum(_lies(d, b) > .8 for d in boxes) < 2 and not any(_lies(b, d) > .7 and any(_lies(w.at, b) > .6 for ln in lines for w in ln.words) for d in boxes)]
     if more:
         inside = lambda ln, b: b[0] - 2 < (ln.box[0] + ln.box[2]) / 2 < b[2] + 2 and b[1] - 2 < (ln.box[1] + ln.box[3]) / 2 < b[3] + 2
         pics = [*pics, *[{"box": b, "kind": "image", "sure": 1.0} for b in more]]
         lines = [ln for ln in lines if not any(inside(ln, b) for b in more)] or lines
     ends = [min(ln.box[0] for ln in lines) - 3 * tall, min(ln.box[1] for ln in lines), max(ln.box[2] for ln in lines) + 3 * tall, max(ln.box[3] for ln in lines) + 6 * tall]
-    dots = [d for d in pieces.dotted(I, tall / .7) if (seen_by_eye or d[2] - d[0] > 8 * tall and ends[0] < d[0] and d[2] < ends[2] and ends[1] < d[1] < ends[3]) and not any(b[0] - 4 < d[0] and d[2] < b[2] + 4 and b[1] - 4 < d[1] < b[3] + 4 for b in [*[p["box"] for p in pics], *figures])]
+    pale = lambda d: seen.get("ground") and np.percentile(I[max(0, int(d[1] - d[3])):int(d[1] + d[3]) + 2, int(d[0]):int(d[2])], 97) < 170       # the grey dashes of a frame are no line to write on
+    dots = [d for d in pieces.dotted(I, tall / .7) if not pale(d) and (seen_by_eye or d[2] - d[0] > 8 * tall and ends[0] < d[0] and d[2] < ends[2] and ends[1] < d[1] < ends[3]) and not any(b[0] - 4 < d[0] and d[2] < b[2] + 4 and b[1] - 4 < d[1] < b[3] + 4 for b in [*[p["box"] for p in pics], *figures])]
     if dots:
         bare = bare.copy() if bare is I else bare
         for x0, y, x1, t in dots:
@@ -534,15 +555,26 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     tell("Drawing frames and ornaments")
     left = _drawings(a, bare, raw, light, lines, pics, (X0, Y0, X1, Y1), [p["box"] for p in [*seen.get("maths", []), *forms]] + [f["dot"] for f in forms if f.get("dot")], seen_by_eye)
     if seen.get("ground"):
-        _fields(raw, seen["ground"], left, float(np.median([ln.size for ln in lines] or [30])))
+        size = float(np.median([ln.size for ln in lines] or [30]))
+        _fields(raw, seen["ground"], left, size)
+        full = [d["box"] for d in left if d["type"] == "rect" and d.get("fill")]
+        near = lambda b: any(ln.box[1] - .6 * size < (b[1] + b[3]) / 2 < ln.box[3] + .6 * size and ln.box[0] - 2 * size < (b[0] + b[2]) / 2 < ln.box[2] + 2 * size for ln in lines)
+        left = [d for d in left if not (d["type"] == "mark" and any(_lies(d["box"], b) > .9 for b in full) or d.get("white") and d["box"][3] - d["box"][1] < 2.4 * size and near(d["box"]))]       # the ground of a word, and what is left of its letters
+    left = [d for d in left if not any(_lies(d["box"], p["box"]) > .9 for p in pics)]          # what a picture shows is not drawn a second time
     left += [{"type": "line", "box": [x0, y, x1, y], "stroke": "#161616", "sw": t, "dots": 1} for x0, y, x1, t in dots]
     X0, Y0, X1, Y1 = min([X0, *(d["box"][0] for d in left)]), min([Y0, *(d["box"][1] for d in left)]), max([X1, *(d["box"][2] for d in left)]), max([Y1, *(d["box"][3] for d in left)])
+    shown = (X0 - 2, Y0 - 2, X1 + 2, Y1 + 2)
     m = .065 * (X1 - X0)
     X0, Y0, X1, Y1 = X0 - m, Y0 - m, X1 + m, Y1 + m
     wide = X1 - X0 > 1.15 * (Y1 - Y0)
     k = (842.0 if wide else 595.0) / (X1 - X0)
     P = lambda x, y: (round((x - X0) * k, 2), round((y - Y0) * k, 2))
     for p in pics:
+        if p.get("kept"):
+            x0, y0, x1, y1 = max(0, int(p["box"][0])), max(0, int(p["box"][1])), min(page.width, int(p["box"][2]) + 1), min(page.height, int(p["box"][3]) + 1)
+            px, py = P(x0, y0)
+            items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": kept.white(page.crop((x0, y0, x1, y1))), "kept": 1})
+            continue
         x0, y0, x1, y1 = [int(round(v)) for v in _whole(I, _tight(I, p["box"]), [ln.box for ln in lines])]
         b = io.BytesIO()
         cut = page.crop((x0, y0, x1, y1))
@@ -652,12 +684,18 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
                 b = i["box"] if i["type"] == "path" else [min(i["x0"], i["x1"]), min(i["y0"], i["y1"]), max(i["x0"], i["x1"]), max(i["y0"], i["y1"])]
                 if b[0] > x0 - 3 and b[1] > y0 - 3 and b[2] < x1 + 3 and b[3] < y1 + 3:
                     i["g"] = f["g"]
+    gone = kept.lost(seen.get("found") or [], items, P, shown)
+    for x0, y0, x1, y1 in gone:                 # nothing of a page goes away in silence
+        b = [max(0, int(x0) - 3), max(0, int(y0) - 3), min(page.width, int(x1) + 4), min(page.height, int(y1) + 4)]
+        items.append({"type": "image", "x": P(b[0], b[1])[0], "y": P(b[0], b[1])[1], "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "src": kept.white(page.crop(b)), "kept": 1})
     order = {"rect": 0, "image": 1, "mark": 2, "line": 3, "path": 3, "table": 3, "text": 4}
     items.sort(key=lambda i: (0 if i.get("back") else order[i["type"]], -i["w"] * i["h"] if i["type"] == "rect" else 0))
     _added(items, seen_by_eye)
     for n, i in enumerate(items):
         i["id"] = n + 1
     model = {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": sorted({i["font"] for i in items if i["type"] == "text"}), "checks": typeset.checks(items, [w.t for ln in lines for w in ln.words if w.sure < .9 and not ln.hand]), "view": [int(v) for v in (X0, Y0, X1, Y1)]}
+    if n := sum(bool(i.get("kept")) for i in items):
+        model["kept"] = n
     sense.letters(items)
     sense.draw(items)
     sense.look(model)
@@ -1424,6 +1462,12 @@ def _usual(p) -> np.ndarray:
     key = q[:, 0] * 1024 + q[:, 1] * 32 + q[:, 2]
     v, n = np.unique(key, return_counts=True)
     return np.median(p[np.abs(p - p[key == v[n.argmax()]].mean(0)).max(1) < 14], axis=0)
+
+
+def _lies(a, b) -> float:
+    """How much of a lies in b. A rule has no height, so one point is lent to it."""
+    w, h = max(1, a[2] - a[0]), max(1, a[3] - a[1])
+    return max(0, min(a[0] + w, b[2]) - max(a[0], b[0])) * max(0, min(a[1] + h, b[3]) - max(a[1], b[1])) / (w * h)
 
 
 def _together(parts, gap) -> list[dict]:

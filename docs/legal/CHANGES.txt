@@ -1,5 +1,29 @@
 # What changed
 
+## 2.12.3
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.3-parts1.zip`.
+
+**Rebuild this page: nothing false, nothing lost**
+- **Arabic stays exactly as in the scan.** Its reader knows no Arabic yet. It left words out, wrote Latin letters over signatures, and put the texts of a calendar beside the wrong dates. If you rebuilt an Arabic page before, rebuild it again.
+- **A photo keeps all it shows.** Some tall photos were taken for a screenshot, and their lower part was cut away.
+- **A line that was seen but could not be set stays in its place as a picture,** and the page says how many there are.
+- **A diagram stays one sharp picture,** taken as it lies in the PDF, with the button **Make it editable in FlowCraft**. FlowCraft 2.7.3 turns it into boxes and real arrows. This takes the place of the loose pieces of 2.12.2.
+
+## 2.12.2
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.2-parts1.zip`.
+
+**Repairs, from real use**
+- **"Rebuild it" on a figure** left its window open over the page, and only a reload helped. It closes now.
+- **Find in this book** also finds what stands in tables: a name in an exam calendar is found and its row is marked.
+- **Diagrams** with strong colours were cut out as one picture and then drawn again on top of it. Their boxes, arrows and words are now drawn once. A page you rebuilt before keeps its old form until you rebuild it again.
+- **Logos:** a logo without a name comes with a question: the words along its foot, in Latin or Arabic letters, the only institution in the head of its page, or the name you gave to a like one. You say if it is right. Crumbs of titles are not taken for logos any more. All files are looked at once more for this.
+- **Answers of an exercise sheet:** a formula that was read in two pieces, `$a$ - $b$`, is solved as one. One that goes on in words gets no answer instead of a wrong one.
+- **Dates of a calendar:** each weekday belongs to the date beside it, so a list of days no longer moves dates to another year.
+- **Undo** also works for a move that was interrupted, and a file whose name is already taken gets its new name before anything moves.
+- **Bringing back a copy of the library** brings back the figures of exams too.
+
 ## 2.12.1
 
 **New here?** Take `Papershelf-Setup.exe`. **Already have 1.5 or later?** The installer goes over it, or use **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.1-parts1.zip`.

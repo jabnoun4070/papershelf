@@ -1,4 +1,5 @@
 /* The workbench */
+dialog.work:not([open]){display:none!important}
 dialog.work{--table:#dde6e8;--sheet:#fbfcfc;--ink:#12262c;--soft:#4c6269;--line:#b7c7cb;--deep:#0b5563;--on-deep:#f4fafb;--mark:#ffe45c;--warn:#8a3b12;color-scheme:light;
  position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;border:0;padding:0;background:var(--sheet);color:var(--ink);font:400 1rem/1.45 Familjen,Amiri,system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}
 @media (prefers-color-scheme:dark){dialog.work{--table:#13232a;--sheet:#1d3139;--ink:#e4edef;--soft:#a3b7bd;--line:#3a525b;--deep:#8fd0dc;--on-deep:#0c2229;--warn:#ffb38a;color-scheme:dark}}
