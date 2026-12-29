@@ -1,5 +1,25 @@
 # What changed
 
+## 2.11.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.11.0-parts1.zip`.
+
+### You always know where you are
+- **Back** stands at the top of every page, with the name of the place it leads to. Beside it: where you are, the last places, and **What can I do here?**, which shows the steps for this page.
+- Buttons that can do nothing at the moment, such as Undo before any change, now look like it.
+
+- On Windows, a running job could be reported as “not found” for a moment. Repaired.
+
+### Diagrams rebuilt
+- A diagram or a screenshot could come back with most of it burnt out to white. Now its boxes keep their colours, its words are real text, and its arrows stay.
+- **Rebuild it** stands under every figure of “Inside them” too: one figure of a PDF becomes a page you can change, without the rest.
+- Pictures with a see-through ground stand on white.
+
+### Everyday papers and everyday words
+- Many more dates are told: appointments, “payment due”, meetings, weddings, defences, return dates, hotel nights, the end of an insurance.
+- Letters and bills get their subject or their number as a title, not the name of the firm above it.
+- Warqa understands about sixty more kinds of wishes without a model, in three languages and with slips of the finger: joining PDFs, a copy of the notes, dark colours, “why is it slow”, “undo”, her voice, what FlowCraft can do. She says it plainly when a thing is done elsewhere, and leads there.
+
 ## 2.10.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.10.1-parts1.zip`.

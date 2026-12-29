@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .metadata import fold
 
-FACTS = 11                                      # raise it to have every file looked at again
+FACTS = 13                                      # raise it to have every file looked at again
 MONTHS = {m: i for i, names in enumerate((("january", "janvier", "jan", "janv"), ("february", "fevrier", "feb", "fevr", "fev"), ("march", "mars", "mar"), ("april", "avril", "apr", "avr"),
           ("may", "mai"), ("june", "juin", "jun"), ("july", "juillet", "jul", "juil"), ("august", "aout", "aug"), ("september", "septembre", "sep", "sept"), ("october", "octobre", "oct"),
           ("november", "novembre", "nov"), ("december", "decembre", "dec")), 1) for m in names}
@@ -16,11 +16,12 @@ MONTHS |= {fold(m): i for i, names in enumerate((("جانفي", "يناير", "�
           ("جويلية", "يوليو", "تموز"), ("أوت", "أغسطس", "آب"), ("سبتمبر", "أيلول"), ("أكتوبر", "تشرين الأول"), ("نوفمبر", "تشرين الثاني"), ("ديسمبر", "كانون الأول")), 1) for m in names}
 _M = "|".join(sorted(MONTHS, key=len, reverse=True))
 DATE = re.compile(rf"(?<![\d/.-])(?:(20\d\d|19\d\d)[-/](\d\d)[-/](\d\d)|(\d{{1,2}})[/.](\d{{1,2}})[/.](20\d\d|19\d\d)|(\d{{1,2}})(?:er|st|nd|rd|th)?\.? (?:of )?({_M})\.?,? (20\d\d|19\d\d)|({_M})\.? (\d{{1,2}})(?:st|nd|rd|th)?,? (20\d\d|19\d\d))(?![\d/])")
-ENDS = re.compile(r"(expir|valable jusqu|valid (?:until|till|thru)|validite|date limite|deadline|au plus tard|avant le|no later than|due (?:date|by|on)|echeance|a rendre|submission|a payer avant|renew|se termine|prend fin|until|jusqu.au|check-?out|depart|اخر اجل|اجل اقصاه|قبل يوم|صالح الي|الي غايه|انتهاء|تنتهي)", re.I)
+ENDS = re.compile(r"(expir|valable jusqu|valid (?:until|till|thru)|validite|date limite|deadline|au plus tard|avant le|no later than|due (?:date|by|on)|echeance|a rendre|submission|a payer avant|renew|se termine|prend fin|until|jusqu.au|check-?out|depart|payment due|\bdue\W*$|\bby\W*$|d.ici (?:le|au)\W*$|rendez.?vous|\bappointment|next (?:meeting|session|appointment|visit)|prochaine? (?:reunion|seance|rencontre|visite)|a rendre|موعد|اخر اجل|اجل اقصاه|قبل يوم|صالح الي|الي غايه|انتهاء|تنتهي)", re.I)
 BORN = re.compile(r"(\bnee?\b|born|naissance|birth|المولود|مولود|تاريخ الولاده)", re.I)
 SIGN = {"€": "EUR", "eur": "EUR", "euro": "EUR", "euros": "EUR", "$": "USD", "usd": "USD", "£": "GBP", "gbp": "GBP", "tnd": "TND", "dt": "TND", "dinar": "TND", "dinars": "TND", "mad": "MAD", "chf": "CHF", "د.ت": "TND", "دت": "TND", "دينار": "TND", "دينارا": "TND", "دنانير": "TND", "د.ل": "LYD", "د.م": "MAD", "د.ج": "DZD"}
 _N = r"\d{1,3}(?:[ \u00a0\u202f.,]\d{3})+(?:[.,]\d{1,3})?|\d+(?:[.,]\d{1,3})?"
 MONEY = re.compile(rf"(?<![\w.,])(?:(€|\$|£|EUR|USD|TND|GBP|CHF)\s?({_N})(?![\d])|({_N})\s?(€|\$|£|EUR|euros?|USD|TND|DT|dinars?|MAD|CHF|GBP|د\.ت|د\.ل|د\.م|د\.ج|دينارا?|دنانير)(?![\w]))", re.I)
+MEET = re.compile(r"(?:aura lieu|auront lieu|se tiendra|will (?:be held|take place)|takes place|invit|convi(?:e|er|es)\b|request the pleasure|wedding|mariage|webinar|webinaire|soutenance|ceremon|conference|check-?in|return date|date de retour|valable du|a retourner|reservation|booking|rendez.?vous|appointment|embarquement|boarding|vol n|flight|concert|دعوه|اجتماع|حفل|موعد|حجز|سيقام|ينعقد|يشرفنا)", re.I)
 TOTAL = re.compile(r"(total|net a payer|amount (?:paid|due)|montant (?:du|paye|total|ttc)|a payer|ttc|paid|paye|المجموع|المبلغ الجملي|الجمله|الجملي|الصافي للدفع|الاجمالي)", re.I)
 MAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 PHONE = re.compile(r"(?<![\w.])(?:\+\d{1,3}[ .-]?)?(?:\(?\d{1,4}\)?[ .-]){2,5}\d{2,4}(?![\w])")
@@ -89,6 +90,9 @@ def look(meta: dict, passages: list, raw: list = ()) -> dict:
     if meta.get("private"):
         return out
     kind, seen = meta["kind"], set()
+    whole = " ".join(x[4] for t in passages for x in t["l"]) if len(passages) < 40 else ""
+    meets = kind in ("Administrative", "Document", "Email") and len(whole) < 6000 and bool(MEET.search(fold(whole)))      # a short paper about something one goes to: its coming days count
+    now = date.fromtimestamp(meta["changed"]).isoformat() if meta.get("changed") else today()
     loose = kind not in PAPERS and not (kind in ("Data", "Code") or meta.get("what", "").startswith("Jupyter"))
     known = places()
 
@@ -109,7 +113,7 @@ def look(meta: dict, passages: list, raw: list = ()) -> dict:
                 d = day(m)
                 lead, tail = flat[max(0, m.start() - 70):m.start()], flat[m.end():m.end() + 25]
                 if d and not BORN.search(lead[-20:]):
-                    role = "ends" if ENDS.search(lead) or re.search(r"\b(deadline|au plus tard)\b", tail) else ""
+                    role = "ends" if ENDS.search(lead) or re.search(r"\b(deadline|au plus tard)\b", tail) or meets and now <= d < f"{int(now[:4]) + 2}" else ""
                     if not any(r[0] == d and (r[1] == role or i < 0) for r in out["dates"]):
                         out["dates"].append([d, role, t["p"], i, _around(text, m.start(), m.end())])
             for m in MONEY.finditer(text):

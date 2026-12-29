@@ -28,16 +28,41 @@ def _need() -> None:
         raise ValueError("The eyes are not on this computer yet. Get them first.")
 
 
+FIGURE = 10000                                  # page 10003 of a book is its third figure
+
+
 def picture(out, pid, page=1) -> Image.Image:
     """The photo itself, or the picture of one page of a PDF."""
     if not KEY.fullmatch(str(pid)):
         raise ValueError("This book was not found.")
     pdf, own = paper_file(Path(out), pid), original(Path(out), pid)
+    if page > FIGURE:                           # one figure of the book, cut out of its page
+        from .remind import _script
+        p = next((p for p in _script(Path(out), "library.js").get("papers", []) if p["id"] == pid), None)
+        try:
+            item = p["items"][page - FIGURE - 1]
+            x0, y0, x1, y1 = item["box"]
+            w, h = p["pages"][item["page"] - 1]
+        except (TypeError, KeyError, IndexError, ValueError):
+            raise ValueError("This figure was not found.") from None
+        im = picture(out, pid, item["page"])
+        if im.size[0] > im.size[1] and w < h or im.size[0] < im.size[1] and w > h:
+            raise ValueError("This figure stands on a turned page. Rebuild the whole page instead.")
+        k, l, m = im.width / w, im.height / h, 4
+        im = im.crop((max(0, int((x0 - m) * k)), max(0, int((y0 - m) * l)), min(im.width, int((x1 + m) * k)), min(im.height, int((y1 + m) * l))))
+        if min(im.size) < 30:
+            raise ValueError("This figure is too small to be rebuilt.")
+        z = max(1, 1500 / max(im.size))         # its letters are small: they are read better when they are larger
+        return im.resize((round(im.width * z), round(im.height * z)), Image.LANCZOS) if z > 1 else im
     if own and own.suffix.lower() != ".pdf":
         try:
             with Image.open(own) as im:
                 im.seek(min(page - 1, getattr(im, "n_frames", 1) - 1))
-                return ImageOps.exif_transpose(im).convert("RGB")
+                im = ImageOps.exif_transpose(im)
+                if im.mode in ("RGBA", "LA", "P"):                  # what is see-through stands on white
+                    im = im.convert("RGBA")
+                    im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im)
+                return im.convert("RGB")
         except (OSError, ValueError):
             if not pdf:
                 raise ValueError("This picture could not be opened.") from None
@@ -66,7 +91,7 @@ def folder(out) -> Path:
 
 
 def place(out, pid, page) -> Path:
-    if not KEY.fullmatch(str(pid)) or not 1 <= int(page) <= 9999:
+    if not KEY.fullmatch(str(pid)) or not 1 <= int(page) <= 2 * FIGURE:
         raise ValueError("This page was not found.")
     return folder(out) / f"{pid}-{int(page)}.json"
 
@@ -107,7 +132,7 @@ def said(out, pid, page, text) -> None:
     """What the eyes read is better than the first reading, so the search learns it."""
     from . import fixes
     from .search import Index
-    if next((m.get("private") for m in spells.Room(Path(out)).all if m["id"] == pid), True):
+    if page > FIGURE or next((m.get("private") for m in spells.Room(Path(out)).all if m["id"] == pid), True):
         return
     p = Path(out) / "said.json"
     all_ = vault.load(p, {})
@@ -162,7 +187,7 @@ def print_pages(out, pid, which, notes=True, clean=False) -> Path:
     from . import pdftext
     room = spells.Room(Path(out))
     m = room.open(pid)
-    todo = done(out, pid) if which == "all" else [int(which)]
+    todo = [n for n in done(out, pid) if n <= FIGURE] if which == "all" else [int(which)]
     data = {"pages": [read_json(place(out, pid, n), None) for n in todo], "notes": {k: bool(notes.get(k, True)) for k in ("mark", "line", "hand")} if isinstance(notes, dict) else bool(notes), "clean": bool(clean)}
     if not todo or None in data["pages"]:
         raise ValueError("This page was not rebuilt yet.")
@@ -311,7 +336,7 @@ def tex(out, sid) -> tuple[str, bytes]:
     for n, e in enumerate(d["items"], 1):
         num = str(n) if L.get("renumber", True) else e.get("n") or ""
         name = f"{e.get('word') or ('Exercice' if french else 'Exercise')} {num}".strip()
-        pts = f" ({e['points'].replace('.', ',' if french else '.')} {'pts' if e['points'] != '1' else 'pt'})" if e.get("points") else ""
+        pts = f" ({str(e['points']).replace('.', ',' if french else '.')} {'pts' if str(e['points']) != '1' else 'pt'})" if e.get("points") else ""
         body.append(f"\\exo{{{_plain(name)}{_plain(' : ' + e['title']) if e.get('title') else ''}}}{{{pts}}}")
         for k, f in enumerate(e.get("figures", []), 1):
             m = re.match(r"data:image/(\w+);base64,(.*)$", f.get("png") or f["src"], re.S)

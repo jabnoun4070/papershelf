@@ -53,7 +53,15 @@ def write_json(path: Path, data, safe=False) -> None:
 
 def read_json(path: Path, default):
     try:
-        got = json.loads(path.read_text(encoding="utf-8"))
+        for go in range(25):
+            try:
+                text = path.read_text(encoding="utf-8")
+                break
+            except PermissionError:             # Windows does not let a file be read in the moment it is replaced
+                if go == 24 or os.name != "nt":
+                    raise
+                time.sleep(.02)
+        got = json.loads(text)
         if path.name != "source.json" or isinstance(got, dict) and got.get("folder"):
             return got
     except (OSError, ValueError):
@@ -272,6 +280,8 @@ def _describe(meta, data, info, kind, path, name) -> str:
         else:
             data["refs"] = []
             data["exercises"] = {"items": [], "header": None}
+        if name.lower().endswith(".txt"):        # a letter or a bill saved as plain text
+            _name(meta, data, name)
     else:
         if info.get("year"):
             meta["year"] = info["year"]
@@ -341,10 +351,13 @@ def _name(meta, data, name, scan=False):
     same = lambda a, b: re.sub(r"\W", "", a.lower()) == re.sub(r"\W", "", b.lower())
     t, first = meta["title"], [x[4] for p in data["passages"][:12] if p["p"] == 1 for x in p["l"]]
     dull = re.match(r"(nouveau document|new document|document ?\d*$|doc ?\d+$|sans titre|untitled|capture|screenshot|scan|img|image|whatsapp|[\da-f-]{20,}$)", file, re.I)
-    subject = next((m[1].strip() for l in first for m in [re.match(r"\s*(?:objet|subject|object|betreff)\s*:\s*(.{4,90})", l, re.I)] if m), "")
+    subject = next((m[1].strip() for l in first for m in [re.match(r"\s*(?:objet|subject|object|betreff|الموضوع)\s*:\s*(.{4,90})", l, re.I)] if m), "")
+    bill = next((l.strip() for l in first[:8] if re.match(r"\W*(?:facture|invoice|re[cç]u|receipt|quittance|devis|bon de commande|فاتورة|وصل)\b.{0,40}$", l, re.I)), "")
+    if bill and first and same(t, first[0]) and not same(t, bill) and len(meta["pages"]) <= 4:      # the name of the firm stands over it
+        t = meta["title"] = f"{bill.rstrip(' .:')}, {t}" if len(bill) + len(t) < 100 else bill
     if len(meta["pages"]) <= 4 and meta["kind"] != "Research paper":
         cv = re.match(r"\W*cv\b|curriculum|resume\b", file, re.I)
-        if subject and not cv and (same(t, file) or scan or same(t, " ".join(meta["authors"][:1]))):
+        if subject and not cv and (same(t, file) or scan or same(t, " ".join(meta["authors"][:1])) or first and same(t, first[0]) and not re.match(r"\s*(?:objet|subject)", t, re.I)):
             meta["title"] = subject[:1].upper() + subject[1:]
         elif re.match(r"(dr|prof|mr?s?|mme)\.? ", t, re.I) and not dull or cv and not re.search(r"\bcv\b|curriculum|resume", t, re.I):
             meta["title"] = file if re.match(r"(dr|prof|mr?s?|mme)\.? ", t, re.I) else f"{file}: {t}"

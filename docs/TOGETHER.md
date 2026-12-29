@@ -125,4 +125,4 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 | 2.4.0 | 2.6.0 | 2 |
 | 2.4.1 | 2.7.0, 2.8.0 | 2 |
 | 2.5.0, 2.6.0 | 2.9.0 | 2 |
-| 2.6.1 | 2.10.0, 2.10.1 | 2 |
+| 2.6.1 | 2.10.0, 2.10.1, 2.11.0 | 2 |

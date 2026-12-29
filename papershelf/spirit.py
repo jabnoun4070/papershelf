@@ -355,7 +355,7 @@ class Spirit:
 
 
 # ---------- understanding a wish ----------
-PAGES = {"files": ("files", "fichiers", "ملفات"), "sheet": ("sheet", "sheets", "exercise sheet", "exercise sheets", "feuille d exercices", "feuilles d exercices", "exam", "examen"), "tables": ("tables", "tableaux", "جداول"), "figures": ("figures", "pictures", "images", "صور"), "equations": ("equations", "formulas", "formules"), "files?see=space": ("space", "disk", "espace", "disque"), "files?see=copies": ("duplicates", "equal files", "copies", "doublons"), "files?see=history": ("history", "historique"), "files?see=whole": ("programs", "apps"), "palace": ("palace", "memory palace", "palais"), "time": ("timeline", "frise"), "today": ("today", "aujourd hui"), "topics": ("topics", "themes"), "references": ("references", "bibliography", "bibliographie"), "": ("documents", "books", "all books", "tous les livres", "library")}
+PAGES = {"files": ("files", "fichiers", "ملفات"), "sheet": ("sheet", "sheets", "exercise sheet", "exercise sheets", "feuille d exercices", "feuilles d exercices", "exam", "examen"), "tables": ("tables", "tableaux", "جداول"), "figures": ("figures", "pictures", "images", "صور"), "equations": ("equations", "formulas", "formules"), "files?see=space": ("space", "disk", "espace", "disque"), "files?see=copies": ("duplicates", "equal files", "copies", "doublons"), "files?see=history": ("history", "historique"), "files?see=whole": ("programs", "apps"), "palace": ("palace", "memory palace", "palais"), "time": ("timeline", "frise"), "today": ("today", "aujourd hui"), "mail": ("mail", "mails", "my mail", "email", "emails", "inbox", "courrier", "courriers", "mes mails", "boite de reception", "البريد", "بريدي"), "writing": ("writing", "writing desk", "bureau d ecriture", "الكتابه"), "templates": ("templates", "modeles", "القوالب"), "code": ("code",), "research": ("research", "la recherche"), "help": ("help", "aide", "المساعده", "guide", "the guide", "le guide"), "care": ("safety", "updates", "safety and updates", "mises a jour"), "minds": ("minds",), "figure": ("exam figure", "exam figures"), "topics": ("topics", "themes"), "references": ("references", "bibliography", "bibliographie"), "": ("documents", "books", "all books", "tous les livres", "library")}
 V = r"(?:please |can you |could you |s il te plait |peux tu |tu peux |stp )?"
 RULES = [
     ("fix", rf"^{V}(?:correct|fix|corrige[rz]?|صحح)(?: me| moi)?(?: the| les?| la| my| mes| mon)?(?: spellings?| mistakes?| fautes?| orthographe| text| texte| sentence| phrase)*(?: d orthographe)?(?: in| de| du| dans| of)?(?: this| ce| cette)?\s*[:\n]\s*"),
@@ -367,11 +367,12 @@ RULES = [
     ("total", r"^(?:how much|combien|total\b|كم)"),
     ("go", rf"^{V}(?:go to|show me|show|open|take me to|va (?:a|aux|dans)|montre(?: moi)?|affiche|ouvre|اذهب)(?: the| les?| la| my| mes)?\s+"),
     ("open", rf"^{V}(?:open|read|ouvre[rz]?|lis|افتح)(?: me| moi)?(?: the| my| le| la| les| mon| ma)?(?: book| file| document| livre| fichier| cours)?\s+"),
-    ("find", r"^(?:i (?:want|need|would like|am looking for)|je (?:veux|voudrais|cherche)|j ai besoin (?:de|d)|j aimerais)(?: a| an| un| une| some| des)?(?: something| anything| quelque chose| book| books| livre| livres| file| files| fichiers?| documents?)?(?: about| on| for| sur| de| d)?\s+"),
+    ("find", r"^(?:i (?:want|need|would like|am looking for)|je (?:veux|voudrais|cherche)|اريد|احتاج|اين هو|j ai besoin (?:de|d)|j aimerais)(?: a| an| un| une| some| des)?(?: something| anything| quelque chose| book| books| livre| livres| file| files| fichiers?| documents?)?(?: about| on| for| sur| de| d)?\s+"),
     ("find", rf"^{V}(?:find|search(?: for)?|look for|where (?:is|are)|show me|show|cherche[rz]?|trouve[rz]?|ou (?:est|sont)|montre(?: moi)?|ابحث عن|اين)(?: me| moi)?(?: the| my| le| la| les| mon| ma| mes| all| tous)?\s+"),
 ]
-ASKS = re.compile(r"\?\s*$|؟\s*$|^(?:what|who|when|where|why|how|which|is|are|does|do|did|can|explain|tell me|quand|qui|quoi|que|quel|quelle|quels|quelles|pourquoi|comment|est ce|explique|dis moi|c est quoi|ما|من|متى|لماذا|كيف|هل|اشرح)\b")
+ASKS = re.compile(r"\?\s*$|؟\s*$|^(?:next|prochaine?s?) \w+|^(?:what|who|when|where|why|how|which|is|are|does|do|did|can|explain|tell me|quand|qui|quoi|que|quel|quelle|quels|quelles|pourquoi|comment|est ce|explique|dis moi|c est quoi|ما|من|متى|لماذا|كيف|هل|اشرح)\b")
 REQUEST = re.compile(r"^(?:(?:can|could|would|will) you\b|do (?:the|it|this|that|a|an|my|something)\b|(?:est ce que )?(?:tu peux|peux tu|pouvez vous|pourrais tu)\b|هل (?:يمكنك|تستطيعين|تستطيع))")      # a wish in the form of a question
+SLIPS = [re.compile(p, re.I) for p in (r"^(?:remid|remind|remnd|remin|rimind|remaind|remember)(?= me\b)", r"^(?:rapel+e?|rap+el+|rappele|rapp?elle)(?=[ -]moi\b)", r"\b(?:tomorow|tommorow|tommorrow|tomorro|tmrw|tomoro)\b")]
 THIS = re.compile(r"^(?:this|ce|cet|cette|هذا)?\s*(?:book|file|document|page|paper|livre|fichier|cours|it|الكتاب)?\s*[.!?]*$")
 
 
@@ -395,6 +396,8 @@ def _cut(text: str, rule: str):
 def understand(text: str) -> dict | None:
     """A wish that needs no model."""
     from . import aide, manual
+    text = SLIPS[0].sub("remind", SLIPS[1].sub("rappelle", SLIPS[2].sub("tomorrow", text)))
+    text = re.sub(r"^(?=(?:un peu )?plus (?:courte?|longue?|formel(?:le)?|polie?|claire?|simple)\W*$)", "rends le ", re.sub(r"^(?=(?:a bit |much )?(?:shorter|longer|simpler|clearer|(?:more )(?:formal|polite))\W*$)", "make it ", text, flags=re.I), flags=re.I)
     if card := manual.find(text):
         return {"act": "how", "card": card}
     todo = aide.understand(text, _flat(text), "")
@@ -404,6 +407,9 @@ def understand(text: str) -> dict | None:
     todo = wishes.understand(text, _flat(text))
     if todo:
         return todo
+    from . import ways
+    if way := ways.find(_flat(text)):
+        return way
     for act, rule in RULES:
         rest = _cut(text, rule)
         if rest is None:
@@ -420,6 +426,8 @@ def understand(text: str) -> dict | None:
             continue
         return {"act": act, "text": rest if act not in ("total", "order") else text}
     f = _flat(text)
+    if re.fullmatch(r"(?:please )?(?:undo|undo that|undo it|take it back|annule[rz]?|annule ca|annuler|تراجع|الغ ذلك)", f):
+        return {"act": "go", "to": "files?see=history"}
     if re.fullmatch(r"(?:hi|hello|hey|salut|bonjour|bonsoir|salam|marhba|عسلامة|مرحبا|السلام عليكم|coucou)[\s!.]*", f):
         return {"act": "hello"}
     if ASKS.search(f):
@@ -630,7 +638,12 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
     elif act == "how":
         from . import manual
         yield {"how": manual.told(wish["card"], T("en", "fr", "ar"))}
+    elif act == "bye":
+        yield {"say": T("Good night. I sleep on my pillow until you call.", "Bonne nuit. Je dors sur mon coussin jusqu’à ce que tu m’appelles.", "تصبح على خير. أنام على وسادتي حتى تناديني.")}
     elif act == "go":
+        if wish.get("way"):
+            yield {"go": wish["to"], "say": T(*wish["way"])}
+            return
         if wish.get("say") == "draw":
             yield {"go": wish["to"], "say": T("I draw it on its page: once for the students, once with the answers. Check it there.", "Je le dessine sur sa page : une fois pour les élèves, une fois avec les réponses. Vérifie-le là.", "أرسمه في صفحته: مرة للتلاميذ ومرة مع الأجوبة. تحقق منه هناك.")}
             return

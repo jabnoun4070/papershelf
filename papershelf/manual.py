@@ -8,7 +8,7 @@ from .metadata import fold
 
 CARDS = Path(__file__).parent / "web" / "guide" / "cards.json"
 HOW = re.compile(r"(?:how (?:do|can|could|would|should) (?:i|we|you)|how to|show me how|where (?:do|can) i|comment(?: est ce que)?(?: je| on| peut on| puis je| faire)?|montre moi comment|ou (?:est ce que je|puis je|peut on)|كيفيه|كيف|كيفاش|وين نلقي)\b")
-SMALL = set("how do can could would should i we you to the a an of in on my me with from it is are for and or this that what where please warqa show get into put make use one comment je on peut puis faire est ce que un une des les le la l d de du dans sur mon ma mes avec pour et ou à a en moi montre qu كيف كيفاش من في على الى إلى عن هل يمكن يمكنني أن ان ما هو هي".split())
+SMALL = set(fold("how do can could would should i we you to the a an of in on my me with from it is are for and or this that what where please warqa show get into put make use one comment je on peut puis faire est ce que un une des les le la l d de du dans sur mon ma mes avec pour et ou à a en moi montre qu كيف كيفاش من في على الى إلى عن هل يمكن يمكنني أن ان ما هو هي").split())
 
 
 def _words(t: str) -> list[str]:

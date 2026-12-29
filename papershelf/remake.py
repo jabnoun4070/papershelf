@@ -405,11 +405,19 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     """Everything the models find on a photo."""
     tell("Turning the page")
     whole = im.size
+    if im.mode in ("RGBA", "LA", "P"):          # what is see-through stands on white
+        im = im.convert("RGBA")
+        im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
     im = flat.screen(im)
     shot = im.size != whole                     # taken from the screen of a phone
-    im, quads = flat.upright(im)
-    tell("Making it flat")
-    s = flat.straight(im, quads)
+    ground = flat.drawn(im)                     # made by a program: it is flat and evenly lit already
+    if ground:
+        k = 2200 / max(im.size) if max(im.size) < 2200 else 1
+        s = im.convert("RGB").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) if k > 1 else im.convert("RGB")
+    else:
+        im, quads = flat.upright(im)
+        tell("Making it flat")
+        s = flat.straight(im, quads)
     W, H = s.size
     tell("Looking at its parts")
     parts = eyes.parts(s)
@@ -417,7 +425,9 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     pics = [p for p in parts if p["kind"] in PICTURE and p["sure"] > (.4 if p["kind"] == "image" else .5) and (p["box"][2] - p["box"][0]) * (p["box"][3] - p["box"][1]) > .012 * W * H]
     pics = [p for p in pics if p["kind"] == "chart" or not (edge(p["box"]) >= 2 and any(q["kind"] in ("text", "table", "doc_title") for q in parts))]
     pics = [p for p in pics if p["kind"] != "image" or p["sure"] > .6 or not _written(s, p["box"])]
-    page, light = flat.even(s, [p["box"] for p in pics])
+    if ground:                                  # a diagram is no photo on a page: its words and shapes are what is wanted
+        pics = [p for p in pics if p["kind"] == "chart" and (p["box"][2] - p["box"][0]) * (p["box"][3] - p["box"][1]) < .55 * W * H or not flat.plain(s.crop([int(v) for v in p["box"]]))]
+    page, light = flat.even(s, [p["box"] for p in pics], ground)
     for p in pics:
         if p["kind"] == "chart":
             p["box"] = _chart(ink(np.asarray(page)), p["box"])
@@ -433,7 +443,7 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics])
     a = np.asarray(page)
     I = ink(a)
-    return {"shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows}
+    return {"shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
 
 
 def make(im: Image.Image, tell=lambda *_: None) -> dict:
@@ -523,6 +533,8 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     items, colours = [], Counter()
     tell("Drawing frames and ornaments")
     left = _drawings(a, bare, raw, light, lines, pics, (X0, Y0, X1, Y1), [p["box"] for p in [*seen.get("maths", []), *forms]] + [f["dot"] for f in forms if f.get("dot")], seen_by_eye)
+    if seen.get("ground"):
+        _fields(raw, seen["ground"], left, float(np.median([ln.size for ln in lines] or [30])))
     left += [{"type": "line", "box": [x0, y, x1, y], "stroke": "#161616", "sw": t, "dots": 1} for x0, y, x1, t in dots]
     X0, Y0, X1, Y1 = min([X0, *(d["box"][0] for d in left)]), min([Y0, *(d["box"][1] for d in left)]), max([X1, *(d["box"][2] for d in left)]), max([Y1, *(d["box"][3] for d in left)])
     m = .065 * (X1 - X0)
@@ -1314,6 +1326,36 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=(), screen=False) -> li
                         clean[max(0, q[1] - 2):q[3] + 2, max(0, q[0] - 2):q[2] + 2] = 0
         out.append({"type": "path", "ink": clean, "box": d["box"], "fill": d["fill"], **({"layer": "notes"} if by_hand else {})})
     return out
+
+
+def _fields(raw, ground, out, size) -> None:
+    """The coloured fields of a diagram that a program drew: each is one colour, so it is found even when arrows tie its frame to others."""
+    import cv2
+    soft = cv2.medianBlur(np.clip(raw, 0, 255).astype(np.uint8), 5).astype(np.int16)
+    few = soft[::3, ::3].reshape(-1, 3)
+    v, back, n = np.unique(few // 5, axis=0, return_inverse=True, return_counts=True)
+    v = [np.median(few[back.ravel() == i], axis=0) for i in np.argsort(-n)[:16] if n[i] > .002 * len(few)]
+    kept = []
+    both = lambda a, b: max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1])) / max(1, (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - max(0, min(a[2], b[2]) - max(a[0], b[0])) * max(0, min(a[3], b[3]) - max(a[1], b[1])))
+    for k in v:
+        if np.abs(k - np.array(ground)).max() < 5 or any(np.abs(k - q).max() < 6 for q in kept):
+            continue
+        kept.append(k)
+        m = cv2.morphologyEx((np.abs(soft - k).max(2) <= 4).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+        _, _, st, _ = cv2.connectedComponentsWithStats(m)
+        for x, y, w, h, area in st[1:]:
+            box = [int(x), int(y), int(x + w), int(y + h)]
+            if min(w, h) < 1.6 * size or area < .45 * w * h:          # the words in it are holes
+                continue
+            edge = m[y:y + h, x:x + w]
+            if min(edge[:, w // 2 - 2:w // 2 + 2].max(), edge[2:6, w // 5:-w // 5].mean() > .55, edge[-6:-2, w // 5:-w // 5].mean() > .55, edge[h // 5:-h // 5, 2:6].mean() > .55, edge[h // 5:-h // 5, -6:-2].mean() > .55) == 0:
+                continue
+            old = next((d for d in out if d["type"] == "rect" and both(d["box"], box) > .75), None)
+            tone = _hex(np.clip(k / np.array(ground) * 255, 0, 255))
+            if old:
+                old.setdefault("fill", tone)
+            else:
+                out.insert(0, {"type": "rect", "box": box, "fill": tone, "r": [.35 * size] * 4})
 
 
 def _level(out, size) -> None:

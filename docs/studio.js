@@ -39,13 +39,13 @@ const picture = then => { const i = h("input", {type: "file", accept: "image/*"}
 
 /* ==================== a page rebuilt from a photo ==================== */
 async function remake(a, o) {
-  const p = A.byId.get(a[1]), n = Math.max(1, +o.page || 1); header("paper"); if (!p || !A.save) return main.replaceChildren(h("p", {class: "note"}, "Pages are rebuilt in the full app, on your computer."));
+  const p = A.byId.get(a[1]), n = Math.max(1, +o.page || 1), fig = n > 10000 && p?.items[n - 10001]; header("paper"); if (!p || !A.save) return main.replaceChildren(h("p", {class: "note"}, "Pages are rebuilt in the full app, on your computer."));
   main.replaceChildren(h("p", {class: "note"}, "Opening")); let d; try { [d] = await Promise.all([post({do: "page", id: p.id, page: n}), ready()]); } catch (e) { return main.replaceChildren(sheetBox(h("h1", {}, p.title), h("p", {}, why(e)))); }
-  const back = h("a", {class: "btn", href: route("paper/" + p.id)}, "Back to the book"), turn = d.pages > 1 && field("Page", choice(Array.from({length: d.pages}, (_, i) => [i + 1, `${i + 1}${d.done.includes(i + 1) ? " (rebuilt)" : ""}`]), n, v => location.hash = route("remake/" + p.id, {page: v})), "row");
+  const back = h("a", {class: "btn", href: route("paper/" + p.id)}, "Back to the book"), turn = d.pages > 1 && !fig && field("Page", choice(Array.from({length: d.pages}, (_, i) => [i + 1, `${i + 1}${d.done.includes(i + 1) ? " (rebuilt)" : ""}`]), n, v => location.hash = route("remake/" + p.id, {page: v})), "row");
   const run = async (box, which) => { try { await post({do: "rebuild", id: p.id, page: which}); await job(box); remake(a, o); } catch (e) { box.replaceChildren(h("p", {class: "bad"}, why(e))); } };
   if (!d.model) {
-    const box = h("div", {class: "after"}), ask = () => box.replaceChildren(h("p", {class: "prose"}, "The photo is turned, flattened and read. Then the page is built again: real text in a font that fits, pictures, frames, rules, highlights and handwritten notes, each in its place. It takes about a minute for one page. Your photo does not change."), h("div", {class: "acts"}, h("button", {class: "btn main", onclick: () => run(box, n)}, d.pages > 1 ? `Rebuild page ${n}` : "Rebuild this page"), d.pages > 1 && h("button", {class: "btn", onclick: () => run(box, "all")}, `Rebuild all ${d.pages} pages`)));
-    main.replaceChildren(sheetBox(h("h1", {}, p.title), box, h("div", {class: "acts"}, turn, back)), h("img", {class: "rphoto", src: `papers/${p.id}/pages/${n}.webp`, alt: "The photo of this page"})); return eyes(box, ask);
+    const box = h("div", {class: "after"}), ask = () => box.replaceChildren(h("p", {class: "prose"}, "The photo is turned, flattened and read. Then the page is built again: real text in a font that fits, pictures, frames, rules, highlights and handwritten notes, each in its place. It takes about a minute for one page. Your photo does not change."), h("div", {class: "acts"}, h("button", {class: "btn main", onclick: () => run(box, n)}, fig ? "Rebuild this figure" : d.pages > 1 ? `Rebuild page ${n}` : "Rebuild this page"), d.pages > 1 && !fig && h("button", {class: "btn", onclick: () => run(box, "all")}, `Rebuild all ${d.pages} pages`)));
+    main.replaceChildren(sheetBox(h("h1", {}, p.title), box, h("div", {class: "acts"}, turn, back)), h("img", {class: "rphoto", src: fig ? `papers/${p.id}/${fig.file}` : `papers/${p.id}/pages/${n}.webp`, alt: "The photo of this page"})); return eyes(box, ask);
   }
   edit(p, n, d, {back, turn, run});
 }
@@ -57,7 +57,7 @@ function edit(p, n, d, {back, turn, run}) {
   const save = () => { clearTimeout(timer); state.textContent = "Saving"; timer = setTimeout(async () => { try { await post({do: "keep", id: p.id, page: n, model: M}); state.textContent = "Saved"; } catch (e) { state.textContent = why(e); } }, 700); };
   const step = () => { past.push(copy()); if (past.length > 60) past.shift(); next = []; undo.disabled = false; redo.disabled = true; };
   const go = (from, to) => { if (!from.length) return; to.push(copy()); M.items = from.pop(); chosen = null; show(); save(); undo.disabled = !past.length; redo.disabled = !next.length; };
-  const undo = h("button", {class: "btn", disabled: true, onclick: () => go(past, next)}, "Undo"), redo = h("button", {class: "btn", disabled: true, onclick: () => go(next, past)}, "Redo");
+  const undo = h("button", {class: "btn", disabled: true, title: "Takes back your last change on this page", onclick: () => go(past, next)}, "Undo"), redo = h("button", {class: "btn", disabled: true, title: "Brings back what you took back", onclick: () => go(next, past)}, "Redo");
   try { const k = JSON.parse(localStorage.getItem(KEEP)); if (k) { keep = {...keep, ...k.keep}; } } catch { /* everything is shown */ }
   const SEEN = "papershelf-view-1", views = () => { try { return JSON.parse(localStorage.getItem(SEEN)) || {}; } catch { return {}; } }, own = `${p.id}/${n}`; clean = own in views() ? !!views()[own] : !!M.sheet && !M.page;      // a sheet of questions is shown written again; a worksheet with pictures as it was
   const remember = () => { try { localStorage.setItem(KEEP, JSON.stringify({keep})); const v = views(); delete v[own]; localStorage.setItem(SEEN, JSON.stringify(Object.fromEntries([...Object.entries(v).slice(-400), [own, clean ? 1 : 0]]))); } catch { /* for this page only */ } };

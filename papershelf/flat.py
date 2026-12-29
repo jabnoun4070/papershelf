@@ -183,11 +183,33 @@ def straight(im: Image.Image, quads=None, tall=2200) -> Image.Image:
     return Image.fromarray(cv2.remap(a, x - .5, y - .5, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
 
 
-def even(im: Image.Image, keep=()) -> tuple[Image.Image, np.ndarray]:
-    """The paper made white, shadows and coloured light removed. keep: boxes of pictures, whose light is taken from the paper around them."""
+def drawn(im: Image.Image) -> tuple | None:
+    """The colour of the ground when this was made by a program and not by a camera: a large part of it is one colour to the last bit. None for a photo or a scan."""
+    a = np.asarray(im.convert("RGB").resize((min(im.width, 900), max(1, round(im.height * min(im.width, 900) / im.width))), Image.NEAREST)).astype(np.int64)
+    c = (a[:, :, 0] << 16) | (a[:, :, 1] << 8) | a[:, :, 2]
+    v, n = np.unique(c, return_counts=True)
+    k = int(v[n.argmax()])
+    rgb = (k >> 16, k >> 8 & 255, k & 255)
+    return rgb if n.max() > .3 * c.size and min(rgb) > 200 else None
+
+
+def plain(im: Image.Image) -> bool:
+    """Drawn with a few colours, as a diagram is and a photo is not."""
+    a = np.asarray(im.convert("RGB").resize((min(im.width, 500), max(1, round(im.height * min(im.width, 500) / im.width))), Image.NEAREST)).reshape(-1, 3) // 12
+    n = np.sort(np.unique(a, axis=0, return_counts=True)[1])[::-1]
+    return bool(n[:8].sum() > .82 * len(a))
+
+
+def even(im: Image.Image, keep=(), ground=None) -> tuple[Image.Image, np.ndarray]:
+    """The paper made white, shadows and coloured light removed. keep: boxes of pictures, whose light is taken from the paper around them. ground: the colour of the paper, when no light fell on it."""
     import cv2
     a = np.asarray(im.convert("RGB")).astype(np.float32)
     h, w = a.shape[:2]
+    if ground:
+        big = np.broadcast_to(np.array(ground, np.float32), a.shape).copy()
+        out = np.clip(a / big * 250 + .5, 0, 255).astype(np.uint8)
+        out[out.min(2) >= 248] = 255
+        return Image.fromarray(out), big
     k = 700 / max(h, w)
     s = cv2.resize(a, (int(w * k), int(h * k)), interpolation=cv2.INTER_AREA)
     m = np.ones(s.shape[:2], np.uint8)
@@ -209,7 +231,9 @@ def even(im: Image.Image, keep=()) -> tuple[Image.Image, np.ndarray]:
         for z in range(3):
             bg[:, :, z] += cv2.blur(s[:, :, z] * m, (r, r)) * f
         total += c
+    none = total < 1e-5                         # no paper far and wide, as behind a large picture: its light is that of the rest of the page
     bg /= np.maximum(total, 1e-9)[:, :, None]
+    bg[none] = np.median(s[m > 0], axis=0) if m.any() else 255
     bg = cv2.GaussianBlur(bg, (0, 0), 5)
     big = np.maximum(cv2.resize(bg, (w, h), interpolation=cv2.INTER_CUBIC), 30)
     return Image.fromarray(np.clip(a / big * 250 + .5, 0, 255).astype(np.uint8)), big

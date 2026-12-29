@@ -22,7 +22,8 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-KIT = "1"
+KIT, FOR = "2", "2.11.0"
+HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 REAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
 PS = Path(os.environ.get("KIT_PAPERSHELF") or REAL / "Programs/Papershelf")
@@ -30,6 +31,9 @@ FC = Path(os.environ.get("KIT_FLOWCRAFT") or REAL / "Programs/FlowCraft")
 OWN = Path(os.environ.get("PAPERSHELF_MODELS") or REAL / "Papershelf")
 P, F = 8796, 8797
 QUICK = "quick" in sys.argv
+ONLY = [a[5:].lower() for a in sys.argv if a.startswith("only=")]        # only=stencil: this one, and what it needs
+BASE = ("This computer", "A library", "The browser", "FlowCraft starts", "Papershelf starts")
+sys.path.insert(0, str(HERE))
 T = Path(tempfile.mkdtemp(prefix="papershelf-kit-")).resolve()
 OUT = T / "results"
 OUT.mkdir()
@@ -55,6 +59,8 @@ class Skip(Exception):
 
 
 def test(name, f, *a):
+    if ONLY and not name.startswith(BASE) and not any(o in name.lower() for o in ONLY):
+        return None
     t = time.perf_counter()
     r = {"name": name, "ok": True, "note": ""}
     print(f"  {name} ... ", end="", flush=True)
@@ -67,7 +73,7 @@ def test(name, f, *a):
         R.append({**r, "secs": round(time.perf_counter() - t, 1)})
         raise
     except Exception as e:
-        r.update(ok=False, note=hide(f"{type(e).__name__}: {e}")[:900], trace=hide(traceback.format_exc()[-1500:]))
+        r.update(ok=False, note=hide(f"{type(e).__name__}: {e}")[:900], trace=hide(traceback.format_exc()[-2500:]))
     r["secs"] = round(time.perf_counter() - t, 1)
     R.append(r)
     say({True: "good", False: "FAILED", None: "left out"}[r["ok"]] + f"  ({r['secs']} s)" + ("" if r["ok"] else "  " + r["note"][:200]))
@@ -233,6 +239,26 @@ def invent():
     im.save(d / "photo of a sheet.jpg", quality=88)
 
 
+def more():
+    """More invented papers: a lesson with figures, a diagram, and the everyday papers with known answers."""
+    import everyday
+    import mkpdf
+    from PIL import Image, ImageDraw, ImageFont
+    d = T / "Documents of Salma"
+    everyday.write(d)
+    mkpdf.make(d / "lesson with figures.pdf")
+    font = next((str(p) for p in (Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts/arial.ttf", Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf")) if p.is_file()), None)
+    f = ImageFont.truetype(font, 26) if font else ImageFont.load_default(26)
+    im = Image.new("RGB", (1300, 700), "white")
+    q = ImageDraw.Draw(im)
+    for x, y, t, c in ((60, 60, "Read the file", "#e8f3ec"), (480, 60, "Check the names", "#eef2fa"), (900, 60, "Write the report", "#f5f5f5"), (480, 400, "Ask the reader", "#eef2fa")):
+        q.rounded_rectangle([x, y, x + 320, y + 140], 16, fill=c, outline="#245a7a", width=4)
+        q.text((x + 40, y + 55), t, font=f, fill="#111111")
+    for a, b in (((380, 130), (476, 130)), ((800, 130), (896, 130)), ((640, 200), (640, 396))):
+        q.line([a, b], fill="#245a7a", width=4)
+    im.save(d / "steps of a program.png")
+
+
 def borrow():
     """The models that are already here, as second names of the same files: nothing is copied or fetched again, and nothing of yours can be changed."""
     n = 0
@@ -295,6 +321,228 @@ def answers(port, wait=90):
 INFO: dict = {}
 
 
+# ---------- first of all: what is missing ----------
+def models():
+    """Fetches the parts of Papershelf that are not here yet, into the place where the program itself keeps them. They stay."""
+    from papershelf import ready, spirit
+    (T / "get").mkdir()
+    sp = spirit.Spirit(T / "get")
+    d = ready.state(T / "get")
+    NAME = {"photos": "Reading photos and formulas", "mind": "Warqa's mind", "pen": "The checkers for writing", "room": "The closed room for code", "glance": "A glance at your pictures", "sight": "Pictures in words"}
+    lack = {i: ready._part(i, d, sp) for i in NAME}
+    INFO["parts before"] = {NAME[i]: s[0] for i, s in lack.items()}
+    want = [i for i, (s, _) in lack.items() if s in ("get", "old")]
+    if not want:
+        return "everything was here already"
+    size = sum(lack[i][1] for i in want) / 1e9
+    say(f"\n    Missing: {', '.join(NAME[i] for i in want)}. About {size:.1f} GB. It goes on from where it stopped if the connection breaks.")
+    free = shutil.disk_usage(REAL).free / 1e9
+    need(free > size * 1.4 + 2, f"there are only {free:.0f} GB free")
+    bad, t = [], time.perf_counter()
+    for i in want:
+        for go in range(6):
+            last = [0]
+
+            def step(done, total, *a):
+                k = int(100 * done / total) if total else 0
+                if k >= last[0] + 5 or k == 100 != last[0]:
+                    last[0] = k
+                    print(f"\r    {NAME[i]}: {k} %   ", end="", flush=True)
+            try:
+                if ready._part(i, d, sp)[0] in ("get", "old"):
+                    ready._bring(i, d, sp, step)
+                print(f"\r    {NAME[i]}: here          ", flush=True)
+                break
+            except Exception as e:
+                if go == 5:
+                    bad.append(f"{NAME[i]}: {e}")
+                    print(f"\r    {NAME[i]}: could not be fetched", flush=True)
+                else:
+                    time.sleep(8 * (go + 1))
+    INFO["parts after"] = {NAME[i]: ready._part(i, d, sp)[0] for i in NAME}
+    need(not bad, "; ".join(bad))
+    return f"{len(want)} parts fetched in {(time.perf_counter() - t) / 60:.0f} minutes"
+
+
+# ---------- all the tests that were ever written for the two programs ----------
+def twin(src, to, leave=()):
+    """The same files under a second name: no room is used, and the installed program is not touched."""
+    for f in src.rglob("*"):
+        r = f.relative_to(src)
+        if f.is_file() and "__pycache__" not in r.parts and not any(f.name.endswith(x) for x in leave):
+            t = to / r
+            t.parent.mkdir(parents=True, exist_ok=True)
+            try:
+                os.link(f, t)
+            except OSError:
+                shutil.copyfile(f, t)
+
+
+GUARD = r'''"""Tests must not change the Windows of the person: no shortcut, no entry in the registry, no window. Loaded by every Python that the kit starts."""
+import os, subprocess, sys
+if sys.platform == "win32":
+    try:
+        import ctypes, winreg
+        _k = winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, r"Software\PapershelfTestKit", 0, winreg.KEY_ALL_ACCESS)
+        ctypes.windll.advapi32.RegOverridePredefKey.argtypes = [ctypes.c_void_p, ctypes.c_void_p]
+        ctypes.windll.advapi32.RegOverridePredefKey(ctypes.c_void_p(0x80000001), ctypes.c_void_p(int(_k)))
+    except Exception:
+        pass
+    _no = {"powershell", "powershell.exe", "pwsh", "explorer", "explorer.exe", "schtasks", "schtasks.exe", "reg", "reg.exe", "start"}
+    _P = subprocess.Popen
+    class Popen(_P):
+        def __init__(self, args, *a, **k):
+            first = os.path.basename(str(args[0] if isinstance(args, (list, tuple)) else str(args).split(" ")[0])).lower().strip('"')
+            if first in _no:
+                args = [sys.executable, "-c", "raise SystemExit(1)"]
+                k.pop("shell", None)
+            super().__init__(args, *a, **k)
+    subprocess.Popen = Popen
+    os.startfile = lambda *a, **k: None
+try:
+    import webbrowser
+    webbrowser.open = webbrowser.open_new = webbrowser.open_new_tab = lambda *a, **k: True
+except Exception:
+    pass
+'''
+
+
+def roots():
+    """The installed programs under second names, with the guard: all tests run there, never in the installed ones."""
+    global PSX, FCX
+    (T / "pp").mkdir(exist_ok=True)
+    (T / "pp/sitecustomize.py").write_text(GUARD, encoding="utf-8")
+    (T / "a2/Microsoft/Windows/SendTo").mkdir(parents=True, exist_ok=True)
+    if PS.is_dir():
+        twin(PS, T / "inst", ("._pth", ".pdb", "update-result.json"))
+        PSX = [str(T / "inst/python/python.exe")]
+        ENV["PYTHONPATH"] = os.pathsep.join([str(T / "pp"), str(T / "inst/app")])
+        ENV["APPDATA"] = str(T / "a2")
+    if (FC / "app/FlowCraft.pyw").is_file():
+        twin(FC, T / "fc", ("._pth", ".pdb"))
+        FCX = [str(T / "fc/python/python.exe"), str(T / "fc/app/FlowCraft.pyw")]
+
+
+PSX, FCX = [sys.executable], []
+
+
+def suite_env(app, **k):
+    e = {**os.environ, "APPDATA": str(T / "a2"), "PYTHONPATH": os.pathsep.join([str(T / "pp"), str(app), str(HERE / "lib")]), "PYTHONIOENCODING": "utf-8", "PYTHONUTF8": "1", "LOCALAPPDATA": str(T / "l2"), "PAPERSHELF_MODELS": str(T / "m2"), "CI": "true", **({} if WIN else {"HOME": str(T / "h")}), **k}
+    e["PATH"] = str(T / "inst/tesseract") + os.pathsep + e.get("PATH", "")
+    return e
+
+
+def old_tests():
+    import xml.etree.ElementTree as X
+    if PS.is_dir():
+        app = T / "inst/app"
+        exe = str(T / "inst/python/python.exe")
+    else:                                        # not on Windows: from the folder of the program
+        app, exe = T / "inst/app", sys.executable
+        import papershelf
+        twin(Path(papershelf.__file__).parent, app / "papershelf")
+    shutil.copytree(HERE / "papershelf", app, dirs_exist_ok=True)
+    (T / "l2").mkdir(exist_ok=True)
+    total, bad, skipped = 0, [], []
+    files = sorted((app / "tests").glob("test_*.py"))
+    for n, f in enumerate(files):
+        x = T / f"j{n}.xml"
+        try:
+            r = subprocess.run([exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["--deselect", "tests/test_trust.py::test_the_change_and_the_way_back", "--deselect", "tests/test_quick.py::test_send_to_menu"] if WIN else []), "--basetemp", str(T / "pt"), f"--junitxml={x}", f"tests/{f.name}"], cwd=app, env=suite_env(app, **({"PAPERSHELF_MODELS": str(T / "m")} if f.stem in ("test_diagram", "test_page_document", "test_rewrite", "test_photo_sheet") else {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200, **({"creationflags": 0x08000000} if WIN else {}))
+            tail = r.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            bad.append(f"{f.stem}: not done after 20 minutes")
+            print("T", end="", flush=True)
+            continue
+        if not x.is_file():
+            bad.append(f"{f.stem}: did not run: {tail[-500:]}")
+            print("X", end="", flush=True)
+            continue
+        got = 0
+        for c in X.parse(x).getroot().iter("testcase"):
+            total += 1
+            e = c.find("failure") if c.find("failure") is not None else c.find("error")
+            if e is not None:
+                got += 1
+                bad.append(f"{f.stem}::{c.get('name')}: {(e.get('message') or '')[:300]} … {(e.text or '')[-900:]}")
+            elif c.find("skipped") is not None:
+                skipped.append(f"{f.stem}::{c.get('name')}: {(c.find('skipped').get('message') or '')[:90]}")
+        print("F" if got else ".", end="", flush=True)
+    INFO["old tests, faults"], INFO["old tests, left out"] = [hide(b) for b in bad], [hide(b) for b in skipped]
+    need(not bad, f"{total - len(bad)} of {total} hold. Faults: " + "; ".join(b.split(":")[0] + "::" + b.split("::")[-1].split(":")[0] for b in bad)[:700])
+    return f"{total - len(skipped)} tests hold, {len(skipped)} left out"
+
+
+def old_flowcraft(exe):
+    if (FC / "app/FlowCraft.pyw").is_file():
+        app, py_ = T / "fc/app", str(T / "fc/python/python.exe")
+    else:
+        app, py_ = T / "fc/app", sys.executable
+        twin(FC / "flowcraft", app / "flowcraft")
+        if (FC / "FlowCraft.pyw").is_file():
+            shutil.copyfile(FC / "FlowCraft.pyw", app / "FlowCraft.pyw")
+    shutil.copytree(HERE / "flowcraft", app, dirs_exist_ok=True)
+    flags = ["--disable-gpu", "--disable-gpu-compositing", "--disable-software-rasterizer", "--disable-3d-apis"]
+    (T / "pp").mkdir(exist_ok=True)
+    (T / "pp/sitecustomize.py").write_text(GUARD + f"""
+try:
+    from playwright.sync_api import BrowserType
+    _go = BrowserType.launch
+    def launch(self, **k):
+        k.pop('channel', None)
+        k.update(executable_path={str(exe)!r}, headless=True, args=[*(a for a in (k.get('args') or []) if {WIN!r} is False or a != '--no-sandbox'), *{flags!r}])
+        return _go(self, **k)
+    BrowserType.launch = launch
+except Exception:
+    pass
+""", encoding="utf-8")
+    node = next(iter((HERE / "lib/playwright/driver").glob("node*")), None) or shutil.which("node")
+    if "node" not in str(node) or not Path(node).is_file():
+        import playwright
+        node = Path(playwright.__file__).parent / "driver/node"
+    bad, good = [], 0
+    for f in [*sorted((app / "checks").glob("test_*.py")), *sorted((app / "checks").glob("test_*.mjs"))]:
+        if f.name in ("test_windows.py",):       # it opens and closes real windows
+            continue
+        try:
+            r = subprocess.run([py_, str(f)] if f.suffix == ".py" else [str(node), str(f)], cwd=app, env=suite_env(app, PAPERSHELF_MODELS=str(T / "m3")), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200, **({"creationflags": 0x08000000} if WIN else {}))
+            o = r.stdout.decode("utf-8", "replace")
+        except subprocess.TimeoutExpired:
+            bad.append(f"{f.name}: not done after 20 minutes")
+            print("T", end="", flush=True)
+            continue
+        if r.returncode:
+            w = [l for l in o.splitlines() if re.match(r"(?:WRONG|FAIL|not ok|Traceback|\w*Error)", l.strip())]
+            bad.append(f"{f.name}: {' | '.join(w)[:700]} … {o[-500:]}")
+        else:
+            good += 1
+        print("F" if r.returncode else ".", end="", flush=True)
+    INFO["old FlowCraft checks, faults"] = [hide(b) for b in bad]
+    need(not bad, f"{good} files of checks hold, {len(bad)} do not: " + ", ".join(b.split(":")[0] for b in bad))
+    return f"{good} files of checks hold"
+
+
+def real_library():
+    """How your own library stands, in numbers only: no name, no title, no word of a file."""
+    lib = Path.home() / "Papershelf"
+    if not (lib / "data/library.js").is_file():
+        raise Skip("no library was found in the usual place")
+    P_ = json.loads((lib / "data/library.js").read_text(encoding="utf-8").split("=", 1)[1][:-1])["papers"]
+    of = {}
+    try:
+        of = json.loads((lib / "data/facts.js").read_text(encoding="utf-8").split("=", 1)[1].rsplit(";", 1)[0])["of"]
+    except (OSError, ValueError):
+        pass
+    from collections import Counter
+    now = time.strftime("%Y-%m-%d")
+    coming = [(d[0], d[1]) for f in of.values() for d in f.get("dates", []) if d[0] >= now]
+    INFO["your library in numbers"] = {"books": len(P_), "kinds": Counter(p.get("kind") for p in P_), "what": Counter(p.get("what") for p in P_), "scanned": sum(bool(p.get("scanned")) for p in P_), "scans with pages nobody could read": sum(bool(p.get("unread")) for p in P_), "titles from the file name": sum(p.get("title_source") == "file name" for p in P_), "without a subject": sum(p.get("subject") in ("Unsorted", "", None) for p in P_), "private": sum(bool(p.get("private")) for p in P_),
+                                       "figures": sum(i["kind"] == "figure" for p in P_ for i in p["items"]), "tables": sum(i["kind"] == "table" for p in P_ for i in p["items"]), "coming days found": len(coming), "of them told": sum(r == "ends" for _, r in coming), "calendars and invitations": sum(bool(f.get("agenda")) for f in of.values()), "invitations": sum(bool((f.get("agenda") or {}).get("to_whom")) for f in of.values()), "largest file of the library MB": round((lib / "library.db").stat().st_size / 1e6)}
+    from papershelf import forms
+    INFO["your library in numbers"]["your name is known to Warqa"] = bool(forms.me(lib)["facts"].get("name"))
+    return f"{len(P_)} books, looked at from outside, in numbers only"
+
+
 def keep():
     (OUT / "results.json").write_text(json.dumps({"kit": KIT, "info": INFO, "tests": R}, ensure_ascii=False, indent=1), encoding="utf-8")
 
@@ -316,27 +564,31 @@ def computer():
         except Exception as e:
             INFO["report"] = hide(f"the report could not be made: {type(e).__name__} {e}")
     v = tuple(int(x) for x in __version__.split("."))
-    need(v >= (2, 10), f"this is Papershelf {__version__}; the kit is for 2.10.0 or newer. Update first")
+    need(__version__ == FOR or os.environ.get("KIT_ANY"), f"this is Papershelf {__version__}; the kit was made for {FOR}. Update Papershelf first, then run it again")
     return f"Papershelf {__version__}, FlowCraft {INFO['flowcraft'] or 'is not installed'}"
 
 
 def make_library():
     invent()
+    more()
     n = borrow()
     t = time.perf_counter()
-    r = subprocess.run([py(PS), "-m", "papershelf", "build", str(T / "Documents of Salma"), "-o", str(T / "lib")], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600, **({"creationflags": 0x08000000} if WIN else {}))
+    roots()
+    r = subprocess.run([*PSX, "-m", "papershelf", "build", str(T / "Documents of Salma"), "-o", str(T / "lib")], env=ENV, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=600, **({"creationflags": 0x08000000} if WIN else {}))
     need(r.returncode == 0, r.stdout.decode("utf-8", "replace")[-700:])
     from papershelf import __version__
     (T / "lib/ready.json").write_text(json.dumps({"version": __version__, "uses": ["study"], "set": "2027-01-01"}))
     k = json.loads((T / "lib/data/library.js").read_text(encoding="utf-8").split("=", 1)[1][:-1])["papers"]
-    need(len(k) == 7, f"{len(k)} books of 7")
-    return f"7 books in {time.perf_counter() - t:.0f} s, {n} parts of models found"
+    import everyday
+    want = 7 + 2 + len(everyday.DOCS)
+    need(len(k) == want, f"{len(k)} books of {want}")
+    return f"{want} books in {time.perf_counter() - t:.0f} s, {n} parts of models found"
 
 
 def open_app(B):
     from papershelf import gate
     t = time.perf_counter()
-    start("papershelf", [py(PS), "-m", "papershelf", "serve", str(T / "lib"), "--port", str(P), "--no-browser"])
+    start("papershelf", [*PSX, "-m", "papershelf", "serve", str(T / "lib"), "--port", str(P), "--no-browser"])
     answers(P)
     a = time.perf_counter() - t
     B.go(gate.address(f"http://127.0.0.1:{P}/", gate.key(T / "lib"), "list.html"))
@@ -359,6 +611,98 @@ def page(B, h, wait=1.2):
     B.js(f"location.hash={json.dumps(h)}")
     time.sleep(wait)
     calm(B)
+
+
+def book_of(name):
+    return next(p for p in json.loads((T / "lib/data/library.js").read_text(encoding="utf-8").split("=", 1)[1][:-1])["papers"] if p["file"] == name)
+
+
+def everyday_papers(B):
+    import everyday
+    g, a, m = everyday.judge(T / "lib")
+    INFO["everyday papers"] = m
+    need(g == a, f"{g} of {a} expectations hold. " + "; ".join(m)[:600])
+    return f"{a} expectations hold: dates told, titles, kinds"
+
+
+def everyday_words(B):
+    import everyday
+    g, a, m = everyday.ask()
+    INFO["everyday words"] = m
+    need(g == a, f"{g} of {a} understood. " + "; ".join(m)[:600])
+    return f"{a} sentences in three languages understood without a model"
+
+
+def trail(B):
+    for p in ("#/files", "#/figures", "#/writing"):
+        page(B, p, 1.4)
+    B.press("Back", "document.querySelector('#trail')")
+    time.sleep(1)
+    need(B.js("location.hash") == "#/figures", f"Back led to {B.js('location.hash')}")
+    B.press("Back", "document.querySelector('#trail')")
+    time.sleep(1)
+    need(B.js("location.hash") == "#/files", "Back a second time did not lead to Files")
+    B.press("What can I do here?", "document.querySelector('#trail')")
+    B.till("document.querySelector('.whatbox')&&document.querySelector('.whatbox').innerText.length>60")
+    B.js("document.querySelector('.whatbox').close()")
+    B.clean("the way back")
+
+
+def rebuilt(B):
+    from papershelf import eyes as e
+    if not (T / "m/eyes").is_dir() or get_in(B, "api/eyes").get("ready") is not True:
+        raise Skip("the part “Reading photos and formulas” is not here")
+    out = []
+    pdf, pic = book_of("lesson with figures.pdf"), book_of("steps of a program.png")
+    for name, pid, n, words in (("a photo of a sheet", book_of("photo of a sheet.jpg")["id"], 1, ["lighthouse", "horizon"]), ("one figure of a PDF", pdf["id"], 10001, []), ("a diagram", pic["id"], 1, ["Read the file", "Check the names", "Ask the reader"])):
+        page(B, f"#/remake/{pid}?page={n}", 1.5)
+        t = time.perf_counter()
+        B.press("Rebuild this")
+        B.till("[...document.querySelectorAll('main button')].some(b=>b.innerText.trim()==='Undo')||document.querySelector('main .bad')", 600)
+        time.sleep(1)
+        B.shot("rebuilt " + name)
+        m = json.loads((T / f"lib/remade/{pid}-{n}.json").read_text(encoding="utf-8"))
+        said = " ".join("".join(r.get("t", "") for r in ln["runs"]) for i in m["items"] if i["type"] == "text" for ln in i["lines"])
+        need(all(w in said for w in words), f"{name}: the words read are “{said[:200]}”")
+        out.append(f"{name} {time.perf_counter() - t:.0f} s")
+    off = "[...document.querySelectorAll('main button')].find(b=>b.innerText.trim()==='Undo').disabled"
+    need(B.js(off), "Undo is on before anything was changed")
+    r = B.js("(()=>{const e=[...document.querySelectorAll('main svg [data-id]')].find(e=>e.tagName==='text'||e.querySelector('text'));const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2,e.dataset.id]})()")
+    pos = lambda: B.js(f"(()=>{{const r=document.querySelector('main svg [data-id=\"{r[2]}\"]').getBoundingClientRect();return Math.round(r.left)}})()")
+    a = pos()
+    for ty, dx, b in (("mousePressed", 0, 1), ("mouseMoved", 30, 1), ("mouseMoved", 60, 1), ("mouseReleased", 60, 0)):
+        B.do("Input.dispatchMouseEvent", type=ty, x=r[0] + dx, y=r[1], button="left", buttons=b, clickCount=1)
+    time.sleep(.5)
+    b = pos()
+    B.press("Undo")
+    time.sleep(.4)
+    c = pos()
+    need(abs(b - a) > 30 and abs(c - a) < 3, f"moved from {a} to {b}, after Undo {c}")
+    B.clean("the rebuilt pages")
+    return ", ".join(out) + "; Undo works"
+
+
+def everything(B):
+    from press import press_everything
+    w = get_in(B, "api/pen", {"do": "save", "text": "# Un cours\n\nTexte avec un erreur et et une formule $x^2$.", "title": "Cours", "lang": "fr"})["id"]
+    s = get_in(B, "api/studio", {"do": "keepsheet", "sheet": {"head": {"lang": "fr"}, "look": {}, "items": [{"text": "Résoudre $x^2 = 9$.", "points": "3"}]}})["id"]
+    pdf = book_of("lesson with figures.pdf")["id"]
+    L = [f"paper/{pdf}", f"paper/{book_of('photo of a sheet.jpg')['id']}", f"paper/{book_of('Marks of the class.csv')['id']}", f"remake/{pdf}?page=1", f"writing/{w}", f"sheet/{s}", f"calendar/from/{book_of('exam plan.txt')['id']}", *(f"{x}/{pdf}" for x in ("quick", "family", "cards", "versus", "theatre", "steps"))]
+    L += "today documents figures tables equations files files?see=find files?see=copies files?see=space files?see=history files?see=folders files?see=whole quick quick?task=convert quick?task=extract quick?task=rebuild quick?task=pdf quick?task=compare writing sheet sheet/new templates figure research research/check research/table code code/hub calendar reminders spirit mail mail/accounts minds pictures ready care power settings together help about legal recall explore ghosts time map galaxy city colours album play topics references".split()
+
+    def go(r):
+        if not B.js("!!document.querySelector('main')&&!!window.App"):
+            B.go(f"http://127.0.0.1:{P}/list.html")
+            time.sleep(1)
+        B.js("location.hash='#/x'+Date.now()")
+        B.js(f"location.hash={json.dumps('#/' + r)}")
+        time.sleep(.6)
+        calm(B)
+    n, bad = press_everything(B, L, go, lambda: (T / "papershelf.log").read_text("utf-8", "replace"), step=lambda r: print(".", end="", flush=True))
+    INFO["faults after a press"] = [hide(x) for x in bad]
+    B.errors = []
+    need(not bad, f"{n} buttons pressed, {len(bad)} faults: " + " || ".join(bad)[:800])
+    return f"{n} buttons on {len(L)} pages pressed, no fault"
 
 
 PAGES = "today documents figures files files?see=copies files?see=history quick writing sheet templates figure research research/check code calendar reminders mail/accounts minds pictures ready care power settings together help about legal explore spells".split()
@@ -446,14 +790,33 @@ def how(B):
     B.clean("Warqa")
 
 
+QUESTIONS = [("What is the voltage across a resistor?", "product|resistance|R I|U ="), ("When do I have to pay the electricity bill?", "day"), ("Quand est mon rendez-vous à l'hôpital ?", "day2"), ("Who is present in the meeting?", "Karim"), ("متى ينتهي أجل إيداع الملفات؟", "."), ("What is the index of refraction of glass?", "1[.,]5"), ("What is the capital of Exampleland?", "not|n't|no ")]
+
+
+def talk(B, text):
+    x = B.js(f"(async()=>{{const r=await fetch('api/spirit',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{do:'ask',text:{json.dumps(text)},lang:'en'}})}});return (await r.text()).slice(0,20000)}})()", 600)
+    rows = [json.loads(l) for l in x.splitlines() if l.startswith("{")]
+    return "".join(str(r.get("t") or r.get("word") or "") for r in rows) or " ".join(str(r.get("say") or "") for r in rows), rows
+
+
 def answer(B):
+    import everyday
     s = get_in(B, "api/spirit?wide")
     if not s.get("ready"):
         raise Skip("no mind is on this computer")
-    t = time.perf_counter()
-    x = B.js("(async()=>{const r=await fetch('api/spirit',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({do:'ask',text:'What is the voltage across a resistor?',lang:'en'})});return (await r.text()).slice(0,6000)})()", 400)
-    INFO["answer"] = hide(x[-2500:])
-    return f"{s.get('mind')}: {time.perf_counter() - t:.0f} s. " + " ".join(re.findall(r'"(?:word|t|say|text)": ?"([^"]*)"', x))[:300]
+    INFO["answers"], good, secs = [], 0, []
+    for q, w in QUESTIONS:
+        t = time.perf_counter()
+        a, rows = talk(B, q)
+        d = time.perf_counter() - t
+        want = {"day": str(everyday.D(9).day), "day2": str(everyday.D(11).day)}.get(w, w)
+        ok = bool(re.search(want, a, re.I))
+        good += ok
+        secs.append(d)
+        INFO["answers"].append({"q": q, "a": hide(a)[:700], "right": ok, "secs": round(d, 1), "raw": "" if a else hide(json.dumps(rows, ensure_ascii=False))[:700]})
+        print("+" if ok else "-", end="", flush=True)
+    say(" ")
+    return f"{s.get('mind')}: {good} of {len(QUESTIONS)} right, {sorted(secs)[len(secs) // 2]:.0f} s for an answer. The answers are in the results"
 
 
 def get_in(B, u, d=None, wait=120):
@@ -566,7 +929,7 @@ def draw_app(B):
     need((FC / "app/FlowCraft.pyw").is_file() or os.environ.get("KIT_FLOWCRAFT"), "FlowCraft is not installed")
     t = time.perf_counter()
     if (FC / "app/FlowCraft.pyw").is_file():
-        start("flowcraft", [py(FC), str(FC / "app/FlowCraft.pyw"), "serve", "--port", str(F), "--folder", str(T / "drawings")])
+        start("flowcraft", [*FCX, "serve", "--port", str(F), "--folder", str(T / "drawings")])
     else:
         start("flowcraft", [sys.executable, "-m", "flowcraft", "serve", "--port", str(F), "--folder", str(T / "drawings")], FC)
     answers(F)
@@ -742,6 +1105,21 @@ def finish(B):
         for x in sorted(OUT.iterdir()):
             f.write(x, x.name)
     os.chdir(Path.home())
+    if WIN:
+        try:
+            import winreg
+
+            def away(k):
+                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, k, 0, winreg.KEY_ALL_ACCESS) as h:
+                    while True:
+                        try:
+                            away(k + "\\" + winreg.EnumKey(h, 0))
+                        except OSError:
+                            break
+                winreg.DeleteKey(winreg.HKEY_CURRENT_USER, k)
+            away(r"Software\PapershelfTestKit")
+        except OSError:
+            pass
     for _ in range(5):
         shutil.rmtree(T, ignore_errors=True)
         if not T.exists():
@@ -752,20 +1130,31 @@ def finish(B):
 
 def main():
     say("\nTest of Papershelf and FlowCraft on this computer\n")
-    say("It uses invented documents only. Your library, files, mail and keys are not opened, and nothing is sent.")
+    say("It uses invented documents only. Your files, mail and keys are not opened, and nothing is sent. Of your own library it takes some numbers.")
     say("The graphics card is not used. You can go on working, but it is quicker if you wait. Ctrl+C stops it, and what is done is kept.\n")
     if not QUICK:
-        say("It takes about 5 minutes, and up to 30 more if Warqa's eyes are installed.\n")
+        say("First it fetches the parts that are missing (up to about 4 GB, only the first time). They stay in Papershelf.")
+        say("Then it tests everything, old and new. This takes one to two hours. Plug the computer in and leave this window open.\n")
+        if WIN:                                  # the computer does not fall asleep in the middle
+            import ctypes
+            ctypes.windll.kernel32.SetThreadExecutionState(0x80000001)
     B = None
     try:
         if not test("This computer and the versions", computer) and not INFO.get("papershelf"):
             return finish(B)
+        if INFO.get("papershelf") != FOR and not os.environ.get("KIT_ANY"):
+            return finish(B)
         from papershelf.desk import browser
         exe = browser()
-        if not test("A library from 7 invented documents", make_library):
+        test("Your own library, in numbers", real_library)
+        if not QUICK:
+            test("The missing parts", models)
+        if not test("A library from invented documents", make_library):
             return finish(B)
         if not exe:
             R.append({"name": "The pages", "ok": False, "note": "neither Edge nor Chrome was found", "secs": 0})
+            if not QUICK:
+                test("Papershelf, all tests", old_tests)
             return finish(B)
         test("The browser for the test", lambda: globals().update(BB=Browser(exe)) or Path(exe).stem)
         B = globals().get("BB")
@@ -773,7 +1162,7 @@ def main():
             return finish(B)
         test("FlowCraft starts", draw_app, B)
         if test("Papershelf starts", open_app, B):
-            for n, f in (("Every page of Papershelf", pages), ("French and Arabic", tongues), ("A narrow window", small), ("Search in three languages", search), ("Words in a photo are read", scan), ("Warqa explains how things are done", how), ("Exam figures from a few words", figures), ("An exam with version B and a PDF", exam), ("Files from the writing desk", desk), ("What this computer can do", power), ("The 3D shelves", shelves)):
+            for n, f in (("Every page of Papershelf", pages), ("French and Arabic", tongues), ("A narrow window", small), ("The way back and “What can I do here?”", trail), ("Everyday papers: dates, titles, kinds", everyday_papers), ("Everyday words to Warqa", everyday_words), ("Search in three languages", search), ("Words in a photo are read", scan), ("Warqa explains how things are done", how), ("Exam figures from a few words", figures), ("An exam with version B and a PDF", exam), ("Files from the writing desk", desk), ("Diagrams, figures and photos rebuilt, and Undo", rebuilt), ("What this computer can do", power), ("The 3D shelves", shelves)):
                 test(n, f, B)
         if any(r["name"] == "FlowCraft starts" and r["ok"] for r in R):
             for n, f in (("Every page of FlowCraft", draw_pages), ("A diagram from words", words), ("An exam figure in FlowCraft", export), ("A stencil in millimetres", stencil)):
@@ -782,12 +1171,19 @@ def main():
         if not QUICK and any(r["name"] == "Papershelf starts" and r["ok"] for r in R):
             B.go(f"http://127.0.0.1:{P}/list.html")
             time.sleep(1.5)
-            test("Warqa answers a question with her own mind", answer, B)
+            test("Warqa answers questions with her own mind", answer, B)
             test("The eyes test (this can take long)", eyes, B)
+            B.go(f"http://127.0.0.1:{P}/list.html")
+            time.sleep(1.5)
+            test("Every button of every page", everything, B)
+        if not QUICK:
+            say("  Now every test that was ever written for the two programs. A dot is a file of tests that holds.")
+            test("Papershelf, all tests", old_tests)
+            test("FlowCraft, all checks", old_flowcraft, exe)
     except KeyboardInterrupt:
         say("\nStopped. What is done is kept.")
     except Exception as e:
-        R.append({"name": "The kit itself", "ok": False, "note": hide(repr(e)), "secs": 0, "trace": hide(traceback.format_exc()[-1500:])})
+        R.append({"name": "The kit itself", "ok": False, "note": hide(repr(e)), "secs": 0, "trace": hide(traceback.format_exc()[-2500:])})
     return finish(B)
 
 

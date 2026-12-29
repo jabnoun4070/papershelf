@@ -89,7 +89,7 @@ def understand(bare: str, today: dt.date | None = None) -> dict | None:
     if len(bare.split()) > 16:
         return None
     m = PUT.match(bare)
-    if m and m[2] in CAL:
+    if m and (m[2] in CAL or bare.split()[-1] in CAL and re.search(r" (?:to|on|in|into|dans|sur|a|au|الي|في|على) (?:my |the |our |mon |le |l |notre )?\w+$", bare)):
         return {"act": "mark"}
     when = span(bare, today)
     left = [w for w in (when[2] if when else bare).split() if w not in SMALL]
