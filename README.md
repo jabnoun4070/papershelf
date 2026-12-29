@@ -594,7 +594,7 @@ Included parts keep their own licences:
 - Fonts DejaVu Sans and Mono: see `papershelf/fonts/LICENSE-DejaVu.txt`
 - Word lists made from [Open Multilingual Wordnet](https://omwn.org): CC BY-SA 3.0 (Arabic WordNet), CeCILL-C (WOLF) and the Princeton licence, see `papershelf/words/LICENSE.txt`
 - [KaTeX](https://katex.org): MIT, see `papershelf/web/vendor/katex`
-- Fonts for rebuilt pages and sheets (Newsreader, Tinos, Caladea, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat): SIL Open Font License, see `papershelf/web/types`
+- Fonts for rebuilt pages and sheets (Newsreader, Tinos, Caladea, EB Garamond, Gelasio, Playfair Display, Source Sans 3, Arimo, Carlito, Montserrat, Caveat, Noto Naskh Arabic): SIL Open Font License, see `papershelf/web/types`
 - Not included, and downloaded only when you ask: [PP-DocLayoutV3 and PP-OCRv6](https://github.com/PaddlePaddle/PaddleOCR) (Apache 2.0) and [Pix2Text MFR](https://github.com/breezedeus/Pix2Text) (MIT) for photographs and formulas; [llama.cpp](https://github.com/ggml-org/llama.cpp) (MIT) and [Qwen3.5](https://huggingface.co/Qwen) (Apache 2.0) for the spirit; [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) (Apache 2.0) and, if you choose it, [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) (Apache 2.0) for pictures. Each file is checked by its fingerprint
 - Fonts Alegreya, Literata and Familjen Grotesk: SIL Open Font License, see `papershelf/web/fonts`
 

@@ -151,3 +151,40 @@ def test_a_graph_without_the_sentence_under_it():
 @pytest.mark.parametrize("t,yes", [("Collège du Phare", True), ("Durée : 1 h", True), ("2031/2032", True), ("Mathématiques", True), ("3e Sc. exp", True), ("Soit un triangle RST", False), ("Calculer la longueur RS", False)])
 def test_headers(t, yes):
     assert bool(sheet.HEAD.search(t)) == yes
+
+
+# ---------- the letters of a rebuilt page ----------
+def printed(name, style, text, size=40):
+    a, _ = remake._print(name, *style, text)
+    im = Image.fromarray(a.clip(0, 255).astype(np.uint8))
+    return np.asarray(im.resize((round(im.width * size / 64), round(im.height * size / 64)), Image.LANCZOS)).astype(np.float32) / 255
+
+
+class Row:
+    def __init__(self, words):
+        self.ink, self.words, self.stretch, self.font, self.sans, self.size, x = np.zeros((90, 1600), np.float32), [], 1.0, "gelasio", False, 40, 10
+        for t, style, other in words:
+            a = printed(other, style, t)
+            y = 60 - a.shape[0]
+            self.ink[y:y + a.shape[0], x:x + a.shape[1]] = a
+            self.words.append(remake.Word(t, [x, y, x + a.shape[1], y + a.shape[0]]))
+            self.words[-1].fit = {}
+            x += a.shape[1] + 14
+        self.t = " ".join(w[0] for w in words)
+
+
+@needs_cv2
+def test_upright_words_are_not_made_italic_when_the_font_is_another():
+    # another font than the one the page is set in: its round letters can look like the italic ones
+    ln = Row([(t, (0, 0), "tinos") for t in "transmet un message explicatif aux places getCode(), getPrix()".split()])
+    for w in ln.words:                          # as if the shapes spoke for italic
+        w.fit = {("gelasio", st): (.72 + .06 * st[1], 1.0, 40, 1) for st in remake.STYLES}
+    remake._style(ln, "gelasio")
+    assert not [w.t for w in ln.words if len(w.t) > 4 and w.style[1]]
+
+
+@needs_cv2
+def test_italic_words_stay_italic():
+    ln = Row([(t, (0, 1), "tinos") for t in "les encadrements précédents".split()])
+    remake._style(ln, "tinos")
+    assert all(w.style[1] for w in ln.words)
