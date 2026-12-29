@@ -669,6 +669,12 @@ class Looker:
             if look(self.out, P, lambda: self.end or bool(self.queue), step, kind=True):
                 self.told([])
             self.now = ""
+        from . import logos
+        if logos.load(self.out)["on"] and not self.busy() and not power.must_wait(0, True):
+            def seen(n, whole):
+                self.now, self.at = "logos", [n, whole]
+            logos.look(self.out, P, seen, lambda: self.end or bool(self.queue) or not logos.load(self.out)["on"])
+            self.now = ""
         by = {p["id"]: p for p in pictures(P)}
         n = 0
         while self.queue and not self.end:

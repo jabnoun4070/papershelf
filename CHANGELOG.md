@@ -1,5 +1,23 @@
 # What changed
 
+## 2.12.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.0-parts1.zip`.
+
+**Logos and brands** (Inside them, Logos)
+- Papershelf finds logos in pictures, PDFs, scans, Word and PowerPoint files: walls of logos, partner pages, the head and foot of letters, and pictures that are one logo.
+- Each logo is cleaned by itself: background and shadow away, white parts of seals kept, larger, with sharp edges. The original stays; **As it was** brings it back.
+- Its name comes from the caption, from the words inside it, or from the words around a round seal. You confirm the names that are not sure. Warqa's eyes can propose names for the others.
+- They are real files in **Logos and brands** in your Documents. The same logo is kept once, by its best copy. Rename files there or add your own.
+- Put a logo into a text of the writing desk, a sheet, or into a diagram, poster or app screen in FlowCraft 2.7.
+
+**A natural voice for Warqa** (The spirit of the library)
+- Supertonic 3 speaks English, French and Arabic, with ten voices, on this computer and without internet. It is fetched only when you ask, about 400 MB. **Read aloud** uses it too.
+- Without it, her voice is no longer slow and high, but calm and plain.
+
+**Repaired**
+- When a part of a page did not arrive, some buttons did nothing. The page now asks for itself again.
+
 ## 2.11.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.11.1-parts1.zip`.

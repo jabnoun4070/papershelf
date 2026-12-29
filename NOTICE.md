@@ -57,6 +57,7 @@ The sixteen pictures of the test for the eyes were drawn for Papershelf. Two are
 | [Qwen3.5](https://huggingface.co/Qwen), also its eyes for pictures | Apache 2.0 |
 | [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) by Google, in the [ONNX form](https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX) | Apache 2.0 |
 | [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) by OpenBMB, only if you choose it | Apache 2.0 |
+| [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc., the natural voice, only if you choose it. Its use is limited: not for harm, and not to speak as a real person without their consent. `papershelf/voice.py` follows the order of its [package](https://pypi.org/project/supertonic/) (MIT) | [BigScience Open RAIL-M](https://huggingface.co/spaces/bigscience/license) |
 | [Pyodide](https://pyodide.org), the closed room | MPL 2.0 |
 | [Python](https://www.python.org), inside it | Python Software Foundation licence |
 | [NumPy](https://numpy.org), [pandas](https://pandas.pydata.org) and other packages for it | BSD, MIT and others; each package holds its licence |

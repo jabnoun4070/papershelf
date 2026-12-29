@@ -10,6 +10,8 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.12, "star", "Logos and brands", "I find the logos in your pictures, PDFs and slides, clean them and keep them in a folder. Put them into a text here, or into a poster in FlowCraft.", "logos"],
+  [2.12, "voice", "A natural voice", "I can speak with a smooth human voice, in English, French and Arabic, without internet. Bring it once.", "spirit"],
   [2.11, "compass", "The way back", "Back stands at the top of every page, with the last places and “What can I do here?”. Diagrams and single figures can be rebuilt too.", "figures"],
   [2.10, "book", "A guide, and answers to “How do I …”", "Help has a PDF with one page for each thing you can do. You can also ask Warqa how something is done: she shows the steps and takes you there.", "help"],
   [2.09, "figure", "Figures for your exams", "Say “a circuit with a 12 V battery and R1 = 4 Ω in series with …”, “an automaton for the words that end with ab”, or “a search tree with 50 30 70”. One figure is for the students, one has the answers, worked out. FlowCraft draws them here.", "figure"],

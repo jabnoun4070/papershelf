@@ -83,7 +83,7 @@ def write_source(out: Path, data: dict) -> None:
 
 
 MAGIC = {"wish", "fusion", "report", "page", "slides", "yearbook"}
-SKIP_DIRS = {"node_modules", "__pycache__", "venv", "env", "site-packages", "$RECYCLE.BIN", "System Volume Information", "__MACOSX"}
+SKIP_DIRS = {"node_modules", "__pycache__", "venv", "env", "site-packages", "$RECYCLE.BIN", "System Volume Information", "__MACOSX", "Logos and brands"}     # the last one is made by the library itself
 SKIP_NAMES = {"thumbs.db", "desktop.ini", "ehthumbs.db"}
 SKIP_ENDS = (".tmp", ".crdownload", ".part", ".partial", ".download", ".lnk", ".url", ".swp", ".pyc", ".ds_store")
 

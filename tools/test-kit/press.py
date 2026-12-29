@@ -3,7 +3,7 @@ import json
 import re
 import time
 
-LEAVE = re.compile(r"^(?:bring|fetch|install|download|get my key|connect|open the (?:folder|list|page)|open (?:in|it with)|show (?:it )?in|see the file|open file|look for a new|update from|look on|go to|print|paste|listen|from this computer|choose a file|choose files|the page of|open it in colab|close papershelf|take the photo|test the|send|share|give|quit|stop papershelf|phone|add files|make it lighter|measure|open$|report$|take a picture)|\d+ ?(?:mb|gb)", re.I)
+LEAVE = re.compile(r"^(?:bring|fetch|take it away|install|download|get my key|connect|open the (?:folder|list|page)|open (?:in|it with)|show (?:it )?in|see the file|open file|look for a new|update from|look on|go to|print|paste|listen|from this computer|choose a file|choose files|the page of|open it in colab|close papershelf|take the photo|test the|send|share|give|quit|stop papershelf|phone|add files|make it lighter|measure|open$|report$|take a picture)|\d+ ?(?:mb|gb)", re.I)
 BUTTONS = """(()=>{const w=e=>(e.innerText||e.getAttribute('aria-label')||e.title||'').replace(/\\s+/g,' ').trim();return [...document.querySelectorAll('main button,main summary,main [role=tab],dialog[open] button')].filter(e=>e.offsetWidth&&!e.disabled).map(w).filter(Boolean)})()"""
 
 

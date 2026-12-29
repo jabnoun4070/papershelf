@@ -22,7 +22,7 @@ FlowCraft's card:
 Papershelf's card:
 
 ```json
-{"program": "papershelf", "version": "2.5.0", "together": 2, "start": ["pythonw.exe", "-I", "-m", "papershelf", "app"], "library": "C:\\Users\\…\\Papershelf"}
+{"program": "papershelf", "version": "2.5.0", "together": 2, "start": ["pythonw.exe", "-I", "-m", "papershelf", "app"], "library": "C:\\Users\\…\\Papershelf", "logos": "C:\\Users\\…\\Documents\\Logos and brands"}
 ```
 
 `start` opens the program; a file name may be added behind it. A card whose files are gone counts as no card. `does` says what the program can take beside its own files (part 5); a card without it can do none of it.
@@ -108,6 +108,10 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 - The ids that are used stand in `<library>/together/uses.json`: `{"together": 2, "projects": ["<id>"]}`. For these FlowCraft also keeps `projects/.flowcraft-more/figures/<id>.png` after each change: up to 3600 pixels, true size in pHYs, and `updated_at` of the state it shows in the tEXt field `flowcraft`. It counts only when that is the `updated_at` of the project.
 - Papershelf keeps the last picture it used in `<library>/together/figures/`. A project that was deleted keeps showing in the text.
 
+## 6a. The folder of logos
+
+Since Papershelf 2.12 and FlowCraft 2.7. `Logos and brands` in Documents holds pictures, one for each logo, and the name of the file is the name of the logo. Papershelf finds them in documents, cleans them and writes them there; its card names the folder in `logos`. The folder belongs to the reader, who may rename files and add others. FlowCraft only reads it, also when Papershelf is absent. In a text of Papershelf a logo is `![](logo:<id>)`.
+
 ## 7. Older, newer, absent
 
 - No card: the other program is not there. Say so in one line, with a link, and go on.
@@ -126,3 +130,4 @@ A text names the figure and does not hold it: `![Caption](flowcraft:<project id>
 | 2.4.1 | 2.7.0, 2.8.0 | 2 |
 | 2.5.0, 2.6.0 | 2.9.0 | 2 |
 | 2.6.1 | 2.10.0, 2.10.1, 2.11.0, 2.11.1 | 2 |
+| 2.7.0 | 2.12.0 | 2 |

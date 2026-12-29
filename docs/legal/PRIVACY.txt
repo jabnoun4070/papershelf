@@ -48,6 +48,7 @@ Only for the things in this list, and only after you ask for them:
 | Connect a mind with a key, use a language model of your own choice, or connect an assistant | the one you set up | your question, what was said just before, the text you ask to write or change, and the passages of your books it needs. You choose for each service whether it gets passages; those that may learn from free use start without them. Never papers marked as private, never your mail, and your name is put under a letter only here |
 | Let several services stand in for each other | the next one, when one is full or silent | the same |
 | Open a text as a new mail | your mail program, or Gmail in the browser | the text, its title and the address. You send it yourself |
+| Bring the natural voice of Warqa | Hugging Face | that someone asked, with your internet address. The words she speaks stay here |
 | Bring the parts Warqa proposes at the start | the places named in this list for each part | that someone asked, with your internet address |
 | Check the keys, which also happens once after an update | the service of each key | the key itself, once |
 | Bring the closed room for code, or a package for it | the npm registry and jsDelivr | that someone asked, with your internet address |

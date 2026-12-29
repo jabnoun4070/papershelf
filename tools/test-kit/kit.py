@@ -22,7 +22,9 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-KIT, FOR = "3", "2.11.1"
+import numpy as np
+
+KIT, FOR = "4", "2.12.0"
 HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 REAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
@@ -281,7 +283,7 @@ def borrow():
     return n
 
 
-ENV = {**os.environ, "LOCALAPPDATA": str(T / "l"), "PAPERSHELF_MODELS": str(T / "m"), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", **({} if WIN else {"HOME": str(T / "h")})}
+ENV = {**os.environ, "LOCALAPPDATA": str(T / "l"), "PAPERSHELF_MODELS": str(T / "m"), "PAPERSHELF_LOGOS": str(T / "x/Logos and brands"), "PYTHONIOENCODING": "utf-8", "PYTHONUNBUFFERED": "1", **({} if WIN else {"HOME": str(T / "h")})}
 for x in ("l", "h"):
     (T / x).mkdir()
 RUN: list = []
@@ -328,7 +330,7 @@ def models():
     (T / "get").mkdir()
     sp = spirit.Spirit(T / "get")
     d = ready.state(T / "get")
-    NAME = {"photos": "Reading photos and formulas", "mind": "Warqa's mind", "pen": "The checkers for writing", "room": "The closed room for code", "glance": "A glance at your pictures", "sight": "Pictures in words"}
+    NAME = {"photos": "Reading photos and formulas", "mind": "Warqa's mind", "pen": "The checkers for writing", "room": "The closed room for code", "glance": "A glance at your pictures", "sight": "Pictures in words", "voice": "A natural voice for Warqa"}
     lack = {i: ready._part(i, d, sp) for i in NAME}
     INFO["parts before"] = {NAME[i]: s[0] for i, s in lack.items()}
     want = [i for i, (s, _) in lack.items() if s in ("get", "old")]
@@ -583,6 +585,9 @@ def computer():
 def make_library():
     invent()
     more()
+    from PIL import Image
+    im = logo_wall()
+    im.save(T / "Documents of Salma/Our friends.png")
     n = borrow()
     t = time.perf_counter()
     roots()
@@ -592,9 +597,115 @@ def make_library():
     (T / "lib/ready.json").write_text(json.dumps({"version": __version__, "uses": ["study"], "set": "2027-01-01"}))
     k = json.loads((T / "lib/data/library.js").read_text(encoding="utf-8").split("=", 1)[1][:-1])["papers"]
     import everyday
-    want = 7 + 2 + len(everyday.DOCS)
+    want = 8 + 2 + len(everyday.DOCS)
     need(len(k) == want, f"{len(k)} books of {want}")
     return f"{want} books in {time.perf_counter() - t:.0f} s, {n} parts of models found"
+
+
+BRANDS = ["Norvila", "Tekora", "Bluefin", "Ostrava", "Quantis", "Marlowe", "Zephyra", "Kobalt"]
+
+
+def logo_wall():
+    """Eight invented logos on a wall, each with its name below."""
+    from PIL import Image, ImageDraw, ImageFont
+    from papershelf import press as fonts
+    f = lambda n, b="": ImageFont.truetype(str(fonts.FONTS / f"DejaVuSans{b}.ttf"), n)
+    C = ["#d1382c", "#1b6fd1", "#0a7d46", "#7a2fb0", "#e08a00", "#0f7f8c", "#b01d5a", "#34495e"]
+    im = Image.new("RGB", (1000, 640), "#efe6d6")
+    d = ImageDraw.Draw(im)
+    d.text((280, 30), "Our good friends", fill="#222", font=f(40, "-Bold"))
+    for k in range(8):
+        x, y = 40 + (k % 4) * 240, 130 + (k // 4) * 240
+        d.rounded_rectangle((x, y, x + 200, y + 200), 12, fill="white", outline="#cfc6b6")
+        X, Y, s, c = x + 55, y + 22, 90, C[k]
+        if k % 4 == 0:
+            d.ellipse((X, Y, X + s, Y + s), fill=c)
+            d.rectangle((X + 38, Y + 18, X + 52, Y + 72), fill="white")
+        elif k % 4 == 1:
+            d.polygon([(X + 45, Y), (X + s, Y + s), (X, Y + s)], fill=c)
+        elif k % 4 == 2:
+            d.rounded_rectangle((X, Y, X + s, Y + s), 18, fill=c)
+            d.ellipse((X + 27, Y + 27, X + 63, Y + 63), fill="#ffd84d")
+        else:
+            d.rectangle((X, Y, X + 40, Y + s), fill=c)
+            d.rectangle((X + 50, Y + 27, X + s, Y + s), fill="#222")
+        w = d.textlength(BRANDS[k], font=f(24))
+        d.text((x + 100 - w / 2, y + 140), BRANDS[k], fill="#111", font=f(24))
+    return im
+
+
+def logos_(B):
+    """Found, cleaned and named in the invented library, and seen by FlowCraft. Then your own files, in numbers only."""
+    from PIL import Image
+    page(B, "#/logos", 1.5)
+    t = time.perf_counter()
+    B.press("Look for logos")
+    B.till("/Every file was looked at/.test(document.querySelector('main').innerText)", 420, "the search for logos did not end")
+    secs = time.perf_counter() - t
+    box = T / "x/Logos and brands"
+    have = {f.stem for f in box.glob("*.png")}
+    B.shot("logos")
+    B.press("On a dark ground")
+    time.sleep(.5)
+    B.shot("logos on a dark ground")
+    need(set(BRANDS) <= have, f"found {sorted(have)[:20]}")
+    for n in BRANDS:
+        with Image.open(box / f"{n}.png") as im:
+            need(im.mode == "RGBA" and min(im.size) > 250 and im.getpixel((1, im.height - 2))[3] < 30 or n in ("Tekora", "Ostrava", "Marlowe", "Kobalt"), f"{n} still has its background: {im.size}")
+    if any(r["name"] == "FlowCraft starts" and r["ok"] for r in R):
+        r = urllib.request.Request(f"http://127.0.0.1:{F}/api/logos", headers={"Referer": f"http://127.0.0.1:{F}/"})
+        try:
+            rows = {x["name"] for x in json.loads(urllib.request.urlopen(r, timeout=20).read())["rows"]}
+            INFO["FlowCraft sees the logos"] = set(BRANDS) <= rows
+        except OSError as e:
+            INFO["FlowCraft sees the logos"] = f"no: {e} (it needs FlowCraft 2.7)"
+    more_ = ""
+    lib = Path.home() / "Papershelf"
+    if not QUICK and (lib / "data/library.js").is_file():
+        from papershelf import logos
+        P_ = json.loads((lib / "data/library.js").read_text(encoding="utf-8").split("=", 1)[1][:-1])["papers"]
+        n, k, how, t = 0, 0, {}, time.perf_counter()
+        for m, f, _ in logos._files(lib, P_):
+            try:
+                n += 1
+                for im, _p, sheet in logos.views(f):
+                    for o in logos.spots(im, sheet):
+                        k += 1
+                        how[o["how"]] = how.get(o["how"], 0) + 1
+            except Exception as e:
+                how["fault " + type(e).__name__] = how.get("fault " + type(e).__name__, 0) + 1
+            if time.perf_counter() - t > 420:
+                break
+        each = (time.perf_counter() - t) / max(1, n)
+        INFO["logos in your own files, in numbers"] = {"files": n, "places": k, "how": how, "seconds for a file": round(each, 1)}
+        more_ = f"; in {n} files of yours {k} places, {each:.1f} s for a file (only counted, nothing kept)"
+    return f"{len(have)} logos in {secs:.0f} s, all 8 names right" + more_
+
+
+def voice_(B):
+    """Warqa's natural voice: is it quick enough here, and does it sound? Three short sound files are kept for listening."""
+    import wave
+    from papershelf import voice
+    if not voice.ready():
+        raise Skip("the natural voice is not here")
+    out, say_ = {}, {"en": "Good morning. I looked at your library, and everything is in its place.", "fr": "Bonjour. J'ai regardé votre bibliothèque, et tout est à sa place.", "ar": "صباح الخير. نظرت إلى مكتبتك، وكل شيء في مكانه."}
+    voice.say("Hello.", "en")                            # the first time it is opened
+    for lang, t in say_.items():
+        for who in ("F1", "F5", "M1") if lang == "en" else ("F1",):
+            a = time.perf_counter()
+            b = voice.say(t, lang, who)
+            took = time.perf_counter() - a
+            with wave.open(io.BytesIO(b)) as w:
+                n, rate = w.getnframes(), w.getframerate()
+                x = np.frombuffer(w.readframes(n), "<i2").astype(float) / 32768
+            out[f"{lang} {who}"] = {"seconds of sound": round(n / rate, 1), "seconds to make": round(took, 1), "loudness": round(float((x ** 2).mean() ** .5), 3)}
+            if who == "F1":
+                (OUT / f"voice {lang}.wav").write_bytes(b)
+    INFO["voice"] = out
+    need(all(1.5 < v["seconds of sound"] < 14 and .01 < v["loudness"] < .5 for v in out.values()), f"the sound is not right: {out}")
+    slow = max(v["seconds to make"] / v["seconds of sound"] for v in out.values())
+    voice._S.clear()
+    return f"she makes one second of speech in {slow:.2f} s" + (" (too slow for this computer)" if slow > 1 else "")
 
 
 def open_app(B):
@@ -1181,7 +1292,7 @@ def main():
             return finish(B)
         test("FlowCraft starts", draw_app, B)
         if test("Papershelf starts", open_app, B):
-            for n, f in (("Every page of Papershelf", pages), ("French and Arabic", tongues), ("A narrow window", small), ("The way back and “What can I do here?”", trail), ("Everyday papers: dates, titles, kinds", everyday_papers), ("Everyday words to Warqa", everyday_words), ("Search in three languages", search), ("Words in a photo are read", scan), ("Warqa explains how things are done", how), ("Exam figures from a few words", figures), ("An exam with version B and a PDF", exam), ("Files from the writing desk", desk), ("Diagrams, figures and photos rebuilt, and Undo", rebuilt), ("What this computer can do", power), ("The 3D shelves", shelves)):
+            for n, f in (("Every page of Papershelf", pages), ("French and Arabic", tongues), ("A narrow window", small), ("The way back and “What can I do here?”", trail), ("Everyday papers: dates, titles, kinds", everyday_papers), ("Everyday words to Warqa", everyday_words), ("Search in three languages", search), ("Words in a photo are read", scan), ("Warqa explains how things are done", how), ("Exam figures from a few words", figures), ("An exam with version B and a PDF", exam), ("Files from the writing desk", desk), ("Diagrams, figures and photos rebuilt, and Undo", rebuilt), ("Logos and brands", logos_), ("What this computer can do", power), ("The 3D shelves", shelves)):
                 test(n, f, B)
         if any(r["name"] == "FlowCraft starts" and r["ok"] for r in R):
             for n, f in (("Every page of FlowCraft", draw_pages), ("A diagram from words", words), ("An exam figure in FlowCraft", export), ("A stencil in millimetres", stencil)):
@@ -1190,6 +1301,7 @@ def main():
         if not QUICK and any(r["name"] == "Papershelf starts" and r["ok"] for r in R):
             B.go(f"http://127.0.0.1:{P}/list.html")
             time.sleep(1.5)
+            test("Warqa's natural voice", voice_, B)
             test("Warqa answers questions with her own mind", answer, B)
             test("The eyes test (this can take long)", eyes, B)
             B.go(f"http://127.0.0.1:{P}/list.html")

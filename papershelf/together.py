@@ -52,9 +52,10 @@ def _write(p: Path, d: dict) -> None:
 
 def show_card(out: Path) -> None:
     """Our own card, written at every start."""
+    from . import logos
     from .desk import command
     try:
-        _write(_base() / "together.json", {"program": "papershelf", "version": __version__, "together": NUMBER, "start": command(), "library": str(Path(out).resolve())})
+        _write(_base() / "together.json", {"program": "papershelf", "version": __version__, "together": NUMBER, "start": command(), "library": str(Path(out).resolve()), "logos": str(logos.folder_of(logos.load(out)))})
     except OSError:
         pass                                    # the other program then does not see us, and that is all
 
@@ -318,7 +319,7 @@ def send_code(path: Path) -> None:
 
 
 # ---------- a drawing, or a figure of a book, inside a text or an exercise sheet ----------
-REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)|(page):([0-9a-f]{12})/(\d{1,4})/(\d{1,6})|(exam):([0-9a-f]{12})")
+REF = re.compile(r"(flowcraft):([0-9a-f]{8}-[0-9a-f-]{27})|(book):([0-9a-f]{12})/(\d{1,5})/(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?),(\d+(?:\.\d)?)|(page):([0-9a-f]{12})/(\d{1,4})/(\d{1,6})|(exam):([0-9a-f]{12})|(logo):([0-9a-f]{12})")
 
 
 def _heads(folder: Path):
@@ -405,6 +406,19 @@ def picture(out: Path, ref: str, keep=True) -> dict:
         with Image.open(io.BytesIO(b)) as im:
             (w, h), dpi = im.size, (im.info.get("dpi") or (192,))[0] or 192
         w, h = w * 72 / dpi, h * 72 / dpi
+    elif m[16]:                                 # a logo of the reader's folder
+        from . import logos
+        f = logos.file(out, m[17])
+        if not f:
+            raise ValueError("This logo was not found.")
+        title = logos.load(out)["items"][m[17]]["name"]
+        from . import cutout
+        with Image.open(f) as im:               # a text is white paper: what is transparent becomes white, not black
+            (w, h), o = im.size, io.BytesIO()
+            cutout.white(im).save(o, "PNG")
+        b = o.getvalue()
+        s = min(130 / w, 62 / h)                # a logo is small in a text
+        w, h = w * s, h * s
     elif m[14]:                                 # a figure for an exam, made from its text
         d = vault.load(exam_file(out, m[15]), {})
         if not d.get("png"):

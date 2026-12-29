@@ -23,4 +23,6 @@ ar: اضغط على ورقة في الزاوية واكتب سؤالك بالع�
 
 **Example.** *When is the second session of exams?* or *Remind me tomorrow at 9 to call the printer* or *How do I draw an automaton?*
 
+**Her voice.** She can speak with a natural voice, on this computer: open **The spirit of the library** and press **Bring the natural voice**.
+
 **Limits.** She can be wrong, above all with a small mind. She writes mails and letters, but you send them. She deletes nothing by herself.

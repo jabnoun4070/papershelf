@@ -1,6 +1,8 @@
 /* Keeps the last faults of the pages for the report, and says what the reader should know: a damaged file that was mended, a new version. */
 "use strict";
 (() => {
+/* A part of the page that did not arrive leaves it half dead. Then the page is asked for once more, at most twice in a minute. */
+addEventListener("error", e => { if (e.target?.tagName !== "SCRIPT" || !e.target.src?.startsWith(location.origin)) return; try { const t = Date.now(), l = (JSON.parse(sessionStorage.getItem("papershelf-again")) || []).filter(x => t - x < 60000); if (l.length < 2) { sessionStorage.setItem("papershelf-again", JSON.stringify([...l, t])); location.reload(); } } catch { /* storage is off */ } }, true);
 const KEY = "papershelf-faults", load = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
 const add = (kind, say, at) => { try { const l = load().filter(x => x.say !== say || x.at !== at); l.push({kind, say, at}); localStorage.setItem(KEY, JSON.stringify(l.slice(-12))); } catch { /* storage is off */ } };
 const where = s => (String(s || "").match(/[\w-]+\.(?:js|mjs|html)(?:\?[^:\s)]*)?:\d+:\d+/) || [""])[0].replace(/\?[^:]*/, "");

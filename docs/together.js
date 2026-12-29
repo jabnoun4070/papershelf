@@ -18,10 +18,15 @@ function pick(then) {
   const box = h("dialog", {class: "sheet pendone figbox", "aria-label": "Choose a figure"}), tabs = h("nav", {class: "ftabs", "aria-label": "Where from"}), bar = h("div", {class: "acts"});
   const one = (src, title, small, ref, by) => h("button", {class: "figone", type: "button", onclick: () => { box.close(); then({ref, title, by}); }}, src ? h("img", {src, alt: "", loading: "lazy"}) : h("span", {class: "figno"}, "No picture yet"), h("b", {class: "notr", dir: "auto"}, title), h("span", {class: "note"}, small));
   async function fill() {
-    const mine = ++seq; tabs.replaceChildren(...[["own", "My drawings"], ["books", "Figures of my books"]].map(([k, t]) => h("button", {type: "button", "aria-current": k === tab ? "page" : null, onclick: () => { tab = k; fill(); }}, t)));
+    const mine = ++seq; tabs.replaceChildren(...[["own", "My drawings"], ["books", "Figures of my books"], ["logos", "Logos"]].map(([k, t]) => h("button", {type: "button", "aria-current": k === tab ? "page" : null, onclick: () => { tab = k; fill(); }}, t)));
     bar.replaceChildren(tab === "own" ? h("button", {class: "btn", type: "button", onclick: async () => { try { await ask({do: "new"}); toast("FlowCraft is opening. Save your drawing there, then come back."); } catch (e) { toast(why(e)); } }}, "Make a new one in FlowCraft") : "", tab === "own" ? h("button", {class: "btn", type: "button", onclick: fill}, "Look again") : "", h("button", {class: "btn", type: "button", onclick: () => box.close()}, "Close"));
     if (tab === "own") {
       try { const r = await ask({do: "drawings", q}); if (mine !== seq) return; say.replaceChildren(!r.here ? "FlowCraft was not found on this computer. Open it once, then try again." : !r.all ? "There are no drawings yet." : !r.rows.length ? "No drawing has this name." : "The newest first. A drawing that you change later is renewed here too."); list.replaceChildren(...r.rows.map(x => one(x.seen ? thumb(x.ref) : "", x.title || "Untitled", x.at.slice(0, 10), x.ref, x.from?.title ? x.from : null))); } catch (e) { say.textContent = why(e); }
+      return;
+    }
+    if (tab === "logos") {
+      const f = t => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+      try { const r = (await window.Logos.rows()).filter(x => f(x.name || x.file).includes(f(q.trim()))); if (mine !== seq) return; say.replaceChildren(r.length ? plural(r.length, "logo") : "No logo here. Look for them on the page “Logos”."); list.replaceChildren(...r.slice(0, 200).map(x => one(window.Logos.pic(x), x.name || "Without a name", "", "logo:" + x.id, {logo: true}))); } catch (e) { say.textContent = why(e); }
       return;
     }
     const w = q.toLowerCase().split(/\s+/).filter(Boolean), all = []; for (const p of window.LIBRARY?.papers || []) if (!p.private && p.pages?.length) for (const i of p.items || []) if (i.kind === "figure" && i.box && i.file && w.every(x => `${i.caption} ${p.title}`.toLowerCase().includes(x))) all.push([p, i]);
