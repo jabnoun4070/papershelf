@@ -156,9 +156,9 @@ def test_borrowed_address_is_no_friend(box):
 
 
 def test_what_the_scanner_says():
-    assert post.verdict(0, b"found no threats.") is True and post.verdict(2, b"Scanning a.pdf found 1 threats.") is False
-    assert post.verdict(2, b"") is False and post.verdict(2, b"found 1 threats. Failed with hr = 0x80508023") is False      # in doubt: a virus
-    assert post.verdict(2, b"CmdTool: Failed with hr = 0x800106ba. Check the log") is None and post.verdict(1, b"") is None
+    assert post._scanned(0, b"found no threats.") is True and post._scanned(2, b"Scanning a.pdf found 1 threats.") is False
+    assert post._scanned(2, b"") is False and post._scanned(2, b"found 1 threats. Failed with hr = 0x80508023") is False      # in doubt: a virus
+    assert post._scanned(2, b"CmdTool: Failed with hr = 0x800106ba. Check the log") is None and post._scanned(1, b"") is None
 
 
 def test_trust_and_names_with_tricks(box):

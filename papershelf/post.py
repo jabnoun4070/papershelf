@@ -707,7 +707,7 @@ def inspect(p: Path, name: str) -> str:
     return ""
 
 
-def verdict(code: int, said: bytes) -> bool | None:
+def _scanned(code: int, said: bytes) -> bool | None:
     """The scanner answers 2 for a virus, and also when it could not scan (switched off, busy). Then it names an error number."""
     failed = re.search(rb"hr\s*=\s*0x[0-9a-f]{8}", said.replace(b"\0", b""), re.I) and not re.search(rb"found\s+[1-9]\d*\s+threat", said.replace(b"\0", b""), re.I)
     return None if code == 2 and failed else {0: True, 2: False}.get(code)
@@ -723,7 +723,7 @@ def scan(p: Path) -> bool | None:
         return None
     try:
         r = subprocess.run([str(exe), "-Scan", "-ScanType", "3", "-File", str(p), "-DisableRemediation"], capture_output=True, timeout=120, creationflags=0x08000000)
-        return verdict(r.returncode, r.stdout + r.stderr)
+        return _scanned(r.returncode, r.stdout + r.stderr)
     except (OSError, subprocess.SubprocessError):
         return None
 
