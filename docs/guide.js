@@ -92,8 +92,17 @@ async function check() { try { S = await ask({do: "check"}); } catch (e) { if (!
 /* In one line when all is well, otherwise what to do. */
 function verdict() {
   const bad = S.rows.filter(r => r.state === "bad" || r.state === "old"), old = bad.filter(r => r.state === "old");
-  if (!bad.length) return [h("p", {class: "good"}, Icons.of("check", 20), " ", h("span", {}, "I looked at everything, and it works."))];
-  return [h("ul", {class: "gparts"}, bad.map(r => h("li", {class: "bad"}, Icons.of("warn", 22), h("div", {}, h("b", {}, r.name), h("p", {}, r.say || (r.state === "old" ? `This version needs a newer one, ${size(r.size)}.` : "It does not work any more.")), r.state !== "old" && r.act && h("button", {class: "link", onclick: () => { document.querySelector("dialog.guide")?.remove(); ask({do: "done"}).catch(() => {}); Aide.go(r.go); }}, r.act))))), old.length > 0 && h("button", {class: "btn main", onclick: async e => { e.currentTarget.disabled = true; try { S = await ask({do: "bring", ids: old.map(r => r.id)}); pill(); toast("It comes while you go on"); } catch (x) { toast(why(x)); } }}, `Bring them, ${size(old.reduce((n, r) => n + r.size, 0))}`)].filter(Boolean);
+  if (!bad.length) return [h("p", {class: "good"}, Icons.of("check", 20), " ", h("span", {}, "I looked at everything, and it works.")), missing()].filter(Boolean);
+  return [h("ul", {class: "gparts"}, bad.map(r => h("li", {class: "bad"}, Icons.of("warn", 22), h("div", {}, h("b", {}, r.name), h("p", {}, r.say || (r.state === "old" ? `This version needs a newer one, ${size(r.size)}.` : "It does not work any more.")), r.state !== "old" && r.act && h("button", {class: "link", onclick: () => { document.querySelector("dialog.guide")?.remove(); ask({do: "done"}).catch(() => {}); Aide.go(r.go); }}, r.act))))), old.length > 0 && h("button", {class: "btn main", onclick: async e => { e.currentTarget.disabled = true; try { S = await ask({do: "bring", ids: old.map(r => r.id)}); pill(); toast("It comes while you go on"); } catch (x) { toast(why(x)); } }}, `Bring them, ${size(old.reduce((n, r) => n + r.size, 0))}`), missing()].filter(Boolean);
+}
+/* What is not here yet: parts, keys and permissions. First what fits the use the reader chose, the rest folded. What was refused is not proposed again. */
+function missing() {
+  const no = new Set(S.no), all = S.rows.filter(r => (r.state === "get" || r.state === "add" && r.act) && !no.has(r.id)), extra = r => r.wanted === false || r.id === "keys", first = all.filter(r => !extra(r)), rest = all.filter(extra); if (!all.length) return null;
+  const line = r => { const li = h("li", {}, Icons.of(r.icon, 22), h("div", {}, h("b", {}, r.name), h("p", {}, r.why), h("div", {class: "acts tight"},
+    r.state === "get" ? h("button", {class: "btn", onclick: async e => { const b = e.currentTarget; b.disabled = true; try { S = await ask({do: "bring", ids: [r.id]}); pill(); b.replaceWith(note("It comes while you go on")); } catch (x) { b.disabled = false; toast(why(x)); } }}, `Bring it, ${size(r.size)}`)
+      : h("button", {class: "btn", onclick: () => { document.querySelector("dialog.guide")?.remove(); ask({do: "done"}).catch(() => {}); Aide.go(r.go); }}, r.act),
+    h("button", {class: "link", onclick: async () => { try { S = await ask({do: "no", id: r.id}); li.remove(); } catch (x) { toast(why(x)); } }}, "Do not suggest it again")))); return li; };
+  return h("div", {class: "gmiss"}, h("h3", {}, first.length ? "Not here yet, and useful for you" : "You could also add"), first.length > 0 && h("ul", {class: "gparts"}, first.map(line)), rest.length > 0 && (first.length ? h("details", {}, h("summary", {}, "You could also add"), h("ul", {class: "gparts"}, rest.map(line))) : h("ul", {class: "gparts"}, rest.map(line))), note("Nothing is fetched or switched on before you press."));
 }
 
 /* ---------- beside the real buttons ---------- */

@@ -92,6 +92,14 @@ def test_an_older_library_hears_what_is_new(srv):
     assert "files" in ready.about(srv, srv.out)["tips"], "who knows a page needs no hint"
 
 
+def test_what_was_refused_is_not_proposed_again(srv):
+    ready.do(srv, srv.out, {"do": "no", "id": "phone"})
+    ready.do(srv, srv.out, {"do": "no", "id": "phone"})
+    assert ready.about(srv, srv.out)["no"] == ["phone"] and any(r["id"] == "phone" for r in ready.about(srv, srv.out)["rows"]), "it stays on the page"
+    ready.do(srv, srv.out, {"do": "again"})
+    assert ready.about(srv, srv.out)["no"] == []
+
+
 def test_parts_come_one_after_the_other(srv):
     ready.do(srv, srv.out, {"do": "bring", "ids": ["pen", "mind", "nonsense"], "mind": "small"})
     settle(srv)

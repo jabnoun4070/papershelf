@@ -22,7 +22,7 @@ MB = 1_000_000
 def state(out) -> dict:
     d = vault.load(Path(out) / "ready.json", {})
     return {"uses": [u for u in d.get("uses") or [] if u in USES], "set": d.get("set") or "", "version": d.get("version") or "", "want": [w for w in d.get("want") or [] if w in NEED], "mind": d.get("mind") or "",
-            "tips": d.get("tips") or [], "tour": d.get("tour") or "", "less": [t for t in d.get("less") or [] if t in TABS], "tried": d.get("tried") or {}}
+            "tips": d.get("tips") or [], "tour": d.get("tour") or "", "less": [t for t in d.get("less") or [] if t in TABS], "tried": d.get("tried") or {}, "no": [str(i) for i in d.get("no") or []]}
 
 
 def keep(out, **k) -> dict:
@@ -272,7 +272,7 @@ def about(srv, out) -> dict:
         free = shutil.disk_usage(eyes.home() if eyes.home().is_dir() else Path.home()).free
     except OSError:
         free = 0
-    return {**{k: d[k] for k in ("uses", "set", "tour", "less")}, "version": __version__, "before": d["version"] if d["version"] != "1.0.0" else "", "first": not d["version"], "new": bool(d["version"]) and d["version"] != __version__,
+    return {**{k: d[k] for k in ("uses", "set", "tour", "less", "no")}, "version": __version__, "before": d["version"] if d["version"] != "1.0.0" else "", "first": not d["version"], "new": bool(d["version"]) and d["version"] != __version__,
             "tips": sorted({*d["tips"], *[k for k, v in used.items() if v[0] > 2]}), "rows": rows(srv, out), "get": {"now": g.now, "at": g.at, "want": g.wants()}, "free": free}
 
 
@@ -297,8 +297,10 @@ def do(srv, out, d: dict) -> None:
     elif what == "tip":
         k = str(d.get("tip"))[:30]
         keep(out, tips=sorted({*state(out)["tips"], k}))
+    elif what == "no":                          # a part the reader does not want to be asked about after each update
+        keep(out, no=sorted({*state(out)["no"], str(d.get("id"))[:20]}))
     elif what == "again":
-        keep(out, tips=[])
+        keep(out, tips=[], no=[])
     else:
         raise ValueError("The request could not be read.")
 

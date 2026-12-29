@@ -4472,5 +4472,16 @@ Lang.add({
 "GitHub could not be reached safely: this computer does not know its certificate. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "GitHub n’a pas pu être joint en toute sécurité : cet ordinateur ne connaît pas son certificat. Ouvrez plutôt github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
 "Something on this computer, such as a firewall, keeps the program from the internet. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "Quelque chose sur cet ordinateur, comme un pare-feu, empêche le programme d’accéder à Internet. Ouvrez plutôt github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
 "GitHub could not be reached. Is the computer online? If it is, open github.com/jabnoun4070/papershelf/releases in your browser.": "GitHub n’a pas répondu. L’ordinateur est-il en ligne ? Si oui, ouvrez github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
+"Her settings": "Ses réglages",
+"Warqa's settings": "Les réglages de Warqa",
+"How she thinks": "Comment elle réfléchit",
+"Her mind answers from your pages, sums up and corrects. It works on this computer, or with a service and a key of your own.": "Son esprit répond à partir de vos pages, résume et corrige. Il travaille sur cet ordinateur, ou avec un service et une clé à vous.",
+"Mind and keys": "Esprit et clés",
+"Not here yet, and useful for you": "Pas encore là, et utile pour vous",
+"You could also add": "Vous pourriez aussi ajouter",
+"Do not suggest it again": "Ne plus le proposer",
+"Nothing is fetched or switched on before you press.": "Rien n’est téléchargé ni activé avant que vous n’appuyiez.",
+"Her settings: mind, keys, voice": "Ses réglages : esprit, clés, voix",
+"Services and keys": "Services et clés",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });
