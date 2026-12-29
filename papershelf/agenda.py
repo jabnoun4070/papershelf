@@ -63,9 +63,11 @@ def _full(m, years, weekday) -> dt.date | None:
 def days(text: str, years=()) -> tuple[list[dt.date], bool]:
     """(days, is it a stretch from the first to the last?)."""
     t = " ".join(fold(text).replace("—", "-").replace("–", "-").replace("ـ", "").split())
-    w = re.search(rf"(?<!\w)({_D})\b", t)
+    dates, last = list(FULL.finditer(t)), 0
     got, spots = [], []
-    for m in FULL.finditer(t):
+    for m in dates:                             # "du lundi 21 décembre au mardi 5 janvier": each name of a day belongs to the date right behind it
+        w = re.search(rf"(?<!\w)({_D})\b[^\d]{{0,12}}$", t[last:m.start()]) or len(dates) == 1 and re.search(rf"^[^\d]{{0,12}}?(?<!\w)({_D})\b", t[m.end():])
+        last = m.end()
         d = _full(m, years, DAY[w[1]] if w else None)
         if d:
             got.append(d)

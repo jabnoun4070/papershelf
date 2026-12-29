@@ -87,6 +87,32 @@ def test_choices_are_mixed_with_their_answer():
     assert len(seen) > 2
 
 
+COS = r"""On considère la fonction f définie par :
+$f(x)=2\cos^{2}x$ − $\sin x+1$
+1) Calculer $f(\frac{\pi}{6})$ et $f(\frac{13\pi}{3})$
+2) montrer que $f(x)=-2\sin^{2}x$ - $\sin x+3$
+	b) en déduire l'ensemble des solutions de l'équation $f(x)=0$
+3) a) montrer que pour tout réel x on a :
+$f(x)=-2(\sin x-1)(\sin x+\frac{3}{2})$"""
+
+
+def test_a_formula_in_two_pieces():
+    """The reader of photos sometimes cuts a formula at a sign. Half of it gave wrong answers, and called a false line true."""
+    one = COS.replace("$ − $", "-").replace("$ - $", "-")
+    r = variants.work_out(COS)
+    assert r["answer"] == variants.work_out(one)["answer"] and not r["part"]
+    assert r"f(\frac{\pi}{6})=2$" in r["answer"] and r"\frac{3}{2} - \frac{\sqrt{3}}{2}" in r["answer"] and r"\frac{3 \pi}{2}" not in r["answer"]
+    assert "3) a) Vérifié" in r["answer"]
+    assert "3) a) Vérifié" not in variants.work_out(COS.replace(r"\frac{3}{2})$", "1)$"))["answer"]          # misread: the line is false, and is not called true
+    assert variants.joined("Soit $f(x)=x^{2}$ - $3x+2$ sur $I$, et $A$ - $B$") == "Soit $f(x)=x^{2}-3x+2$ sur $I$, et $A$ - $B$"
+    assert len(variants.whole(COS)) == len(COS)
+    for t in ("Soit $f(x)=x^{2}$ + 3x+2\n1) Calculer $f(1)$", "Soit $f(x)=x^{2}$ - 3x+2\n1) Résoudre $f(x)=0$"):      # the rest stands outside the formula: no answer rather than a wrong one
+        r = variants.work_out(t)
+        assert r["part"] and "f(1)=1" not in r["answer"] and "{0" not in r["answer"]
+    v = variants.vary("Soit $f(x)=x^{2}$ - $5x+6$\n1) Calculer $f(1)$\n2) Résoudre $f(x)=0$", seed=4)
+    assert v["first"].startswith("1) $f(1)=2$") and v["changed"]
+
+
 def test_versions_of_a_sheet(tmp_path):
     items = [{"text": t, "points": p, "figures": []} for t, p in ((FN, "4"), (TRI, "5"), ("Citer trois fruits.", "2"), (QCM, "1"))]
     items[2]["answer"] = "pomme, poire, figue"

@@ -329,6 +329,35 @@ def relation(tex: str, base: int) -> list:
     return [*out, (tex[start:], base + start)]
 
 
+SIGNS = r"[+\-−–×·=<>≤≥]"
+
+
+def whole(text: str) -> str:
+    """"$f(x)=2x^2$ - $3x+1$" is one formula: the pieces on both sides of a sign are joined. The text keeps its length, so that every number keeps its place."""
+    out, at, had = list(text), 0, None
+    for m in re.finditer(r"\$[^$\n]+\$", text):
+        gap = text[had.end():m.start()] if had else ""
+        s = re.fullmatch(rf"[ \u00a0]*({SIGNS})[ \u00a0]*", gap)
+        if s and (s[1] not in "-−–" or re.search(r"[=<>]|\\(?:leq?|geq?)\b", text[at:had.end()])):       # "$A$ - $B$" alone can be two names with a dash between them
+            out[had.end() - 1] = out[m.start()] = " "
+            out[had.end() + s.start(1)] = {"−": "-", "–": "-"}.get(s[1], s[1])
+        else:
+            at = m.start()
+        had = m
+    return "".join(out)
+
+
+def joined(text: str) -> str:
+    """The same for a text that is shown: without the empty places."""
+    new = whole(text)
+    if new == text:
+        return text
+    return re.sub(r"\$([^$\n]+)\$", lambda m: "$" + re.sub(rf"[ \u00a0]+({SIGNS})[ \u00a0]+", r"\1", m[1]).strip() + "$" if m[0] not in text else m[0], new)
+
+
+OPEN_END = re.compile(rf"\$[^$\n]*(?:=|\\(?:leq?|geq?)\b|[<>])[^$\n]*\$[ \u00a0]*[+\-−–×·*/][ \u00a0]*(?=[\w(\\$])")          # the formula goes on in words: "$f(x)=x^2$ + 3x"
+
+
 # ------------------------------------------------------------ the whole exercise
 class Exercise:
     def __init__(self, text: str, lang="fr", soft=False):
@@ -340,7 +369,7 @@ class Exercise:
         self.lines = []
         plain = re.sub(r"\\mathbb\s*\{?\s*R\s*\}?", lambda m: " " * len(m[0]), text)
         self.names = frozenset("fgh") | set(re.findall(r"\b([a-zA-Z])\s*\(\s*x\s*\)\s*=", plain))
-        read = text                             # the same length, so that every number keeps its place
+        read = whole(text)                      # the same length, so that every number keeps its place
         for m in reversed(list(re.finditer(r":\s*\n(?=\s*\$)", text))):                # "… for every x we have:" and the formula on the next line
             read = read[:m.start()] + ":" + " " * (len(m[0]) - 1) + read[m.end():]
         free = iter([c for c in "ZYXWQKJ" if c not in text])
@@ -352,6 +381,8 @@ class Exercise:
         for n, ln in enumerate(self.rows):
             have = len(self.asks), len(self.facts)
             try:
+                if OPEN_END.search(ln):         # half a formula is a wrong formula
+                    raise Unsure(self._quote(n, ln))
                 self._line(n, ln, at)
             except Unsure:
                 if not soft:

@@ -531,7 +531,7 @@ function wordBoxes(line, terms) {
 }
 /* The whole book in one window, from this page on. */
 function readOn(p, n, o = {}) {
-  Reader.open({id: p.id, title: p.title, pages: p.pages, sections: p.sections, doubt: p.doubt, work: Work.forReader(p, {byId, said: toast, done: () => { ORIGINAL.get(p.id).items = p.items; index = null; }}), still: !SAVE, rtl: /[\u0590-\u08ff]/.test(p.title), page: k => k !== p.page && visit(p, k), shut: k => { if (k !== n || !location.hash.startsWith("#/read/")) { if (location.hash.startsWith("#/read/")) location.hash = route(`read/${p.id}/${k}`, {q: o.q}); else show(); } }}, n);
+  Reader.open({id: p.id, title: p.title, pages: p.pages, sections: p.sections, items: p.items, doubt: p.doubt, work: Work.forReader(p, {byId, said: toast, done: () => { ORIGINAL.get(p.id).items = p.items; index = null; }}), still: !SAVE, rtl: /[\u0590-\u08ff]/.test(p.title), page: k => k !== p.page && visit(p, k), shut: k => { if (k !== n || !location.hash.startsWith("#/read/")) { if (location.hash.startsWith("#/read/")) location.hash = route(`read/${p.id}/${k}`, {q: o.q}); else show(); } }}, n);
 }
 /* Where you stopped, kept quietly. */
 function visit(p, n) {

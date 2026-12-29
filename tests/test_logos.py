@@ -233,3 +233,27 @@ def test_what_an_older_rule_kept(kept):
     names = {r["name"] for r in a["rows"]}
     assert a["doubt"] == 1 and "Dn" not in names and {"Mine", *NAMES} <= names
     assert (folder / "Dn.png").is_file(), "no file goes away by itself"
+
+
+@eng
+def test_a_question_for_each_logo_without_a_name(kept):
+    """The words along its foot, the one institution in the head of the page, or the name of a like one: asked, never decided."""
+    out = kept[0]
+    from papershelf.library import write_json
+    def one(n, words=""):
+        im = Image.new("RGB", (190, 180), "white")
+        q = ImageDraw.Draw(im)
+        q.ellipse([50, 10, 140, 100], fill=(30, 90, 160)) if n else q.polygon([(95, 8), (150, 110), (40, 110)], fill=(200, 60, 30))
+        q.rectangle([86, 40, 104, 120], fill=(240, 170, 20))
+        if words:
+            q.text((8, 150), words, font=F(11), fill=(30, 60, 120))
+        return im
+    a = logos.add(out, one(0, "NORVILA RESEARCH CENTER"), "", False, {"pid": "f" * 12, "page": 1, "title": "x"})
+    b = logos.add(out, one(1), "", False, {"pid": "e" * 12, "page": 1, "title": "y"})
+    (out / "papers" / ("e" * 12)).mkdir(parents=True)
+    write_json(out / "papers" / ("e" * 12) / "text.json", [{"p": 1, "l": [[50, 40, 300, 52, "Institut Supérieur de Norvila"], [50, 54, 300, 66, "et de Kobalt"], [50, 90, 300, 102, "Année universitaire 2026"], [50, 700, 300, 712, "the end"]]}])
+    assert logos.propose(out) == 2
+    i = logos.load(out)["items"]
+    assert i[a]["guess"] == "Norvila Research Center" and i[b]["guess"] == "Institut Supérieur de Norvila et de Kobalt"
+    assert not i[a]["name"] and not i[a]["sure"]                            # a question is no name
+    assert logos.propose(out) == 0

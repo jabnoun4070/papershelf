@@ -563,7 +563,7 @@ $("close").onclick = () => !busy && putBack(); $("next").onclick = () => turn(1)
 $("zoom").onclick = async () => {
   const { b, page, found } = held, p = LIB.papers.find(x => x.id === b.id), text = found && found.i >= 0 && page === found.p ? (await wholeOf(b.id))[found.i] : null;
   const boxes = text ? text.l.filter(l => { const w = words(l[4]).map(stem); return found.terms.some(t => w.some(x => x.startsWith(t))); }).map(l => l.slice(0, 4)) : null;
-  Reader.open({ id: b.id, title: b.t, pages: p.pages, sections: p.sections, doubt: p.doubt, work: window.Work?.forReader(p, { byId: new Map(LIB.papers.map(x => [x.id, x])) }), still: !SAVE, rtl: /[\u0590-\u08ff]/.test(b.t), page: n => keepPage(b, n), shut: n => { if (held?.b === b && n !== held.page) { $("page").value = n; $("page").onchange(); } } }, page, { boxes });
+  Reader.open({ id: b.id, title: b.t, pages: p.pages, sections: p.sections, items: p.items, doubt: p.doubt, work: window.Work?.forReader(p, { byId: new Map(LIB.papers.map(x => [x.id, x])) }), still: !SAVE, rtl: /[\u0590-\u08ff]/.test(b.t), page: n => keepPage(b, n), shut: n => { if (held?.b === b && n !== held.page) { $("page").value = n; $("page").onchange(); } } }, page, { boxes });
 };
 const wholeOf = async id => window.PASSAGES?.[id] || fetch(`papers/${id}/text.json`).then(r => r.json()).catch(() => []);
 /* The page where the reader stopped is kept with the book. */

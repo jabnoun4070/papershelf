@@ -638,6 +638,7 @@ def _tidy_line(t: str) -> str:
 
 
 def _exercises(rows, pics, page, tall, doubt) -> list[dict]:
+    from . import variants
     if not rows:
         return []
     left, right = min(r["x"] for r in rows), max(r["x1"] for r in rows)
@@ -680,7 +681,7 @@ def _exercises(rows, pics, page, tall, doubt) -> list[dict]:
             mid = (p["box"][1] + p["box"][3]) / 2
             if (e["y"] - 2 * tall <= mid < low) or i == 0 and mid < low and not (p.get("drawn") and e["word"]):
                 figs.append(figure(page, p["box"], p.get("drawn")))
-        e["text"] = "\n".join(("\t" if re.match(r"[a-h]\) ", p["t"]) else "") + p["t"] for p in paras)
+        e["text"] = "\n".join(("\t" if re.match(r"[a-h]\) ", p["t"]) else "") + variants.joined(p["t"]) for p in paras)
         lost = next((f for f in figs if f.get("cut")), None)
         e["figures"] = [f for f in figs if not f.get("cut")]
         if lost or not figs and geometry.wanted(e["text"]):     # nothing half goes on the sheet: the reader is asked
