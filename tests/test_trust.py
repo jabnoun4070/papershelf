@@ -312,7 +312,9 @@ def test_the_change_and_the_way_back(tmp_path, broken):
         want = papershelf.__version__ if broken else "9.0.0"
         assert r["ok"] is not broken and until(want) == want
         assert first.wait(20) == 0
-        time.sleep(.5)
+        end = time.monotonic() + 20             # the old folder goes last, and a slow disk needs a moment
+        while len(list(app.iterdir())) > 1 and time.monotonic() < end:
+            time.sleep(.2)
         assert sorted(p.name for p in app.iterdir()) == ["papershelf"]
         assert any(c["kind"] == "before" for c in vault.copies(out))
     finally:
