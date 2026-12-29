@@ -4469,5 +4469,8 @@ Lang.add({
 "Quick": "Rapide",
 "The natural voice did not work here.": "La voix naturelle n’a pas fonctionné ici.",
 "The natural voice is not here yet. Fetch it first.": "La voix naturelle n’est pas encore là. Va d’abord la chercher.",
+"GitHub could not be reached safely: this computer does not know its certificate. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "GitHub n’a pas pu être joint en toute sécurité : cet ordinateur ne connaît pas son certificat. Ouvrez plutôt github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
+"Something on this computer, such as a firewall, keeps the program from the internet. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "Quelque chose sur cet ordinateur, comme un pare-feu, empêche le programme d’accéder à Internet. Ouvrez plutôt github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
+"GitHub could not be reached. Is the computer online? If it is, open github.com/jabnoun4070/papershelf/releases in your browser.": "GitHub n’a pas répondu. L’ordinateur est-il en ligne ? Si oui, ouvrez github.com/jabnoun4070/papershelf/releases dans votre navigateur.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{Nom}} est un champ à remplir, {{Raison|long}} un champ plus long, {{Jour|date}} une date, {{Téléphone?}} peut rester vide. Commencez une ligne par >> pour le côté opposé, || pour le milieu, # pour un grand titre. **Gras** est en gras."
 });

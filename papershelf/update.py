@@ -6,10 +6,12 @@ It comes from the releases of the project on GitHub, or from a file the reader h
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tempfile
 import threading
@@ -40,6 +42,37 @@ def home() -> Path | None:
     root = HERE.parent.parent
     exe = Path(sys.executable).resolve()
     return root if HERE.parent.name == "app" and exe.parent == root / "python" and HERE.name == "papershelf" else None
+
+
+def web(url: str, head: dict, wait: int):
+    """Open an address. Python knows only the certificates that Windows has already fetched; when it cannot get through, the curl of Windows asks, which fetches missing ones and knows the proxy."""
+    try:
+        return urllib.request.urlopen(urllib.request.Request(url, headers=head), timeout=wait)
+    except urllib.error.HTTPError:
+        raise
+    except OSError as e:
+        curl = Path(os.environ.get("SystemRoot", r"C:\Windows")) / "System32" / "curl.exe"
+        if sys.platform != "win32" or not curl.is_file():
+            raise
+        more = [x for k, v in head.items() for x in ("-H", f"{k}: {v}")]
+        try:
+            r = subprocess.run([str(curl), "-q", "-sSfL", "--proto", "=https", "--proto-redir", "=https", "--connect-timeout", str(wait), "--max-time", "900", "--max-filesize", str(MOST), *more, url], capture_output=True, timeout=930, creationflags=0x08000000)
+        except (OSError, subprocess.SubprocessError):
+            raise e from None
+        if r.returncode:
+            raise e from None
+        return io.BytesIO(r.stdout)
+
+
+def reason(e: Exception) -> str:
+    """Why nothing came, in words the reader can act on."""
+    t = str(getattr(e, "reason", e))
+    if "CERTIFICATE" in t.upper():
+        return "GitHub could not be reached safely: this computer does not know its certificate. Open github.com/jabnoun4070/papershelf/releases in your browser instead."
+    if "10013" in t or "10061" in t:
+        return "Something on this computer, such as a firewall, keeps the program from the internet. Open github.com/jabnoun4070/papershelf/releases in your browser instead."
+    return "GitHub could not be reached. Is the computer online? If it is, open github.com/jabnoun4070/papershelf/releases in your browser."
+
 
 
 def pack(folder: Path, to: Path, version=__version__, engine=ENGINE) -> Path:
@@ -118,14 +151,13 @@ class Updates:
     # ---------- the releases of the project ----------
     def ask(self) -> dict:
         """The newest version on GitHub. Only the request for this public page leaves the computer."""
-        q = urllib.request.Request(LATEST, headers={"Accept": "application/vnd.github+json", "User-Agent": "Papershelf"})
         try:
-            with urllib.request.urlopen(q, timeout=15) as r:
+            with web(LATEST, {"Accept": "application/vnd.github+json", "User-Agent": "Papershelf"}, 15) as r:
                 d = json.loads(r.read(3_000_000))
         except urllib.error.HTTPError as e:
             raise ValueError("No version is published on GitHub yet." if e.code == 404 else f"GitHub answered with error {e.code}. Try again later.") from None
-        except (OSError, ValueError):
-            raise ValueError("GitHub could not be reached. Is the computer online?") from None
+        except (OSError, ValueError) as e:
+            raise ValueError(reason(e)) from None
         v = str(d.get("tag_name") or "").lstrip("v")
         if not number(v):
             raise ValueError("No version is published on GitHub yet.")
@@ -155,7 +187,7 @@ class Updates:
             raise ValueError("Look for a new version first.")
         f, h, n = self._place(), hashlib.sha256(), 0
         try:
-            with urllib.request.urlopen(urllib.request.Request(small["url"], headers={"User-Agent": "Papershelf"}), timeout=30) as r, open(f, "wb") as t:
+            with web(small["url"], {"User-Agent": "Papershelf"}, 30) as r, open(f, "wb") as t:
                 while b := r.read(1 << 18):
                     n += len(b)
                     if n > MOST:

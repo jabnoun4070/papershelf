@@ -4469,5 +4469,8 @@ Lang.add({
 "Quick": "سريع",
 "The natural voice did not work here.": "لم يعمل الصوت الطبيعي هنا.",
 "The natural voice is not here yet. Fetch it first.": "الصوت الطبيعي ليس هنا بعد. أحضره أولا.",
+"GitHub could not be reached safely: this computer does not know its certificate. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "تعذر الوصول إلى GitHub بأمان: هذا الحاسوب لا يعرف شهادته. افتح github.com/jabnoun4070/papershelf/releases في متصفحك.",
+"Something on this computer, such as a firewall, keeps the program from the internet. Open github.com/jabnoun4070/papershelf/releases in your browser instead.": "شيء ما في هذا الحاسوب، مثل جدار الحماية، يمنع البرنامج من الإنترنت. افتح github.com/jabnoun4070/papershelf/releases في متصفحك.",
+"GitHub could not be reached. Is the computer online? If it is, open github.com/jabnoun4070/papershelf/releases in your browser.": "تعذر الوصول إلى GitHub. هل الحاسوب متصل بالإنترنت؟ إن كان كذلك، افتح github.com/jabnoun4070/papershelf/releases في متصفحك.",
 "{{Name}} is a place to fill, {{Reason|long}} a longer one, {{Day|date}} a date, {{Phone?}} may stay empty. Begin a line with >> for the far side, || for the middle, # for a large title. **Bold** is bold.": "{{الاسم}} خانة للملء، و{{السبب|long}} خانة أطول، و{{اليوم|date}} تاريخ، و{{الهاتف?}} يمكن أن تبقى فارغة. ابدأ السطر بـ >> للجهة المقابلة، و|| للوسط، و# لعنوان كبير. **غليظ** يكتب بخط غليظ."
 });
