@@ -17,6 +17,8 @@ def screen(im: Image.Image) -> Image.Image:
     side = np.stack([np.median(a[:, 2:e], axis=1), np.median(a[:, -e:-2], axis=1)], 1)        # the colour at the left and at the right of each row
     paper = np.median(side[int(.25 * H):int(.75 * H)].reshape(-1, 3), axis=0)
     page = np.abs(side - paper).max((1, 2)) <= 6
+    if (np.abs(side - paper).max((1, 2))[page] <= 1).mean() < .5:       # paper before a camera is never one colour to the last bit: a photo keeps all it shows
+        return im
     if page[:int(.03 * H)].mean() > .5:         # no bar at the top: a long page, not a screen
         return im
     runs, y, gap = [], 0, int(.012 * H)

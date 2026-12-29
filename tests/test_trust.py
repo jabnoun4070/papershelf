@@ -111,6 +111,18 @@ def test_copies_are_thinned_and_taken_back(tmp_path):
             vault.restore(tmp_path, bad)
 
 
+def test_all_that_is_copied_comes_back(tmp_path):
+    for d, kind in vault.FOLDERS.items():
+        (tmp_path / d).mkdir()
+        (tmp_path / d / f"one{kind[1:]}").write_text('{"a":1}')
+    vault.save(tmp_path / "user.json", {"n": 1})
+    name = vault.copy(tmp_path, "yours")
+    for d in vault.FOLDERS:
+        shutil.rmtree(tmp_path / d)
+    vault.restore(tmp_path, name)
+    assert [d for d, kind in vault.FOLDERS.items() if not (tmp_path / d / f"one{kind[1:]}").is_file()] == []
+
+
 # ---------- the door ----------
 @pytest.fixture(scope="module")
 def shut(tmp_path_factory):

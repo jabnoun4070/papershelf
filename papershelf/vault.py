@@ -241,7 +241,7 @@ def restore(out: Path, name: str) -> int:
         with zipfile.ZipFile(out / PLACE / name) as z:
             if z.testzip():
                 raise ValueError("This copy is damaged. Choose another one.")
-            names = [n for n in z.namelist() if n in FILES and n != "journal.jsonl" or re.fullmatch(r"(sheets|topics|plugins|remade|writing|code)/[^/\\:]+", n) and ".." not in n]
+            names = [n for n in z.namelist() if n in FILES and n != "journal.jsonl" or re.fullmatch(rf"({'|'.join(FOLDERS)})/[^/\\:]+", n) and ".." not in n]
             data = {n: z.read(n) for n in names}
         copy(out, "before")
         for n, b in data.items():

@@ -16,7 +16,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageOps
 
-from . import cutout, eyes, sheet, spells, vault
+from . import cutout, eyes, kept, sheet, spells, vault
 from .library import original, paper_file, read_json, write_json
 
 KEY = re.compile(r"[0-9a-f]{12}")
@@ -29,6 +29,40 @@ def _need() -> None:
 
 
 FIGURE = 10000                                  # page 10003 of a book is its third figure
+
+
+def _inside(file: Path, page: int, box) -> Image.Image | None:
+    """The picture as it lies in the PDF, when the figure is that one picture. It is sharper than a photo of the page, and the line above it does not come along."""
+    import pypdfium2.raw as raw
+    try:
+        with pdfium.PdfDocument(str(file)) as pdf:
+            p = pdf[page - 1]
+            if p.get_rotation():
+                return None
+            left, low, right, high = p.get_mediabox()
+            want, found = (box[2] - box[0]) * (box[3] - box[1]), []
+            for o in p.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE], max_depth=3):
+                a, b, c, d = o.get_bounds()
+                x0, y0, x1, y1 = a - left, high - d, c - left, high - b
+                part = max(0, min(x1, box[2]) - max(x0, box[0])) * max(0, min(y1, box[3]) - max(y0, box[1]))
+                if part > .02 * want:
+                    found.append((o, part > .55 * want and part > .9 * (x1 - x0) * (y1 - y0), (x1 - x0) / max(1e-6, y1 - y0)))
+            if len(found) != 1 or not found[0][1]:
+                return None
+            o, _, shape = found[0]
+            m, (w, h) = o.get_matrix(), o.get_px_size()
+            if abs(m.b) + abs(m.c) > 1e-3 * (abs(m.a) + abs(m.d)) or m.a <= 0 or m.d <= 0:      # turned or mirrored
+                return None
+            if min(w, h) < 200 or max(w, h) > 8000 or abs(w / h / shape - 1) > .03 or w < 1.4 * (box[2] - box[0]):
+                return None
+            x0, y0, x1, y1 = o.get_bounds()
+            for q in p.get_objects(filter=[raw.FPDF_PAGEOBJ_TEXT, raw.FPDF_PAGEOBJ_PATH], max_depth=3):       # words or lines that the paper laid over it
+                a, b, c, d = q.get_bounds()
+                if x0 < (a + c) / 2 < x1 and y0 < (b + d) / 2 < y1 and (c - a) * (d - b) < .5 * (x1 - x0) * (y1 - y0):
+                    return None
+            return cutout.white(o.get_bitmap(render=True, scale_to_original=True).to_pil()).convert("RGB")
+    except (pdfium.PdfiumError, OSError, ValueError, AttributeError, TypeError, ZeroDivisionError):
+        return None
 
 
 def picture(out, pid, page=1) -> Image.Image:
@@ -45,6 +79,8 @@ def picture(out, pid, page=1) -> Image.Image:
             w, h = p["pages"][item["page"] - 1]
         except (TypeError, KeyError, IndexError, ValueError):
             raise ValueError("This figure was not found.") from None
+        if own and own.suffix.lower() == ".pdf" and (im := _inside(own, item["page"], [x0, y0, x1, y1])):
+            return im
         im = picture(out, pid, item["page"])
         if im.size[0] > im.size[1] and w < h or im.size[0] < im.size[1] and w > h:
             raise ValueError("This figure stands on a turned page. Rebuild the whole page instead.")
@@ -111,8 +147,11 @@ def rebuild(out, pid, which, step) -> str:
     for n, page in enumerate(todo):
         tell = lambda s, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + s)
         try:
-            seen = remake.see(picture(out, pid, page), tell)
+            im = picture(out, pid, page)
+            seen = remake.see(im, tell)
             model = remake.build(seen, tell)
+            if seen.get("ground") and (page > FIGURE or paper_file(Path(out), pid) != original(Path(out), pid)) and kept.diagram(model):
+                model = {**kept.drawing(im), "view": [0, 0, *seen["flat"].size]}
         except ValueError:
             if len(todo) == 1:
                 raise
@@ -122,7 +161,8 @@ def rebuild(out, pid, which, step) -> str:
         seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
         model["first"] = True
         write_json(place(out, pid, page), model)
-        said(out, pid, page, " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
+        if model.get("kept") not in ("arabic", "diagram"):       # there the first reading is better: it knows Arabic
+            said(out, pid, page, " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
     if bad == len(todo):
         raise ValueError("No printed text was found on these pages.")
     return "The page is rebuilt." if len(todo) == 1 else f"{len(todo) - bad} pages are rebuilt." + (f" {bad} had no printed text." if bad else "")

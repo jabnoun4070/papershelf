@@ -63,11 +63,11 @@ class Hands:
         return name
 
     @staticmethod
-    def free(target: Path) -> Path:
-        """The same name with a number when it is taken."""
+    def free(target: Path, taken=()) -> Path:
+        """The same name with a number when it is taken, on the disk or by a file of the same action."""
         t, n = target, 2
         stem, end = (target.name, "") if target.is_dir() else (target.stem, target.suffix)
-        while os.path.lexists(t):
+        while os.path.lexists(t) or _key(t) in taken:
             t, n = target.with_name(f"{stem} ({n}){end}"), n + 1
         return t
 
@@ -119,14 +119,16 @@ class Hands:
         to = self.check(folder, there=False) if not self._is_root(folder) else Path(os.path.realpath(folder))
         if os.path.lexists(to) and not to.is_dir():
             raise Refused(f"{to.name} is a file, not a folder.")
-        steps, taken = [], set()
+        steps, taken = [], set()                # the names are settled before anything moves: a move that is cut off can then be found again in the journal
         for p in _list(paths):
             src = self.check(p)
             if src.parent == to:
                 continue
             if src == to or src in to.parents:
                 raise Refused("A folder cannot be put inside itself.")
-            steps.append({"from": str(src), "to": str(to / src.name)})
+            t = self.free(to / src.name, taken)
+            taken.add(_key(t))
+            steps.append({"from": str(src), "to": str(t)})
         if not steps:
             raise Refused("The files are already in this folder.")
 
@@ -135,7 +137,6 @@ class Hands:
             t = self.free(Path(s["to"]))
             _carry(Path(s["from"]), t)
             s["to"] = str(t)
-            taken.add(t)
         made = [str(d) for d in (to, *to.parents) if not d.exists()]
         e = self._act("move", f"{_count(steps)} to {to.name or to}", steps, do)
         if made and e["steps"]:
@@ -144,13 +145,15 @@ class Hands:
 
     def spread(self, pairs) -> dict:
         """Many files, each to its own folder: a whole folder put in order at once."""
-        steps = []
+        steps, taken = [], set()
         for p in pairs[:5000]:
             src = self.check(p.get("from"))
             to = Path(os.path.realpath(p["to"])) if self._is_root(p.get("to")) else self.check(p.get("to"), there=False)
             name = self.good_name(p["name"]) if p.get("name") else src.name
             if src.parent != to or name != src.name:
-                steps.append({"from": str(src), "to": str(to / name)})
+                t = self.free(to / name, taken)
+                taken.add(_key(t))
+                steps.append({"from": str(src), "to": str(t)})
         if not steps:
             raise Refused("There is nothing to move.")
 
@@ -198,20 +201,25 @@ class Hands:
         return self._act("folder", f"New folder “{target.name}”", [{"from": str(parent), "to": str(target)}], do)
 
     def undo(self, number) -> dict:
-        """Put everything back where it was."""
+        """Put everything back where it was. An action that was cut off, or that could only be undone in part, goes on from what is really on the disk."""
         with LOCK:
             e = next((e for e in self.journal(100_000) if e["id"] == number), None)
-            if not e or e["state"] != "done":
+            if not e or e["state"] not in ("done", "begun", "partly undone"):
                 raise Refused("This action cannot be undone any more.")
-            bad, back = [], []
+            bad, back, cut, again = [], [], e["state"] == "begun", e["state"] != "done"
             for s in reversed(e["steps"]):
                 try:
+                    if e["do"] == "folder":
+                        if again and not os.path.lexists(s["to"]):
+                            continue
+                    elif os.path.lexists(s["from"]) and (cut or again and not os.path.lexists(s.get("to") or "")) and not (e["do"] == "rename" and _key(s["from"]) == _key(s["to"])):
+                        continue                # it was never moved, or it is back already
                     if e["do"] == "folder":
                         os.rmdir(s["to"])       # only when it is still empty
                     elif e["do"] == "delete":
                         t = self.free(Path(s["from"]))
                         t.parent.mkdir(parents=True, exist_ok=True)
-                        from_bin(s["bin"], Path(s["from"]), t)
+                        from_bin(s.get("bin") or in_bin(Path(s["from"])), Path(s["from"]), t)
                         back.append(str(t))
                     else:
                         src, t = Path(s["to"]), Path(s["from"])
@@ -262,6 +270,10 @@ def _list(paths):
 
 def _count(steps):
     return f"“{Path(steps[0]['from']).name}”" if len(steps) == 1 else f"{len(steps)} files"
+
+
+def _key(p) -> str:
+    return os.path.normcase(str(p))
 
 
 def _fresh(folder, since):
@@ -330,6 +342,18 @@ def to_bin(p: Path) -> str:
         (home / "info" / f"{t.name}.trashinfo").write_text(f"[Trash Info]\nPath={quote(str(p))}\nDeletionDate={time.strftime('%Y-%m-%dT%H:%M:%S')}\n", encoding="utf-8")
     _carry(p, t)
     return str(t)
+
+
+def in_bin(was: Path) -> str:
+    """Where a deleted file lies when the program stopped before it wrote that down."""
+    if sys.platform == "win32":
+        return "windows"                        # it is found there by its old path
+    from urllib.parse import quote
+    home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "Trash"
+    for f in sorted((home / "info").glob("*.trashinfo"), key=lambda f: f.stat().st_mtime, reverse=True) if (home / "info").is_dir() else []:
+        if f"\nPath={quote(str(was))}\n" in f.read_text(encoding="utf-8", errors="replace"):
+            return str(home / "files" / f.name[:-len(".trashinfo")])
+    raise Refused(f"{was.name} was not found in the recycle bin. Open the recycle bin to look for it.")
 
 
 def from_bin(where: str, was: Path, to: Path) -> None:

@@ -105,3 +105,13 @@ def test_she_answers_from_the_calendar(out):
     assert [e["say"] for e in say("quand est l'examen de C++ ?")] == ["Atelier C++"] == [e["say"] for e in say("when is my c++ exam?")]
     assert [e["say"] for e in say("what do I have tomorrow?")] == ["Atelier C++"] and [e["say"] for e in say("متى عطلة الشتاء")] == ["عطلة الشتاء"]
     assert say("when is the lighthouse party?") == []
+
+
+def test_each_day_has_its_own_name():
+    """The name of the first day says nothing about the year of the last one."""
+    d = lambda t: [x.isoformat() for x in agenda.days(t, [2026, 2027])[0]]
+    assert d("du lundi 21 décembre au mardi 5 janvier") == ["2026-12-21", "2027-01-05"]
+    assert d("من الاثنين 21 ديسمبر إلى الثلاثاء 5 جانفي") == ["2026-12-21", "2027-01-05"]
+    assert d("mardi 5 janvier et mercredi 6 janvier") == ["2027-01-05", "2027-01-06"]
+    assert d("du lundi 4 au 5 janvier") == ["2027-01-04", "2027-01-05"]
+    assert d("lundi 5 janvier") == ["2026-01-05"] and d("5 janvier, lundi") == ["2026-01-05"]          # alone, the name still decides between the years
