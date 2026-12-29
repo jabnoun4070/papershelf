@@ -26,6 +26,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
+RULE = 2        # what counts as a logo; a new rule looks at the files again
 SMALL = {"of", "the", "de", "du", "des", "la", "le", "les", "et", "and", "for", "d", "l", "in", "sa", "del", "di"}
 NOISE = re.compile(r"^(www\.|https?:|@)|\.(com|org|net|gov|edu|tn|fr|ph)\b|^\W*$|^[\d\W]+[BMK%€$]?$", re.I)
 
@@ -348,6 +349,26 @@ def inside(cut: np.ndarray) -> str:
     return max(votes.values(), key=lambda n: n[0])[1] if votes else ""
 
 
+def written(cut: np.ndarray) -> str:
+    """The words that are surely written in a picture. The lines of a drawing are read as letters too, but each reading then says something else: a word counts when it comes back at two sizes, surely."""
+    import cv2
+    seen: dict = {}
+    for size in (3, 2):
+        z = min(size, (1000 if size == 3 else 700) / max(cut.shape[:2]))
+        b = cv2.copyMakeBorder(cv2.resize(cut, None, fx=z, fy=z, interpolation=cv2.INTER_CUBIC), 30, 30, 30, 30, cv2.BORDER_REPLICATE)
+        for v in (cv2.cvtColor(b, cv2.COLOR_RGB2GRAY), 255 - b.max(2)):
+            for psm in ("7", "11"):
+                for q in _read(np.dstack([v] * 3), psm, "eng"):
+                    t = _plain(q[4])
+                    k = re.sub(r"\W", "", t).lower()
+                    if q[5] > 80 and len(k) > 2 and k.isalpha() and q[3] > .07 * v.shape[0]:
+                        e = seen.setdefault(k, [set(), 0, q[0] / v.shape[1], q[1] / v.shape[0], t])
+                        e[0].add(size)
+                        e[1] += 1
+    good = [e for e in seen.values() if len(e[0]) > 1 and e[1] > 2]
+    return _plain(" ".join(e[4] for e in sorted(good, key=lambda e: (round(e[3] * 6), e[2]))))
+
+
 def _seal(strip: np.ndarray, off: float) -> list[tuple[str, float]]:
     """The words of an unrolled ring. Near its two ends stand the words of the other half, upside down: they are left out."""
     import cv2
@@ -539,7 +560,7 @@ def _own(out) -> Path:
 def load(out) -> dict:
     from .library import read_json
     d = read_json(_own(out) / "logos.json", {})
-    return {"on": bool(d.get("on")), "seen": d.get("seen") or {}, "items": d.get("items") or {}, "no": d.get("no") or [], "folder": d.get("folder") or ""}
+    return {"on": bool(d.get("on")), "seen": d.get("seen") or {} if d.get("rule", 0) == RULE else {}, "rule": RULE, "items": d.get("items") or {}, "no": d.get("no") or [], "folder": d.get("folder") or ""}
 
 
 def _keep(out, d: dict) -> None:
@@ -617,6 +638,10 @@ def add(out, cut: Image.Image, name: str, sure: bool, where: dict) -> str:
             i = d["items"][k]
             if where not in i["from"]:
                 i["from"] = [w for w in i["from"] if (w["pid"], w["page"]) != (where["pid"], where["page"])][-40:] + [where]
+            if i.get("rule", 0) < RULE and not i["yours"] and not i["sure"] and name != i["name"]:      # a name from an older rule can be the crumbs of a drawing
+                _rename(folder, i, name)
+                i.update(sure=bool(name and sure), guess="")
+            i["rule"] = RULE
             if name and not i["yours"] and (not i["name"] or sure and not i["sure"]):
                 _rename(folder, i, name)
                 i["sure"] = sure
@@ -632,7 +657,7 @@ def add(out, cut: Image.Image, name: str, sure: bool, where: dict) -> str:
             f = _free(folder, name or "Unnamed logo")
             _write(folder, f, done)
             d["items"][k] = {"name": name, "sure": bool(name and sure), "yours": False, "own": False, "guess": "", "file": f, "look": v, "worth": _worth(cut), "w": done.width, "h": done.height, "px": [cut.width, cut.height],
-                             "from": [where], "at": int(time.time()), "plain": False}
+                             "from": [where], "at": int(time.time()), "plain": False, "rule": RULE}
         _keep(out, d)
         return k
 
@@ -660,18 +685,54 @@ def name_of(im: Image.Image, o: dict) -> tuple[str, bool]:
     return t or o["name"], bool(o["name"]) and t.lower() == o["name"].lower() and len(t) > 3
 
 
+WALL = re.compile(r"(?i)\b(partner|partenaire|sponsor|logo|brand|marque|index(?:ed|ing|ation)|abstracting|supported by|soutien|avec le soutien|client|trusted by|collaborat|organi[sz]|affiliat|member of|accredit)|شركا|شريك|برعاية|رعاة|شعار")
+
+
+def proof(im: Image.Image, got: list, title="", few=False) -> list[tuple[dict, str, bool]]:
+    """What is surely a logo, with its name. An icon, a sign or a drawing looks the same: flat colours and a solid shape. So a logo has to show something more:
+    words that are surely written in it, words around a seal, a caption or a heading that says what stands there, or the head of a short letter."""
+    a, out = np.asarray(im.convert("RGB")), []
+    if not got:
+        return out
+    crowd = [o for o in got if o["how"] in ("panel", "group")]
+    wall = bool(WALL.search(title.replace("_", " "))) or bool(crowd) and bool(WALL.search(" ".join(q[4] for q in _read(a, "11"))))
+    for o in got:
+        x, y, w, h = o["box"]
+        cut = a[y:y + h, x:x + w]
+        if o["name"] and o["how"] == "panel" and o.get("under"):
+            out.append((o, o["name"], True, wall))
+            continue
+        t = ring(cut)
+        t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else written(cut)
+        if not t and wall and o in crowd:               # it stands among logos, so a less certain reading may be proposed
+            t = inside(cut)
+        ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head"
+        out.append((o, t, bool(o["name"]) and t.lower() == o["name"].lower() and len(t) > 3, ok))
+    most = crowd and sum(bool(t) and not o.get("under") for o, t, _, _ in out if o in crowd) >= .5 * len(crowd)       # most of a wall can be read: the others are logos too
+    return [(o, t, sure) for o, t, sure, ok in out if ok or most and o in crowd]
+
+
 def search(out, f: Path, pid: str, title="", stop=lambda: False) -> int:
     n = 0
     try:
+        few = f.suffix.lower() == ".pdf" and _pages(f) <= 3
         for im, page, sheet in views(f):
             if stop():
                 break
-            for o in spots(im, sheet)[:60]:
-                name, sure = name_of(im, o)
+            for o, name, sure in proof(im, spots(im, sheet)[:60], f"{title} {f.stem}" if f.suffix.lower() in PICTURES else "", few):
                 n += bool(add(out, cut_out(im, o["box"]), name, sure, {"pid": pid, "page": page, "title": title[:120]}))
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, Image.DecompressionBombError):
         pass                                             # a damaged file has no logos
     return n
+
+
+def _pages(f: Path) -> int:
+    import pypdfium2 as pdfium
+    try:
+        with pdfium.PdfDocument(str(f)) as pdf:
+            return len(pdf)
+    except pdfium.PdfiumError:
+        return 0
 
 
 def _files(out, papers: list):
@@ -742,16 +803,22 @@ def _adopt(out) -> None:
             _keep(out, d)
 
 
+def doubt(i: dict) -> bool:
+    return i.get("rule", 0) < RULE and not i["yours"] and not i["own"] and not i["sure"]
+
+
 def about(out, papers: list) -> dict:
     _adopt(out)
     d = load(out)
     folder, titles = folder_of(d), {m["id"]: m.get("title") or "" for m in papers if not m.get("private")}
-    rows = []
+    rows, left = [], len(waiting(out, papers))
     for k, i in d["items"].items():
+        if not left and doubt(i):                       # an older rule took it for a logo, and the new one did not find it again
+            continue
         rows.append({"id": k, **{x: i[x] for x in ("name", "sure", "yours", "guess", "file", "w", "h", "px", "plain")}, "here": (folder / i["file"]).is_file(),
                      "from": [{**w, "title": titles.get(w["pid"], w["title"]), "gone": w["pid"] not in titles} for w in i["from"]][::-1][:12]})
     rows.sort(key=lambda r: (not r["name"], r["name"].casefold()))
-    return {"on": d["on"], "folder": str(folder), "rows": rows, "waiting": len(waiting(out, papers)), "all": sum(1 for _ in _files(out, papers)), "no": len(d["no"])}
+    return {"on": d["on"], "folder": str(folder), "rows": rows, "waiting": left, "doubt": 0 if left else sum(doubt(i) for i in d["items"].values()), "all": sum(1 for _ in _files(out, papers)), "no": len(d["no"])}
 
 
 def file(out, k: str, found=False) -> Path | None:

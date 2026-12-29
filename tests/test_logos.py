@@ -30,10 +30,10 @@ def mark(d, k, x, y, s):
         d.rectangle((x + s * .55, y + s * .3, x + s, y + s), fill="#222")
 
 
-def wall(captions=True, ground="#efe6d6"):
+def wall(captions=True, ground="#efe6d6", head="Our partners"):
     im = Image.new("RGB", (1000, 640), ground)
     d = ImageDraw.Draw(im)
-    d.text((280, 30), "Our good friends", fill="#222", font=F(40))
+    d.text((280, 30), head, fill="#222", font=F(40))
     for k in range(8):
         x, y = 40 + (k % 4) * 240, 130 + (k // 4) * 240
         d.rounded_rectangle((x, y, x + 200, y + 200), 12, fill="white", outline="#cfc6b6")
@@ -178,3 +178,58 @@ def test_no_logo_and_the_readers_own_files(kept, monkeypatch):
 def test_names():
     assert logos._plain("Apple $470.9B") == "Apple" and logos._plain("www.um.rnu.tn 73 462") == "" and logos._plain("Google Google") == "Google"
     assert logos.file_name('CON') == "CON_" and logos.file_name('a/b:c?') == "a b c"
+
+
+def icon(k):
+    """The drawings of a course: flat colours, thick black lines, no words."""
+    im = Image.new("RGB", (420, 420), "white")
+    d = ImageDraw.Draw(im)
+    if k == 0:
+        d.ellipse((200, 50, 370, 220), fill="#f4aa41", outline="black", width=14)
+        d.ellipse((270, 95, 325, 150), fill="#e27022", outline="black", width=11)
+        d.polygon([(225, 185), (252, 212), (120, 355), (65, 355), (65, 320)], fill="#f4aa41", outline="black", width=11)
+    elif k == 1:
+        d.regular_polygon((210, 210, 165), 12, fill="#9b9b9a", outline="black", width=14)
+        d.ellipse((150, 150, 270, 270), fill="white", outline="black", width=12)
+    elif k == 2:
+        d.rectangle((60, 60, 360, 360), outline="black", width=15)
+        for x, y, c in ((100, 220, "#b1cc33"), (180, 115, "#d22f27"), (265, 260, "#92d3f5")):
+            d.rectangle((x, y, x + 55, 355), fill=c, outline="black", width=10)
+    else:
+        for x in (130, 285):
+            d.ellipse((x - 48, 55, x + 48, 185), fill="#d0cfce", outline="black", width=14)
+            d.pieslice((x - 78, 210, x + 78, 520), 180, 360, fill="#d0cfce", outline="black", width=14)
+    return im
+
+
+@eng
+def test_icons_are_no_logos(tmp_path):
+    for k in range(4):
+        for z in (420, 128):
+            im = icon(k).resize((z, z), Image.LANCZOS)
+            assert logos.proof(im, logos.spots(im)) == [], (k, z)
+    im = wall(head="Four steps of the course")               # signs with a word below, on a slide
+    assert logos.proof(im, logos.spots(im)) == []
+    im = wall()
+    assert [n for _, n, sure in logos.proof(im, logos.spots(im)) if sure] == NAMES
+
+
+@eng
+def test_what_an_older_rule_kept(kept):
+    out, papers, folder = kept
+    logos.look(out, papers)
+    logos.add(out, icon(0), "Dn", False, {"pid": papers[0]["id"], "page": 1, "title": "course"})
+    logos.add(out, icon(1), "Mine", False, {"pid": papers[0]["id"], "page": 1, "title": "course"})
+    d = logos.load(out)
+    for i in d["items"].values():
+        i.pop("rule")
+        i["yours"] = i["name"] == "Mine"
+    d.pop("rule")
+    from papershelf.library import write_json
+    write_json(out / "logos" / "logos.json", d)
+    assert logos.about(out, papers)["waiting"] == 3, "the files are looked at again"
+    logos.look(out, papers)
+    a = logos.about(out, papers)
+    names = {r["name"] for r in a["rows"]}
+    assert a["doubt"] == 1 and "Dn" not in names and {"Mine", *NAMES} <= names
+    assert (folder / "Dn.png").is_file(), "no file goes away by itself"
