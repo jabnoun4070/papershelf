@@ -270,6 +270,8 @@ def _segments(ln, L, page_box) -> list:
 def read(im: Image.Image, tell=lambda *_: None) -> dict:
     """{exercises: [...], cut} of one photo."""
     seen = remake.see(im, tell)
+    if seen.get("kept"):                      # its words would come as Latin crumbs
+        raise ValueError("This page is in Arabic, and Arabic exercises cannot be read yet.")
     tell("Reading its formulas")
     got = rows_of(seen)
     if not got["texts"]:
