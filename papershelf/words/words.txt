@@ -250,3 +250,31 @@ tunisia, tunisian = tunisie, tunisien = تونس, تونسي, التونسية
 country, national = pays, national = بلد, بلاد, وطني, وطنية
 city, town = ville = مدينة
 world, international = monde, international, mondial = عالم, دولي, عالمي
+# --- science lessons
+refraction, refractive = réfraction = انكسار
+reflection = réflexion = انعكاس
+index, coefficient = indice, coefficient = معامل, معاملات, قرينة
+glass = verre = زجاج
+lens, mirror = lentille, miroir = عدسة, عدسات, مرآة
+voltage, potential difference = tension, différence de potentiel = توتر, جهد, فرق الجهد
+electric current, intensity = courant électrique, intensité = تيار, شدة التيار
+resistance, resistor = résistance, résistor = مقاومة, مقاومات
+battery, power supply = pile, batterie, générateur = بطارية, مولد
+circuit = circuit, montage = دارة, دائرة كهربائية
+force = force = قوة, قوى
+speed, velocity = vitesse = سرعة
+acceleration = accélération = تسارع
+mass, weight = masse, poids = كتلة, ثقل, وزن
+energy = énergie = طاقة
+temperature, heat = température, chaleur = حرارة, درجة الحرارة
+pressure = pression = ضغط
+atom, molecule = atome, molécule = ذرة, ذرات, جزيء
+triangle = triangle = مثلث, مثلثات
+circle, radius, diameter = cercle, rayon, diamètre = دائرة, شعاع, قطر
+angle = angle = زاوية, زوايا
+function, derivative = fonction, dérivée = دالة, دوال, مشتقة
+integral, primitive = intégrale, primitive = تكامل, دالة أصلية
+probability = probabilité = احتمال, احتمالات
+sequence = suite numérique = متتالية, متتاليات
+matrix, determinant = matrice, déterminant = مصفوفة, مصفوفات, محدد
+vector = vecteur = متجه, شعاع متجهي

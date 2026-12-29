@@ -144,8 +144,10 @@ def test_files_over_the_server(served):
     assert call("api/files", {"do": "delete", "paths": [str(src / "invoice small.txt")]}, {"Origin": "http://elsewhere.example"})[0] == 403
 
 
-def test_names_over_the_server(served):
+def test_names_over_the_server(served, monkeypatch):
+    from papershelf import disk
     src, out, call = served
+    monkeypatch.setattr(disk, "roots", lambda: [str(src)])      # never the real disk of who runs the tests
     call("api/files", {"do": "disk", "on": True, "roots": None})
     for _ in range(1200):                       # a real disk of Windows takes longer
         if not call("api/disk")[1]["busy"]:

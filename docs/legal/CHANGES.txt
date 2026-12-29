@@ -1,5 +1,18 @@
 # What changed
 
+## 2.11.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.11.1-parts1.zip`.
+
+These faults were found by the test kit on a real Windows computer.
+
+- **A glance at your pictures** can be fetched now. It asked for a library that the installed program does not have. Papershelf reads that file by itself from now on, and nothing has to be installed.
+- On Windows, a page could stay half dead when many files were asked for at once: some buttons did nothing. The program now takes all of them.
+- A photo is named by whole lines, not by single long words.
+- On Windows, the reader could pass over a whole line of an Arabic scan, often its title. Such a line is now read again.
+- In a scanned table, a number in a column of numbers is read as a number.
+- A question in English or French also finds an Arabic lesson about physics or mathematics, and the other way round: 27 more groups of words.
+
 ## 2.11.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.11.0-parts1.zip`.

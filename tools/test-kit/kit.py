@@ -22,7 +22,7 @@ import urllib.request
 import zipfile
 from pathlib import Path
 
-KIT, FOR = "2", "2.11.0"
+KIT, FOR = "3", "2.11.1"
 HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 REAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")
@@ -443,12 +443,18 @@ def old_tests():
         twin(Path(papershelf.__file__).parent, app / "papershelf")
     shutil.copytree(HERE / "papershelf", app, dirs_exist_ok=True)
     (T / "l2").mkdir(exist_ok=True)
+    (T / "pt").mkdir(exist_ok=True)
+    (T / "pp/kit_plug.py").write_text("""# the tests work in the temporary folder, and that one lies in AppData, where the program itself changes nothing
+import tempfile
+from papershelf import disk
+disk.NEVER -= {x.lower() for x in __import__("pathlib").Path(tempfile.gettempdir()).parts}
+""", encoding="utf-8")
     total, bad, skipped = 0, [], []
     files = sorted((app / "tests").glob("test_*.py"))
     for n, f in enumerate(files):
         x = T / f"j{n}.xml"
         try:
-            r = subprocess.run([exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["--deselect", "tests/test_trust.py::test_the_change_and_the_way_back", "--deselect", "tests/test_quick.py::test_send_to_menu"] if WIN else []), "--basetemp", str(T / "pt"), f"--junitxml={x}", f"tests/{f.name}"], cwd=app, env=suite_env(app, **({"PAPERSHELF_MODELS": str(T / "m")} if f.stem in ("test_diagram", "test_page_document", "test_rewrite", "test_photo_sheet") else {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200, **({"creationflags": 0x08000000} if WIN else {}))
+            r = subprocess.run([exe, "-m", "pytest", "-q", "-p", "no:cacheprovider", *(["--deselect", "tests/test_trust.py::test_the_change_and_the_way_back", "--deselect", "tests/test_quick.py::test_send_to_menu"] if WIN else []), "-p", "kit_plug", "--basetemp", str(T / "pt" / str(n)), f"--junitxml={x}", f"tests/{f.name}"], cwd=app, env=suite_env(app, **({"PAPERSHELF_MODELS": str(T / "m")} if f.stem in ("test_diagram", "test_page_document", "test_rewrite", "test_photo_sheet") else {})), stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=1200, **({"creationflags": 0x08000000} if WIN else {}))
             tail = r.stdout.decode("utf-8", "replace")
         except subprocess.TimeoutExpired:
             bad.append(f"{f.stem}: not done after 20 minutes")
@@ -484,12 +490,18 @@ def old_flowcraft(exe):
     shutil.copytree(HERE / "flowcraft", app, dirs_exist_ok=True)
     flags = ["--disable-gpu", "--disable-gpu-compositing", "--disable-software-rasterizer", "--disable-3d-apis"]
     (T / "pp").mkdir(exist_ok=True)
+    extra = [str(T / "inst/app")] if PS.is_dir() else []
     (T / "pp/sitecustomize.py").write_text(GUARD + f"""
 try:
+    import os, sys
+    sys.path += [p for p in {extra!r} if p not in sys.path]     # what the checks read files with; FlowCraft itself needs none of it
+    os.environ.setdefault("SLOW", "4")
+    _env = dict(os.environ)                      # a check may give FlowCraft another home; the browser keeps the real one
     from playwright.sync_api import BrowserType
     _go = BrowserType.launch
     def launch(self, **k):
         k.pop('channel', None)
+        k.setdefault('env', _env)
         k.update(executable_path={str(exe)!r}, headless=True, args=[*(a for a in (k.get('args') or []) if {WIN!r} is False or a != '--no-sandbox'), *{flags!r}])
         return _go(self, **k)
     BrowserType.launch = launch
@@ -796,7 +808,7 @@ QUESTIONS = [("What is the voltage across a resistor?", "product|resistance|R I|
 def talk(B, text):
     x = B.js(f"(async()=>{{const r=await fetch('api/spirit',{{method:'POST',headers:{{'Content-Type':'application/json'}},body:JSON.stringify({{do:'ask',text:{json.dumps(text)},lang:'en'}})}});return (await r.text()).slice(0,20000)}})()", 600)
     rows = [json.loads(l) for l in x.splitlines() if l.startswith("{")]
-    return "".join(str(r.get("t") or r.get("word") or "") for r in rows) or " ".join(str(r.get("say") or "") for r in rows), rows
+    return "".join(str(r.get("t") or r.get("word") or "") for r in rows) or "".join(str(r.get("say") or "") for r in rows), rows
 
 
 def answer(B):
@@ -852,6 +864,9 @@ def figures(B):
 
 def exam(B):
     page(B, "#/figure", 1.5)
+    if B.js("[...document.querySelectorAll('main button')].some(b=>/let it draw here/.test(b.innerText))"):
+        B.press("Yes, let it draw here")
+    B.till(SAY + "!=null", 20, "the page of exam figures has no field")
     B.put(SAY, "A circuit with a 12 V battery and R1 = 4 Ω in series with R2 = 6 Ω")
     B.press("Draw the figure")
     time.sleep(.6)
@@ -872,7 +887,11 @@ def exam(B):
         if v:
             break
     need(v, "no version B")
-    a, b = (json.loads((T / f"lib/sheets/{i}.json").read_text(encoding="utf-8"))["items"][0]["figures"][0]["exam"] for i in (sid, v[0]["id"]))
+    for _ in range(40):                          # the page gives the figures of the versions their own values a moment later
+        a, b = (json.loads((T / f"lib/sheets/{i}.json").read_text(encoding="utf-8"))["items"][0]["figures"][0]["exam"] for i in (sid, v[0]["id"]))
+        if a != b:
+            break
+        time.sleep(.5)
     need(a != b, "version B has the same values")
     n = len(list((T).rglob("*.pdf")))
     t = time.perf_counter()

@@ -89,7 +89,7 @@ _L, _TEXT, _ONE = threading.RLock(), {}, threading.Lock()
 
 # ---------- the parts ----------
 def glance_ready() -> bool:
-    return all((eyes.home() / f).is_file() for f in GLANCE) and all(importlib.util.find_spec(m) for m in ("onnxruntime", "sentencepiece"))
+    return all((eyes.home() / f).is_file() for f in GLANCE) and importlib.util.find_spec("onnxruntime") is not None
 
 
 def glance_size() -> int:
@@ -107,7 +107,7 @@ def _bring(files: dict, folder: Path, step) -> None:
 
 def bring_glance(step) -> str:
     step(0, glance_size() // 1_000_000)
-    eyes.add(*eyes.runtime(), "sentencepiece", only=("onnxruntime", "sentencepiece"))
+    eyes.add(*eyes.runtime(), only=("onnxruntime",))
     _bring(GLANCE, eyes.home(), step)
     return "Papershelf can see now."
 
@@ -222,8 +222,8 @@ def vector(im: Image.Image) -> np.ndarray:
 
 def _tokens(texts: list[str]) -> np.ndarray:
     if "sp" not in _TEXT:
-        import sentencepiece
-        _TEXT["sp"] = sentencepiece.SentencePieceProcessor(model_file=str(eyes.home() / "siglip2-words.model"))
+        from .tokens import Pieces
+        _TEXT["sp"] = Pieces(eyes.home() / "siglip2-words.model")
     x = np.zeros((len(texts), 64), np.int64)
     for n, t in enumerate(texts):
         ids = [*_TEXT["sp"].encode(" ".join(t.lower().split()))[:63], 1]

@@ -264,6 +264,7 @@ def _arabic(im: Image.Image, tmp: str, dpi: int, latin: str) -> tuple[list, floa
         second.start()
     _run(png, f"{tmp}/ar", "ara", dpi, psm, ("-c", "tessedit_create_tsv=1", "-c", "tessedit_create_pdf=1", "-c", "textonly_pdf=1"))
     words = _words(f"{tmp}/ar.tsv")
+    words += _left_out(g, words, tmp, dpi)
     if latin:
         second.join()
         words = _both(words, _words(f"{tmp}/la.tsv")) if Path(f"{tmp}/la.tsv").exists() else words
@@ -274,6 +275,33 @@ def _arabic(im: Image.Image, tmp: str, dpi: int, latin: str) -> tuple[list, floa
             dx, dy = x * c - y * s + cx - (w[0] + w[2]) / 2, x * s + y * c + cy - (w[1] + w[3]) / 2
             w[0], w[2], w[1], w[3], w[7] = w[0] + dx, w[2] + dx, w[1] + dy, w[3] + dy, w[7] + dy
     return words, lean
+
+
+def _left_out(g: Image.Image, words: list, tmp: str, dpi: int) -> list:
+    """Tesseract sometimes passes over a whole line, often the title. Rows of ink without any word are read once more, each by itself."""
+    if len(words) < 5:
+        return []
+    ink = np.asarray(g.convert("L")) < 140
+    tall = float(np.median([w[3] - w[1] for w in words]))
+    row = np.convolve(ink.sum(1) > .002 * g.width, np.ones(int(.3 * tall) | 1), "same") > 0        # dots and letters of one line together
+    for w in words:
+        row[max(0, int(w[1] - .2 * tall)):int(w[3] + .2 * tall)] = False
+    edge = np.flatnonzero(np.diff(np.concatenate(([0], row.astype(np.int8), [0]))))
+    out, last = [], max(w[8] for w in words)
+    for k, (a, b) in enumerate([(a, b) for a, b in zip(edge[::2], edge[1::2]) if .5 * tall < b - a < 3 * tall][:6]):
+        cols = np.flatnonzero(ink[a:b].any(0))
+        if len(cols) < 3 * tall or ink[a:b, cols[0]:cols[-1]].mean() > .5:      # too short for a line, or a dark picture
+            continue
+        top, left, pad = max(0, a - int(.6 * tall)), max(0, cols[0] - 30), Image.new("L", (cols[-1] - cols[0] + 90, b - a + int(1.2 * tall) + 40), 255)
+        pad.paste(g.convert("L").crop((left, top, cols[-1] + 30, b + int(.6 * tall))), (20, 20))
+        pad.save(f"{tmp}/line.png", dpi=(dpi, dpi))
+        _run(f"{tmp}/line.png", f"{tmp}/line", "ara", dpi, "6", ("-c", "tessedit_create_tsv=1"))
+        got = [w for w in _words(f"{tmp}/line.tsv") if a - .3 * tall < (w[1] + w[3]) / 2 + top - 20 < b + .3 * tall]
+        if len(got) > 1 and sum(w[5] for w in got) / len(got) > 65:
+            for w in got:
+                w[0], w[2], w[1], w[3], w[7], w[8] = w[0] + left - 20, w[2] + left - 20, w[1] + top - 20, w[3] + top - 20, w[7] + top - 20, last + 1 + k
+            out += got
+    return out
 
 
 def _both(ar: list, la: list) -> list:

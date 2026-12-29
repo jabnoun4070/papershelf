@@ -262,7 +262,9 @@ def _read(dark, g, cells, s, lang):
         second = go("l", latin) if arabic and latin else {}
     text = lambda ws: " ".join(w[4] for w in sorted(ws, key=lambda w: (w[8], -w[2] if ARABIC.search("".join(q[4] for q in ws)) else w[0])))
     sure = lambda ws: sum(w[5] * len(w[4]) for w in ws) / max(1, sum(len(w[4]) for w in ws)) if ws else 0
-    doubt = set()
+    doubt, figures = set(), {}
+    for k, _, _ in parts:                       # a column of numbers: there, "{2" is a 12
+        figures.setdefault(cells["at"][k][1], []).append(bool(re.fullmatch(r"[\d\s.,/%+-]+", text(first.get(k, [])) or "-")) and k in first)
     for k, b, top in parts:
         a, n, l = first.get(k, []), numbers.get(k, []), second.get(k, [])
         pick = a
@@ -273,7 +275,7 @@ def _read(dark, g, cells, s, lang):
                 pick, letters = l, 9
             elif letters < 4 and n:
                 pick = n
-        elif letters < 2 and n and sure(n) > sure(a) - 5:
+        elif letters < 2 and n and (sure(n) > sure(a) - 5 or sum(figures[cells["at"][k][1]]) > 1 and re.search(r"[^\d\s.,/%+-]", text(a))):
             pick = n
         v = text(pick)
         if pick is n:

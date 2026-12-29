@@ -227,3 +227,20 @@ def test_uncertain_words_and_sharp_pages_are_served(lib):
             ask(f"/{NAME}")
     finally:
         srv.shutdown()
+
+
+@pytest.mark.skipif("ara" not in ocr.languages(), reason="Tesseract cannot read Arabic here")
+def test_a_line_that_was_passed_over_is_read_again(tmp_path):
+    font = ImageFont.truetype(str(press.FONTS / "Amiri-Regular.ttf"), 46, layout_engine=ImageFont.Layout.BASIC)
+    im = Image.new("L", (1240, 900), 255)
+    d = ImageDraw.Draw(im)
+    for k, line in enumerate(["تنظيم الامتحانات الجامعية", *["يجب أن تكون مواضيع الامتحانات متعلقة بالبرامج المعلن عنها"] * 4]):
+        t = "".join(x for _, x in arabic.runs(line))
+        d.text((1140 - d.textlength(t, font=font), 120 + k * 100), t, fill=0, font=font)
+    im.save(tmp_path / "a.png", dpi=(300, 300))
+    ocr._run(f"{tmp_path}/a.png", f"{tmp_path}/a", "ara", 300, "6", ("-c", "tessedit_create_tsv=1"))
+    words = ocr._words(f"{tmp_path}/a.tsv")
+    assert ocr._left_out(im, words, str(tmp_path), 300) == []
+    first = min(w[8] for w in words)
+    got = ocr._left_out(im, [w for w in words if w[8] != first], str(tmp_path), 300)
+    assert [w[4] for w in got] == ["تنظيم", "الامتحانات", "الجامعية"] and all(110 < (w[1] + w[3]) / 2 < 210 for w in got)

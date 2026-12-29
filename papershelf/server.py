@@ -1968,6 +1968,7 @@ class Handler(SimpleHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128                    # a page asks for sixty files at once: with the usual 5, Windows refuses some of them and the page stays half dead
 
     def handle_error(self, request, address):
         """A window that is closed before its answer arrives is no fault, so it does not fill the log."""

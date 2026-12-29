@@ -944,8 +944,8 @@ def _picture(path, kind, target, name):
     if words:                                   # the largest words say what it shows
         lines: dict = {}
         for w, h, k in words:
-            if GOOD.match(w) and len(w) > 3:
-                lines.setdefault(k, []).append((w, h))
+            lines.setdefault(k, []).append((w, h))
+        lines = {k: [x for x in l if re.fullmatch(r"[^\W_][\w'’.,:%-]*", x[0])] for k, l in lines.items() if any(GOOD.match(w) and len(w) > 3 for w, _ in l)}      # with its short words, or it reads like a telegram
         top = sorted(lines.values(), key=lambda l: -max(h for _, h in l))
         said = list(dict.fromkeys(" ".join(w for w, _ in l) for l in top))[:5]
     else:
@@ -955,7 +955,10 @@ def _picture(path, kind, target, name):
     when = f"{d.day} {d:%B %Y}" if d else ""
     if dull:
         what = "Screenshot" if shot else "Picture"
-        title = f"{what}: {', '.join(said[:3])}" if said else f"{what} of {when}" if when else base
+        few = said[:3]
+        while len(few) > 1 and len(", ".join(few)) > 90:      # whole lines, never half of one
+            few.pop()
+        title = f"{what}: {', '.join(few)}" if said else f"{what} of {when}" if when else base
         base = title[:110]
     note = f"{'Screenshot' if shot else kind.what}, {size[0]} × {size[1]} pixels" + (f", {when}" if when else "") + (f", {frames} frames" if frames > 1 else "")
     return {**info, "title": base, "kind": "Picture", "abstract": note + "." + (f" Words in it: {', '.join(said)}." if said else ""), "subject": None}

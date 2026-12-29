@@ -434,6 +434,7 @@ def scan(files, target: Path, tick=lambda n: None) -> None:
 
 class Server(ThreadingHTTPServer):
     daemon_threads = True
+    request_queue_size = 128                    # a page asks for sixty files at once: with the usual 5, Windows refuses some of them and the page stays half dead
     allow_reuse_address = sys.platform != "win32"       # there, two programs could then share the same number
 
 
