@@ -2,7 +2,9 @@
 
 Point it at a messy folder. Every file becomes a book on real shelves: documents, data, code, pictures, archives. Ask for one in English, French or Arabic, and it comes out, opens at the right page and shows the passage. Then put the folder itself in order, with a way back for every move.
 
-**[Open the live demo](https://jabnoun4070.github.io/papershelf/)**
+[![Download Papershelf for Windows](assets/download.svg)](https://jabnoun4070.github.io/papershelf/download.html)
+
+**[Older versions](https://jabnoun4070.github.io/papershelf/download.html#versions)** | **[Live demo](https://jabnoun4070.github.io/papershelf/)** | **[FlowCraft, for drawing](https://jabnoun4070.github.io/papershelf/download.html#flowcraft)**
 
 [![A four-minute tour of Papershelf, with narration](assets/tour.jpg)](https://github.com/jabnoun4070/papershelf/releases/latest/download/papershelf-demo.mp4)
 

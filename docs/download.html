@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Download Papershelf and FlowCraft</title>
+<meta name="description" content="Free programs for Windows. Papershelf turns a messy folder into a searchable library; FlowCraft makes diagrams, posters and photographs.">
+<meta property="og:title" content="Download Papershelf and FlowCraft">
+<meta property="og:description" content="Free, open source, on your own computer.">
+<meta property="og:image" content="https://jabnoun4070.github.io/papershelf/site/shelves.webp">
+<meta name="theme-color" content="#1d0f08">
+<link rel="icon" href="icon.png">
+<style>
+@font-face{font-family:Alegreya;font-weight:500;src:url(fonts/alegreya-latin-500-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Alegreya;font-weight:700;src:url(fonts/alegreya-latin-700-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:400;src:url(fonts/alegreya-sans-latin-400-normal.woff2) format("woff2");font-display:swap}
+@font-face{font-family:"Alegreya Sans";font-weight:700;src:url(fonts/alegreya-sans-latin-700-normal.woff2) format("woff2");font-display:swap}
+:root{--walnut:#1d0f08;--shelf:#3a1d10;--brass:#e3b35a;--parch:#f3e6c8;--wine:#5c1f1a;--ink:#2a1a10}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:4.5rem}
+body{margin:0;background:var(--walnut);color:var(--parch);font:1.2rem/1.5 "Alegreya Sans",sans-serif}
+h1,h2,h3{font-family:Alegreya,serif;font-weight:700;line-height:1.1;margin:0;text-wrap:balance}
+p{margin:0;max-width:62ch}a{color:inherit}img{display:block;max-width:100%;height:auto}
+:focus-visible{outline:3px solid #8fc4ff;outline-offset:3px}
+.in{width:min(72rem,100% - 2.5rem);margin-inline:auto}
+nav{position:sticky;top:0;z-index:2;background:#1d0f08f2;border-bottom:3px solid #8a5a22}
+nav .in{display:flex;flex-wrap:wrap;gap:.1rem 1.5rem;align-items:center;min-height:3.6rem}
+nav b{font:700 1.5rem Alegreya,serif;margin-right:auto}nav a{padding:.55rem 0;text-decoration:none}nav a:hover{text-decoration:underline}
+.top{overflow:hidden;padding:4rem 0 0;background:radial-gradient(70rem 34rem at 50% 105%,#7a3c17,transparent 70%)}
+.top .in{display:grid;justify-items:center;text-align:center;gap:1.15rem}
+h1{font-size:clamp(2.6rem,7vw,4.6rem)}
+.lead{font-size:1.4rem}
+.plate{display:inline-block;margin-top:.5rem;padding:1rem 2.6rem;color:#2a1605;background:linear-gradient(#f3d083,#d9a344 55%,#c48a2e);border-radius:4px;box-shadow:inset 0 0 0 4px #e9bd66,inset 0 0 0 5px #8a5a1c,0 10px 26px #0009;font:700 1.55rem Alegreya,serif;text-decoration:none}
+.plate:hover{background:linear-gradient(#f9dc98,#e3b055 55%,#cf9638)}.plate:active{transform:translateY(1px)}
+.meta{color:#dcc7a0}.phone{background:#4a2413;padding:.7rem 1.1rem;border-radius:4px}
+.top img{margin-top:1.6rem;border-radius:8px 8px 0 0;box-shadow:0 0 70px #000a}
+.after{background:var(--parch);color:var(--ink);padding:4.5rem 0}
+h2{font-size:clamp(1.9rem,4vw,2.7rem)}
+ol.steps{list-style:none;counter-reset:s;margin:2rem 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(16rem,1fr));gap:2rem 2.6rem}
+.steps li{counter-increment:s;border-top:3px solid var(--wine);padding-top:.8rem}.steps li::before{content:counter(s);font:700 2rem/1 Alegreya,serif;color:var(--wine)}
+.steps h3{font-size:1.4rem;margin:.2rem 0 .35rem}
+.look{padding:4.5rem 0}
+.shots{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(26rem,100%),1fr));gap:2.4rem 2rem;margin-top:2rem}
+figure{margin:0}figure img{width:100%;aspect-ratio:16/10;object-fit:cover;object-position:top;border-radius:5px;background:#000}figcaption{margin-top:.6rem;max-width:52ch}
+.more{margin-top:2rem}
+.fc{background:#eef2fb;color:#161c2b;padding:4.5rem 0;--go:#2f5bea}
+.fc .row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,8fr);gap:2.6rem;align-items:center}
+.fc .words{display:grid;gap:1.1rem;justify-items:start}.fc img{border-radius:8px;box-shadow:0 0 0 1px #c6d0e6,0 18px 44px #1b2c5c2e}
+.go{display:inline-block;padding:.85rem 1.9rem;border-radius:8px;background:var(--go);color:#fff;font-weight:700;font-size:1.3rem;text-decoration:none}.go:hover{background:#2348c4}
+.fc .meta{color:#48536c}
+.old{background:#fbf6e9;color:var(--ink);padding:4.5rem 0}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(27rem,100%),1fr));gap:2.6rem;margin-top:1.6rem}
+.two h3{font-size:1.5rem;margin-bottom:.4rem}.vs{list-style:none;margin:0;padding:0}.vs li{border-top:1px solid #cdb98d;padding:.75rem 0;display:grid;grid-template-columns:1fr auto;gap:.1rem 1rem}
+.vs small{grid-column:1/-1;font-size:1.02rem;color:#5f4a33}
+dl{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:.7rem 1.6rem;margin:1.4rem 0 0}dt{font-weight:700;overflow-wrap:anywhere}dd{margin:0}
+.old h2+p{margin-top:.6rem}.old section+section{margin-top:3.6rem}
+footer{padding:2.2rem 0;color:#dcc7a0}footer .in{display:flex;flex-wrap:wrap;gap:.4rem 1.6rem}
+@media(max-width:56rem){.fc .row{grid-template-columns:1fr}}
+@media(max-width:38rem){dl{grid-template-columns:1fr;gap:.1rem}dd{margin-bottom:.9rem}.top{padding-top:2.6rem}nav a.x{display:none}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<nav aria-label="Page"><div class="in"><b>Papershelf</b><a href="#flowcraft">FlowCraft</a><a href="#versions">All versions</a><a class="x" href="./">Live demo</a><a class="x" href="https://github.com/jabnoun4070/papershelf">GitHub</a></div></nav>
+<main>
+<header class="top" id="papershelf"><div class="in">
+  <h1>Your messy folder, as a library</h1>
+  <p class="lead">Papershelf reads your documents, scans, pictures and code, puts them on shelves, and finds the right page when you ask.</p>
+  <a class="plate" data-get="papershelf" href="https://github.com/jabnoun4070/papershelf/releases/latest/download/Papershelf-Setup.exe">Download Papershelf</a>
+  <p class="meta"><span data-about="papershelf">Version 2.12.0, 29 December 2026, 100 MB.</span> For Windows 10 and 11. Free, with no account.</p>
+  <p class="phone" hidden>This program runs on a Windows computer. Open this page there, or <a href="./">try the live demo</a> here.</p>
+  <img src="site/shelves.webp" width="1600" height="950" alt="Books on wooden shelves, grouped by subject, with a box to ask for one">
+</div></header>
+
+<section class="after" aria-labelledby="h-after"><div class="in">
+  <h2 id="h-after">After the download</h2>
+  <ol class="steps">
+    <li><h3>Open the file</h3><p>It is in your Downloads folder, with a name that ends in Setup.exe. Everything the program needs is inside, and no administrator is needed.</p></li>
+    <li><h3>If Windows warns you</h3><p>The programs are not signed yet, so Windows may say “Windows protected your PC”. Press <b>More info</b>, then <b>Run anyway</b>.</p></li>
+    <li><h3>Follow the first steps</h3><p>The program opens by itself. In Papershelf, Warqa asks what you need and which folder to read. Your files stay on your computer.</p></li>
+  </ol>
+  <p><b>You have it already?</b> The new installer goes over the old one and keeps your library and your drawings.</p>
+</div></section>
+
+<section class="look" aria-labelledby="h-look"><div class="in">
+  <h2 id="h-look">A look inside</h2>
+  <div class="shots">
+    <figure><img loading="lazy" src="site/open.webp" alt="A paper open at the page that answers a question"><figcaption>Ask in English, French or Arabic. The book opens at the page that answers, with the words marked.</figcaption></figure>
+    <figure><img loading="lazy" src="site/warqa.webp" alt="The shelves with Warqa, the assistant, and two panels"><figcaption>Warqa, the assistant, reminds you of dates, finds files and opens the right tool.</figcaption></figure>
+    <figure><img loading="lazy" src="site/templates.webp" alt="An invoice being filled in beside its page"><figcaption>Letters, certificates, invoices and exams, from templates that already know your name.</figcaption></figure>
+    <figure><img loading="lazy" src="site/references.webp" alt="A list of references after a check"><figcaption>Check the references of a paper: wrong years, wrong authors, and titles that nobody knows.</figcaption></figure>
+  </div>
+  <p class="more"><a href="tour.mp4">Watch the four-minute tour</a> or <a href="./">open the live demo</a>.</p>
+</div></section>
+
+<section class="fc" id="flowcraft" aria-labelledby="h-fc"><div class="in row">
+  <div class="words">
+    <h2 id="h-fc">FlowCraft, for everything you draw</h2>
+    <p>Diagrams, posters, photographs, app screens, exam figures and databases, in one program on your own computer.</p>
+    <a class="go" data-get="flowcraft" href="https://github.com/jabnoun4070/flowcraft/releases/latest/download/FlowCraft-Setup.exe">Download FlowCraft</a>
+    <p class="meta"><span data-about="flowcraft">Version 2.7.0, 29 December 2026, 34 MB.</span> For Windows 10 and 11. Free, with no account.</p>
+    <p>Each program works alone. With both, your drawings stand on the shelves, and a figure from a book opens here as shapes you can change.</p>
+  </div>
+  <img loading="lazy" src="site/flowcraft.webp" width="1440" height="860" alt="A diagram in FlowCraft, with shapes on the left and colours on the right">
+</div></section>
+
+<div class="old"><div class="in">
+<section id="versions" aria-labelledby="h-v">
+  <h2 id="h-v">All versions</h2>
+  <p>Take the newest one, unless you have a reason not to. Older versions lack later corrections.</p>
+  <div class="two">
+    <div><h3>Papershelf</h3><ul class="vs" data-list="papershelf"><li><b>2.12.0, newest</b><a href="https://github.com/jabnoun4070/papershelf/releases/download/v2.12.0/Papershelf-Setup.exe">Download</a></li><li><b>1.5.0</b><a href="https://github.com/jabnoun4070/papershelf/releases/download/v1.5.0/Papershelf-Setup.exe">Download</a></li></ul></div>
+    <div><h3>FlowCraft</h3><ul class="vs" data-list="flowcraft"><li><b>2.7.0, newest</b><a href="https://github.com/jabnoun4070/flowcraft/releases/download/v2.7.0/FlowCraft-Setup.exe">Download</a></li></ul></div>
+  </div>
+</section>
+<section aria-labelledby="h-f">
+  <h2 id="h-f">Which file is which</h2>
+  <dl>
+    <dt>Papershelf-Setup.exe, FlowCraft-Setup.exe</dt><dd>The program. This is the only file you need.</dd>
+    <dt>Papershelf-Update…zip, FlowCraft-Update…zip</dt><dd>Small updates that an installed program fetches by itself. You do not need to open them.</dd>
+    <dt>Source code (zip)</dt><dd>For developers, and for Mac or Linux with Python: <a href="https://github.com/jabnoun4070/papershelf#readme">how to start Papershelf</a>, <a href="https://github.com/jabnoun4070/flowcraft#readme">how to start FlowCraft</a>.</dd>
+  </dl>
+</section>
+</div></div>
+</main>
+<footer><div class="in"><span>Made by Jihed Jabnoun. Open source, MIT licence.</span><a href="https://github.com/jabnoun4070/papershelf/blob/main/PRIVACY.md">Privacy</a><a href="https://github.com/jabnoun4070/papershelf/blob/main/TERMS.md">Terms of use</a><a href="https://github.com/jabnoun4070/papershelf/issues">Report a problem</a></div></footer>
+<script>
+// The versions come from GitHub when the page opens. Without an answer, the buttons still lead to the newest installer.
+const el = (t, p, ...c) => { const e = Object.assign(document.createElement(t), p); e.append(...c); return e; };
+const day = s => new Date(s).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"}), mb = n => Math.round(n / 1048576) + " MB";
+for (const app of ["papershelf", "flowcraft"]) fetch(`https://api.github.com/repos/jabnoun4070/${app}/releases?per_page=50`).then(r => r.ok ? r.json() : []).then(all => {
+  const rows = all.filter(r => !r.draft && !r.prerelease).map(r => ({v: r.tag_name.replace(/^v/, ""), at: r.published_at, url: r.html_url, f: r.assets.find(a => /-Setup\.exe$/i.test(a.name))})).filter(r => r.f);
+  if (!rows.length) return;
+  document.querySelector(`[data-get=${app}]`).href = rows[0].f.browser_download_url;
+  document.querySelector(`[data-about=${app}]`).textContent = `Version ${rows[0].v}, ${day(rows[0].at)}, ${mb(rows[0].f.size)}.`;
+  document.querySelector(`[data-list=${app}]`).replaceChildren(...rows.map((r, i) => el("li", {}, el("b", {textContent: r.v + (i ? "" : ", newest")}), el("a", {href: r.f.browser_download_url, textContent: "Download", ariaLabel: `Download ${app} ${r.v}`}), el("small", {}, `${day(r.at)}, ${mb(r.f.size)}. `, el("a", {href: r.url, textContent: "What changed"})))));
+}).catch(() => {});
+if (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent)) document.querySelector(".phone").hidden = false;
+</script>
+</body>
+</html>
