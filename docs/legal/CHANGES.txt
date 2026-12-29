@@ -1,5 +1,15 @@
 # What changed
 
+## 2.12.1
+
+**New here?** Take `Papershelf-Setup.exe`. **Already have 1.5 or later?** The installer goes over it, or use **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.1-parts1.zip`.
+
+- **Warqa's settings** open from her own window: press her, then **Settings**. A right click on her does the same.
+- **After an update she says what is missing,** not only what stopped working: models, keys and permissions, each with one button. "Do not suggest it again" is respected.
+- **Updates:** when GitHub cannot be reached directly, the download tool of Windows is asked. The message says the likely reason.
+- **Mail:** a virus scan that could not run is no longer taken for a virus.
+- Without a reader of scans, the cells of a table are not taken for logos.
+
 ## 2.12.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.0-parts1.zip`.
