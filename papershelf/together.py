@@ -66,7 +66,7 @@ def partner() -> dict | None:
     start, plug, folder = c.get("start"), c.get("plugin"), c.get("projects")
     if c.get("program") != "flowcraft" or not isinstance(start, list) or not start or not all(isinstance(x, str) for x in start) or not isinstance(plug, str) or not isinstance(folder, str):
         return None
-    if not all(Path(x).is_file() for x in start if os.path.isabs(x)) or not Path(plug).is_file() or Path(plug).name != "papershelf_plugin.py":
+    if not all(Path(x).is_file() for x in start if os.path.isabs(x) or x[:1] in ("/", "\\")) or not Path(plug).is_file() or Path(plug).name != "papershelf_plugin.py":
         return None
     return {"version": str(c.get("version") or "")[:20], "start": start, "plugin": Path(plug), "maker": m if isinstance(m := c.get("maker"), str) and Path(m).name == "flowcraft-exam.js" and Path(m).is_file() else "", "folder": Path(folder), "does": [x for x in c["does"] if isinstance(x, str)] if isinstance(c.get("does"), list) else []}
 

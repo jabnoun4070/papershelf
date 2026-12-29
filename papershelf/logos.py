@@ -31,6 +31,11 @@ NOISE = re.compile(r"^(www\.|https?:|@)|\.(com|org|net|gov|edu|tn|fr|ph)\b|^\W*$
 
 
 # ---------------------------------------------------------------- words
+def _reads() -> bool:
+    from . import ocr
+    return bool({"eng", "fra"} & set(ocr.languages()))
+
+
 def _read(im: np.ndarray, psm="11", lang="") -> list[tuple[int, int, int, int, str, float]]:
     """Words with their places, by Tesseract: x, y, w, h, the word, how sure."""
     from . import ocr
@@ -189,7 +194,8 @@ def spots(im: Image.Image, page=False) -> list[dict]:
     if min(H, W) < 40:
         return []
     out: list[dict] = []
-    panels = [] if page and H > W else _panels(a)
+    reads = _reads()
+    panels = [] if page and H > W or not reads else _panels(a)      # without words, the cells of a table look like panels
     if panels and panels[0][2] < 2.6 * panels[0][3]:     # wide and low: buttons, or the cells of a table
         foot, names, words = _captions(a, panels)
         for p, name, ws in zip(panels, names, words):
@@ -210,7 +216,7 @@ def spots(im: Image.Image, page=False) -> list[dict]:
         for b in marks:
             if b not in [o["box"] for o in out] and (b[1] + b[3] < .24 * H or b[1] > .86 * H) and b[2] < .4 * W and b[3] < .2 * H:
                 out.append({"box": b, "name": "", "how": "head"})
-    if not out and not page and _alone(a, words):
+    if not out and not page and reads and _alone(a, words):
         x, y, w, h = _tight(a, (0, 0, W, H), inset=0) or (0, 0, W, H)
         out.append({"box": (x, y, w, h), "name": "", "how": "alone"})
     return out

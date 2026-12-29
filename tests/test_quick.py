@@ -196,8 +196,8 @@ def test_the_words_of_the_page(tmp_path):
     global.document = doc; global.addEventListener = () => {}; global.MutationObserver = class { observe() {} }; window.LOOK = {lang: process.argv[2]}; window.CAN_SAVE = true;
     const run = f => (0, eval)(fs.readFileSync(f, "utf8")); (0, eval)(fs.readFileSync(process.argv[3] + "/lang.js", "utf8")); run(process.argv[3] + "/lang-" + process.argv[2] + ".js");
     console.log(JSON.stringify(JSON.parse(process.argv[4]).map(x => window.T(x))));"""
-    (tmp_path / "t.js").write_text(js)
-    say = lambda code, *t: json.loads(subprocess.run(["node", str(tmp_path / "t.js"), code, str(WEB), json.dumps(t)], capture_output=True, text=True, check=True).stdout)
+    (tmp_path / "t.js").write_text(js, encoding="utf-8")
+    say = lambda code, *t: json.loads(subprocess.run(["node", str(tmp_path / "t.js"), code, str(WEB), json.dumps(t)], capture_output=True, encoding="utf-8", check=True).stdout)
     assert say("fr", "3 files", "Quick tasks", "27 December 2026", "2.7 MB, 900 files") == ["3 fichiers", "Tâches rapides", "27 décembre 2026", "2.7 Mo, 900 fichiers"]
     assert say("ar", "1 file", "2 files", "5 files", "27 files") == ["ملف واحد", "ملفان", "5 ملفات", "27 ملفا"]
     mine = ["My files", "Lease of a two-room flat", "Exams and exercises", "A paper about lamps"]
