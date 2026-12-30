@@ -1,5 +1,16 @@
 # What changed
 
+## 2.13.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.13.1-parts1.zip`.
+
+**Rebuild this page: exam papers**
+- **Arabic with geometry is read.** A second reader for Arabic comes with the program, and works without the internet. It reads a line word by word together with the reader of Latin letters: AD, Δ, 70° and [AB] stay what they are inside an Arabic sentence. “Set the page in letters” keeps the colour of the answers, the figure, and titles on a coloured ground. The small sign of a doubled letter is often left out, and ∈ and ∉ are always shown for a second look.
+- **A watermark is lifted off before the page is read,** and put back behind the words, as a picture that you can remove. Boxes and dotted lines under it are no longer torn.
+- **Bold is where it was.** Regular and bold are told apart as two groups, whichever of them is larger. On a pale spot of a photo a word can still come out wrong.
+- **Tables with low rows** are real tables, with the words that touch their lines.
+- **Ticks stay beside their question,** “a-” is not glued to its sentence, no number is read twice, words are not stretched, and Z₁ has its small low number.
+
 ## 2.13.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.13.0-parts1.zip`.
