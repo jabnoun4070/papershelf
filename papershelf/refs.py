@@ -42,10 +42,43 @@ def read_references(pages, boxes=()) -> list[dict]:
         text = re.sub(r"\s+", " ", join_lines(parts)).strip()
         m = BRACKET.match(text) or NUMBER.match(text)
         body = text[m.end():].strip() if m else text
-        if len(body) < 20 or re.match(r"e-?mail address", body, re.I) or not re.search(r"[^\W\d_]{3}", body) or not (YEAR.search(body) or DOI.search(body) or ARXIV.search(body) or "http" in body or m):
+        if len(more := _burst(body)) > 1:       # the numbers stood in the margin and were lost: many entries came as one
+            n = int(m[1]) if m and m[1].isdigit() else None
+            out += [{"n": str(n + i) if n else "", "x": b[:4000], "p": page, "y": round(y), **parse(b)} for i, b in enumerate(more)]
+            continue
+        if len(body) < 20 or re.match(r"e-?mail address", body, re.I) or not re.search(r"[^\W\d_]{3}", body) or LIFE.search(body) or not (YEAR.search(body) or DOI.search(body) or ARXIV.search(body) or "http" in body or m):
             continue
         out.append({"n": m[1] if m else "", "x": body[:12000], "p": page, "y": round(y), **parse(body)})
     return out[:3000]
+
+
+STOP = re.compile(r"(?:10\.\d{4,9}/\S*[^\s.]|https?://\S+|\(accessed [^)]{4,30}\)|n\.d\.|\b\d+[–-]\d+|\(\d{4}\)(?: \d+)?|, \d{4}|\d{4}: pp?\. ?\d+)\.\s+(?=(?:[^\W\d_a-z]\.[\- ]?){1,3} ?(?:(?:van|von|de|der|den|di|da|la|le|el|al) ){0,2}[^\W\d_a-z][\w'’\-]+(?: [^\W\d_a-z][\w'’\-]+)?(?:,| and ))")
+LIFE = re.compile(r"\b(?:received (?:his|her|the|a) (?:\w+[.']?\w* ){0,3}(?:degree|ph\.?d|bachelor|master|b\.?\s?sc|m\.?\s?sc)|is (?:currently )?(?:a|an|the) (?:\w+ ){0,3}(?:lecturer|professor|student|researcher|engineer))\b", re.I)
+
+
+def _burst(body: str) -> list[str]:
+    """Entries that run into each other: the end of one (its number, pages or address), then the initials and the name of the next author."""
+    if len(body) < 420 or len(STOP.findall(body)) < 2:
+        return [body]
+    cuts = [0, *(m.end() for m in STOP.finditer(body)), len(body)]
+    parts = [body[a:b].strip() for a, b in zip(cuts, cuts[1:])]
+    for n, x in enumerate(parts):               # the lives of the authors follow the list
+        if m := LIFE.search(x):
+            parts[n] = x[:x.rfind(". ", 0, m.start()) + 1]
+    return [x for x in parts if len(x) > 30 and (YEAR.search(x) or DOI.search(x) or ARXIV.search(x) or "http" in x)]
+
+
+def again(rows: list[dict]) -> list[dict]:
+    """A list that was read by an older version: entries that run into each other are cut apart, and their parts are read anew."""
+    out = []
+    for r in rows:
+        more = _burst(str(r.get("x") or ""))
+        if len(more) < 2 or r.get("fields"):
+            out.append({**r, "year": parse(r["x"]).get("year", r["year"])} if (r.get("year") or 2000) < 1900 and r.get("x") else r)
+            continue
+        n = int(r["n"]) if str(r.get("n") or "").isdigit() else None
+        out += [{**{k: r[k] for k in ("p", "y") if k in r}, "n": str(n + i) if n else "", "x": b[:4000], **parse(b)} for i, b in enumerate(more)]
+    return out
 
 
 def _split(lines):
@@ -124,7 +157,7 @@ def _after_people(s):
 def parse(s: str) -> dict:
     """Title, first author, year and identifiers of one entry. A missing part is left out."""
     out = {}
-    glued = re.sub(r"(?<=[/._\-])\s+(?=[\w(])", "", s) if re.search(r"10\.\d{4,9}/|doi\.org", s) else s
+    glued = re.sub(r"(?<=[/._\-])\s+(?=[\w(])(?![^\W\d_]\.)", "", s) if re.search(r"10\.\d{4,9}/|doi\.org", s) else s
     if m := DOI.search(glued):
         d = re.sub(r"(?<=\d)\.[a-z]{4,}$", "", m[0].rstrip(".)").lower())
         if "arxiv." not in d:
@@ -133,11 +166,11 @@ def parse(s: str) -> dict:
             out["arxiv"] = a[0]
     if m := ARXIV.search(s):
         out["arxiv"] = m[1]
-    years = [m[1] for m in YEAR.finditer(re.sub(r"https?://\S+|10\.\d{4,9}/\S+", " ", s)) if int(m[1]) <= 2035]
+    years = [m[1] for m in YEAR.finditer(re.sub(r"https?://\S+|10\.\d{4,9}/\S+|\bpp?\.\s*\d+(?:\s*[–-]\s*\d+)?|\b(?:1[5-8]\d\d)\s*[–-]\s*\d+", " ", s)) if int(m[1]) <= 2035]
     if years:
         early = re.search(r"[.,]\s+((?:1[5-9]|20)\d\d)[a-z]?[.,]\s+[^\W\d_a-z“\"]", s[:int(.7 * len(s))])
         out["year"] = int(early[1]) if early else int(re.search(r"\(((?:1[5-9]|20)\d\d)[a-z]?[),]", s)[1]) if re.search(r"\(((?:1[5-9]|20)\d\d)[a-z]?[),]", s) else int(years[-1])
-    if t := _title(s):
+    if (t := _title(s)) and re.search(r"[^\W\d_]{3}", t) and not re.match(r"doi:|https?:", t):
         out["t"] = t
     s = re.sub(r"^\W*(?:[^\W\d_a-z]\.[\- ]?)+\s*", "", s)          # "J. K. Smith"
     m = re.match(r"\W*([^,.;(]{2,60})", s)
@@ -216,7 +249,7 @@ def _clean(t):
     if (c := _after_names(t)) and len(t) - c > 11:
         t = t[c:]
     t = re.sub(r"\s*\((?:version|v)[^)]*\)|\s*\[[^\]]{2,30}\]$", "", t, flags=re.I)
-    t = re.split(r"[,.]? (?:In:|In Proc|in Proc|In \d{4}|arXiv preprint|arXiv:|CoRR|https?:|URL |doi:|Retrieved |Accessed |Available )", t)[0]
+    t = re.split(r"[,.]? (?:In:|in:|In Proc|in Proc|In \d{4}|arXiv preprint|arXiv:|CoRR|https?:|URL |doi:|Retrieved |Accessed |Available )", t)[0]
     t = re.sub(r",\s*(?:1[5-9]|20)\d\d[a-z]?$", "", t.strip(" .,;"))
     return t.strip(" .,;:“”\"'")[:300]
 

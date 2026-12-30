@@ -10,6 +10,9 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.13, "chat", "I keep you company", "I stay awake while you are here, I remember our talk, I answer more than questions about your files, and I tell you when something comes. In my settings you choose how lively I am.", "spirit"],
+  [2.13, "check", "Citations that need a second look", "I check the references of the papers you open: what was retracted, and what nobody knows.", "research/check"],
+  [2.13, "wand", "Arabic in letters", "A rebuilt Arabic page can be searched and copied, and set in letters that you can change.", "quick?task=rebuild"],
   [2.12, "star", "Logos and brands", "I find the logos in your pictures, PDFs and slides, clean them and keep them in a folder. Put them into a text here, or into a poster in FlowCraft.", "logos"],
   [2.12, "voice", "A natural voice", "I can speak with a smooth human voice, in English, French and Arabic, without internet. Bring it once.", "spirit"],
   [2.11, "compass", "The way back", "Back stands at the top of every page, with the last places and “What can I do here?”. Diagrams and single figures can be rebuilt too.", "figures"],
@@ -132,16 +135,31 @@ const WALKS = {
     {at: "list", find: byText("#main a", "Get my key"), say: "The page of GitHub is already filled in. Press the green button at its end, and copy the key.", what: "Then come back here."},
     {at: "list", find: byText("#main button", "Paste"), say: "Now press “Paste”.", until: ready("github"), then: "It works.", back: true}],
   phone: () => [{at: "list", go: "phone", say: "Switch the door on, and scan the code with the camera of your phone. Both must be on the same Wi-Fi.", until: ready("phone"), then: "Your phone is connected.", back: true}]};
+/* Any card of the guide, beside the real buttons: the names of buttons stand in its steps, in their order. */
+const CARD = "papershelf-walk", card = () => { try { return JSON.parse(sessionStorage.getItem(CARD)) || null; } catch { return null; } }, pressed = new Set();
+const PRESS = "button,a[href],summary,label,[role=button],[role=tab],select,input,.btn", nameOf = e => (e.tagName === "INPUT" || e.tagName === "SELECT" ? e.getAttribute("aria-label") || e.placeholder || "" : e.innerText || e.getAttribute("aria-label") || e.title || "").replace(/\s+/g, " ").trim();
+function named(step) {                       /* the visible things whose name the step says, in the order in which it says them */
+  const got = new Map(), say = window.T || (x => x); for (const e of document.querySelectorAll(PRESS)) { if (e.closest("#coach,#wq,#wsay") || !e.getClientRects().length || e.matches("nav [aria-current]")) continue; const t = nameOf(e); if (t.length < 3 || t.length > 60) continue; if (!got.has(t)) got.set(t, e); }
+  const out = [], hit = (label, e) => { const at = step.search(new RegExp(`(^|[^\\p{L}])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}])`, "u")); if (at >= 0) out.push({at, label, e}); };
+  if (!window.Lang || Lang.code === "en") for (const [t, e] of got) hit(t, e); else for (const k of Lang.known()) if (k.length > 2 && k.length < 60 && step.includes(k)) { const e = got.get(say(k)); if (e) hit(k, e); }
+  if (/\bon her\b/.test(step) && q("#warqa")) out.push({at: 0, label: "her", e: q("#warqa")});
+  out.sort((a, b) => a.at - b.at || b.label.length - a.label.length); return out.filter((o, n) => !out.some((p, m) => m !== n && p.label.length > o.label.length && p.at <= o.at && p.at + p.label.length + 1 >= o.at + o.label.length));
+}
+document.addEventListener("click", e => { const t = live?.card && e.target.closest?.(PRESS); if (t && !t.closest("#coach")) { const n = nameOf(t), own = live.want; if (own && (own.e === t || own.e.contains(t) || t.contains(own.e) || nameOf(own.e) === n)) { pressed.add(`${live.step}|${own.label}`); live.last = Date.now(); } } }, true);
+WALKS.card = () => { const w = card(); if (!w) return []; const intro = !!w.say;
+  return w.steps.map((t, n) => { const find = () => { const l = named(t), o = l.find(o => !pressed.has(`${n}|${o.label}`)); if (live) { live.want = o; live.step = n; } return o?.e || null; };
+    return {...(n === 0 && w.go ? {at: "list", go: w.go} : n === 0 && deep ? {at: "list", go: "today"} : {}), find, say: !intro ? t : n === 0 ? w.say : (l => l.length ? `${T("Now this one:")} ${T(l[0].label)}` : null)(named(t)), raw: true, card: true, until: () => live?.last && Date.now() - live.last > 1400 && !named(t).some(o => !pressed.has(`${n}|${o.label}`)), end: n === w.steps.length - 1 ? "Good" : "Next"}; }); };
+const walk = w => { if (!w?.walk?.length) return; pressed.clear(); try { sessionStorage.setItem(CARD, JSON.stringify({steps: w.walk, go: w.go, say: w.say})); } catch { return; } coach("card", 0); };
 let live = null;
 async function coach(what, n = 0) {
-  if (IN || !WALKS[what]) return; live?.end(true); if (!S) await load().catch(() => {}); const l = WALKS[what](), s = l[n]; if (!s) { keep(null); if (what === "tour") ask({do: "tour"}).catch(() => {}); return pill(); } keep({what, n});
+  if (IN || !WALKS[what]) return; live?.end(true); if (!S) await load().catch(() => {}); const l = WALKS[what](), s = l[n]; if (!s) { keep(null); if (what === "tour") ask({do: "tour"}).catch(() => {}); return pill(); } if (s.say === null) return coach(what, n + 1); keep({what, n});
   if (s.at === "shelves" && !deep) return void (location.href = "index.html"); if (s.at === "list" && deep) return void (location.href = "list.html#/" + (s.go || "")); if (s.go && !location.hash.startsWith("#/" + s.go)) { location.hash = "/" + s.go; await wait(500); }
-  const me = {over: false}, ring = h("div", {id: "gring", hidden: true}), next = () => { me.end(true); s.back ? (keep(null), guide(2)) : coach(what, n + 1); }, quit = () => { me.end(true); keep(null); if (what === "tour") ask({do: "tour"}).catch(() => {}); else guide(2); pill(); };
-  const say = h("p", {class: "gsay"}, s.say), todo = s.what && h("p", {class: "gwhat"}, s.what), wander = /tour/.test(what);
+  const me = {over: false}, ring = h("div", {id: "gring", hidden: true}), next = () => { me.end(true); s.back ? (keep(null), guide(2)) : coach(what, n + 1); }, quit = () => { me.end(true); keep(null); if (what === "tour") ask({do: "tour"}).catch(() => {}); else if (what !== "card") guide(2); pill(); };
+  const say = h("p", {class: "gsay" + (s.raw ? " notr" : ""), dir: s.raw ? "auto" : null}, s.say), todo = s.what && h("p", {class: "gwhat"}, s.what), wander = /tour|card/.test(what);
   const box = h("aside", {id: "coach", class: deep ? "wood" : null, role: "dialog", "aria-label": "Warqa shows you around"}, window.Spirit?.figure?.(), h("div", {}, say, todo, h("div", {class: "acts"}, h("button", {class: "btn main", onclick: next}, s.end || (s.until || s.on ? "Skip this" : "Continue")), n > 0 && h("button", {class: "link", onclick: () => coach(what, n - 1)}, "Back"), n < l.length - 1 || !wander ? h("button", {class: "link", onclick: quit}, wander ? "End the walk" : "Not now") : "", h("small", {}, `${n + 1} of ${l.length}`))));
   document.body.append(ring, box); document.documentElement.classList.add("coached"); Aide.speak(`${window.T ? T(s.say) : s.say} ${s.what ? window.T ? T(s.what) : s.what : ""}`); let seen = null;
   const place = () => {
-    if (me.over) return; const t = typeof s.find === "function" ? s.find() : s.find ? q(s.find) : null; ring.hidden = !t; const W = innerWidth, H = innerHeight, b = box.getBoundingClientRect(), phone = W < 720;
+    if (me.over) return; const t = typeof s.find === "function" ? s.find() : s.find ? q(s.find) : null; ring.hidden = !t; document.documentElement.classList.toggle("herself", t?.id === "warqa"); const W = innerWidth, H = innerHeight, b = box.getBoundingClientRect(), phone = W < 720;
     if (t) { if (t !== seen) { seen = t; const r = t.getBoundingClientRect(); if (r.top < 60 || r.bottom > H - 60) t.scrollIntoView({block: "center"}); }
       const r = t.getBoundingClientRect(), p = 7, low = Math.min(r.bottom, H * .6); Object.assign(ring.style, {left: r.left - p + "px", top: r.top - p + "px", width: r.width + 2 * p + "px", height: Math.min(r.height, H - r.top - 12) + 2 * p + "px"});
       if (phone) { const up = r.top > H / 2; Object.assign(box.style, {left: "10px", top: up ? "10px" : "auto", bottom: up ? "auto" : "10px"}); }
@@ -152,7 +170,7 @@ async function coach(what, n = 0) {
   const well = async () => { if (me.over || me.good) return; me.good = true; box.classList.add("good"); say.textContent = window.T ? T(s.then || "Yes, like this.") : ""; todo?.remove(); await wait(s.then ? 1800 : 1100); if (!me.over) next(); };
   const hear = e => { if (s.on && e.target.matches?.(s.on[1])) setTimeout(well, 1600); }; s.on && document.addEventListener(s.on[0], hear, true);
   (async () => { while (s.until && !me.over && !me.good) { let ok = false; try { ok = await s.until(); } catch { /* the page is changing */ } if (ok) return well(); await wait(s.until.length || /ready/.test(String(s.until)) || s.back ? 1500 : 300); } })();
-  me.end = () => { me.over = true; clearInterval(beat); s.on && document.removeEventListener(s.on[0], hear, true); ring.remove(); box.remove(); document.documentElement.classList.remove("coached"); live = null; Aide.hush(); }; live = me;
+  me.end = () => { me.over = true; clearInterval(beat); s.on && document.removeEventListener(s.on[0], hear, true); ring.remove(); box.remove(); document.documentElement.classList.remove("coached"); live = null; Aide.hush(); }; live = me; me.card = s.card; me.step = n;
 }
 const tour = async () => { await load().catch(() => {}); coach("tour", 0); };
 
@@ -190,7 +208,7 @@ async function hint() {
   const e = h("aside", {id: "gtip"}, Icons.of("lamp", 20), h("p", {}, TIPS[k]), h("button", {class: "link", onclick: () => { e.remove(); S.tips.push(k); ask({do: "tip", tip: k}).catch(() => {}); }}, "Got it")); document.getElementById("main").before(e);
 }
 if (A) { Object.assign(window.Views ||= {}, {ready: view}); document.querySelector("#foot")?.prepend(h("p", {}, h("a", {href: A.route("ready")}, "Is everything ready?"))); if (/^#\/ready/.test(location.hash)) A.start(); addEventListener("hashchange", () => setTimeout(hint, 250)); setTimeout(hint, 900); }
-window.Guide = {guide: () => guide(0), tour, news: () => news(true), check, get state() { return S; }};
+window.Guide = {guide: () => guide(0), tour, walk, news: () => news(true), check, get state() { return S; }};
 if (IN) return;
 
 /* ---------- the start ---------- */

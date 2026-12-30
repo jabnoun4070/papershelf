@@ -354,7 +354,7 @@ class Bell:
 
     def __init__(self, out, tell):
         self.out, self.tell, self.end, self.fresh = Path(out), tell, threading.Event(), []
-        self.asked = 0
+        self.asked = self.listed = 0
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
@@ -373,6 +373,15 @@ class Bell:
         if hubs.state(self.out)["repos"]:       # programs whose new versions were asked for
             threading.Thread(target=hubs.look, args=(self.out,), daemon=True).start()
 
+    def references(self):
+        """The list of references of one paper, the one that is being read first. It stops when nothing is left to look at."""
+        if time.time() - self.listed < 60:
+            return
+        self.listed = time.time()
+        from . import careful
+        if careful.state(self.out)["auto"]:
+            threading.Thread(target=careful.go, args=(self.out,), daemon=True).start()
+
     def _run(self):
         self.end.wait(8)                        # the start of the program comes first
         while not self.end.wait(25):
@@ -383,6 +392,7 @@ class Bell:
                 self.end.wait(300)
                 continue
             self.papers()
+            self.references()
             for r in rows:
                 self.fresh = [*self.fresh, {**r, "id": f"{time.time():.3f}"}][-20:]
                 self.tell(r)

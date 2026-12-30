@@ -22,6 +22,9 @@ def _words(t: str) -> list[str]:
     return out
 
 
+THING = {"fichi", "file", "document", "ملف", "ملفا"}
+
+
 @lru_cache(maxsize=1)
 def cards() -> list[dict]:
     try:
@@ -46,6 +49,9 @@ def find(text: str) -> dict | None:
     if not m or len(f) > 200:
         return None
     ws = [w for w in dict.fromkeys(_words(f))]
+    less = [w for w in ws if w not in THING]             # “a file” says little about what is wanted, when the other word says it all
+    if set(less) - {"open", "ouvrir", "افتح"} and any(c["_worth"].get(w, 0) >= .99 for c in cards() for w in less):
+        ws = less
     if not ws:
         return None
     best = sorted(((sum(c["_worth"].get(w, 0) * (1.25 if w in c["_name"] else 1) for w in ws), sum(w in c["_all"] for w in ws), c) for c in cards()), key=lambda x: -x[0])
@@ -57,4 +63,4 @@ def find(text: str) -> dict | None:
 def told(c: dict, lang: str) -> dict:
     """The card for her bubble."""
     s = [re.sub(r"[*`]", "", x) for x in c["parts"]["Steps"]]
-    return {"name": c["name"], "app": c["app"], "steps": s if lang not in ("fr", "ar") else [], "say": c["fr"] if lang == "fr" else c["ar"] if lang == "ar" else "", "go": c["go"], "id": c["id"]}
+    return {"name": c["name"], "app": c["app"], "steps": s if lang not in ("fr", "ar") else [], "say": c["fr"] if lang == "fr" else c["ar"] if lang == "ar" else "", "go": c["go"], "id": c["id"], "walk": s if c["app"] != "FlowCraft" else []}

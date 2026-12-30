@@ -69,6 +69,6 @@ if (code !== "en") {
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch); else watch();
   if (rtl) { sheets(); addEventListener("DOMContentLoaded", sheets); addEventListener("load", sheets); new MutationObserver(l => { if (l.some(m => [...m.addedNodes].some(n => /^(LINK|STYLE)$/.test(n.nodeName)))) setTimeout(sheets, 60); }).observe(document.documentElement, {childList: true, subtree: true}); }
 } else addEventListener("load", () => setTimeout(offer, 1200));
-window.T = T; return {code, rtl, locale, names, T, add, choose, built: Object.keys(BUILT)};
+window.T = T; return {code, rtl, locale, names, T, known: () => exact.keys(), add, choose, built: Object.keys(BUILT)};
 })();
 if (Lang.built.includes(Lang.code) && Lang.code !== "en") document.write(`<script src="lang-${Lang.code}.js"><\/script>`);

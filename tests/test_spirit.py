@@ -212,7 +212,9 @@ def test_she_answers_from_the_books_with_ollama(tmp_path, monkeypatch):
     assert "".join(r.get("say", "") for r in rows) == "The roof of the school [1]." and next(r["cited"] for r in rows if "cited" in r) == [1] and rows[-1]["by"] == "qwen3.5:2b" and not rows[-1]["far"] and not any(r.get("unsure") for r in rows)
     assert "roof of the school" in Ollama.seen[-1]["messages"][-1]["content"] and Ollama.seen[-1]["think"] is False
     n = len(Ollama.seen)
-    assert "nothing" in "".join(r.get("say", "") for r in spirit.respond(sp, out, {"text": "What is the price of petrol?"})).lower() and len(Ollama.seen) == n
+    assert "nothing" in "".join(r.get("say", "") for r in spirit.respond(sp, out, {"text": "What is the price of petrol in my files?"})).lower() and len(Ollama.seen) == n
+    rows = list(spirit.respond(sp, out, {"text": "What is the price of petrol?"}))          # no question for the books: her mind answers, it is marked, and no passage goes along
+    assert any(r.get("own") for r in rows) and "roof" not in Ollama.seen[-1]["messages"][0]["content"] and not any(r.get("from") for r in rows)
     srv.shutdown()
 
 

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, bundles, calm, careful, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -339,7 +339,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(200, p.read_bytes(), "application/wasm" if path.endswith(".wasm") else "text/javascript; charset=utf-8") if p.is_file() else self._send(404, b"{}")
         m = re.fullmatch(r"/api/research/([0-9a-f]{12})", path)
         if m:                                   # a list that was checked before
-            return self._json(read_json(scholar.place(self.out, m[1]), {}))
+            d = read_json(scholar.place(self.out, m[1]), {})
+            if d.get("rows"):                   # which of them stand on the shelves
+                scholar.mark(self.out, [r["work"] for r in d["rows"] if r.get("work")])
+            return self._json(d)
         if path.startswith("/made/"):           # always a download, never a page inside the library
             p = self.out / "made" / Path(urllib.parse.unquote(path[6:])).name
             return self._file(p) if p.is_file() else self._send(404, b"{}")
@@ -1496,8 +1499,8 @@ class Handler(SimpleHTTPRequestHandler):
         for f in sorted((self.out / "scholar").glob("check-*.json"), key=lambda f: -f.stat().st_mtime)[:40]:
             c = read_json(f, {})
             if c.get("about"):
-                done.append({**c["about"], "on": c["on"], "count": c["count"]})
-        return {**s, "follow": [{k: v for k, v in f.items() if k != "seen"} for f in s["follow"]], "checked": done, "key": locker.about(self.out).get("openalex"), "work": self.server.study.state, "pasted": "0" * 12}
+                done.append({**c["about"], "on": c["on"], "count": c["count"], "sus": c.get("sus") or {}})
+        return {**s, "follow": [{k: v for k, v in f.items() if k != "seen"} for f in s["follow"]], "checked": done, "key": locker.about(self.out).get("openalex"), "work": self.server.study.state, "pasted": "0" * 12, "auto": careful.state(self.out)["auto"]}
 
     def _research(self, d):
         """Papers of the world outside. Only words, numbers and titles are sent, and only when the reader asks."""
@@ -1525,7 +1528,9 @@ class Handler(SimpleHTTPRequestHandler):
                     rows, about = scholar.read_list(d.get("text")), {"id": "0" * 12, "title": "", "book": ""}
                 if not rows:
                     raise ValueError("No references were found in it.")
-                study.start(scholar.doctor, out, rows, scholar.place(out, about["id"]), about)
+                study.start(careful.study, out, rows, scholar.place(out, about["id"]), about)
+            elif do == "careful":
+                careful.auto(out, d.get("on") is True)
             elif do == "bib":
                 from . import cite
                 if d.get("check"):
