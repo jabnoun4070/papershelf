@@ -307,3 +307,50 @@ def scan(im: Image.Image) -> Image.Image:
         keep = [p["box"] for p in eyes.parts(im) if p["kind"] in ("image", "chart") and p["sure"] > .5]
         return rim(even(im, keep)[0])
     return rim(even(im)[0])
+
+
+def watermark(im: Image.Image, high: float, keep=()) -> tuple[Image.Image, np.ndarray, int] | None:
+    """Large grey letters that run across a page, behind its text: (the page without them, their share in each point from 0 to 1, their grey), or nothing.
+    They are told by their even grey, their thick strokes, and by standing in one slanting row. high: the height of a line of text. keep: photographs, which are left alone."""
+    import cv2
+    a = np.asarray(im.convert("RGB")).astype(np.int16)
+    g = a.mean(2)
+    H, W = g.shape
+    paper = float(np.percentile(g, 85))
+    if paper < 200:
+        return None
+    free = np.ones((H, W), bool)
+    for b in keep:
+        free[max(0, int(b[1]) - 4):int(b[3]) + 4, max(0, int(b[0]) - 4):int(b[2]) + 4] = False
+    grey = (a.max(2) - a.min(2) < 26) & free
+    n = np.bincount(g[grey].astype(np.int32).clip(0, 255), minlength=256).astype(float)
+    n = np.convolve(n, np.ones(9), "same")
+    lo, hi = 95, int(min(paper - 22, 232))
+    if hi <= lo:
+        return None
+    v = lo + int(n[lo:hi].argmax())
+    if n[v] < .006 * H * W:
+        return None
+    band = (grey & (np.abs(g - v) < 20)).astype(np.uint8)
+    r = max(3, int(.13 * high) * 2 + 1)
+    core = cv2.morphologyEx(band, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (r, r)))       # only strokes thicker than those of the text
+    k, lab, st, mid = cv2.connectedComponentsWithStats(cv2.morphologyEx(core, cv2.MORPH_CLOSE, np.ones((r, r), np.uint8)))
+    big = [i for i in range(1, k) if max(st[i, 2], st[i, 3]) > 1.6 * high and st[i, 4] > .5 * high * high and max(st[i, 2], st[i, 3]) < .6 * max(H, W)]
+    if len(big) < 4:
+        return None
+    c = mid[big] - mid[big].mean(0)
+    size, turn = np.linalg.eigh(c.T @ c)
+    slope = abs(np.degrees(np.arctan2(turn[1, 1], turn[0, 1]))) % 180
+    if size[0] > .02 * size[1] or not (12 < slope < 78 or 102 < slope < 168) or np.ptp(c @ turn[:, 1]) < .3 * min(H, W):
+        return None
+    off, along = turn[:, 0], (mid - mid[big].mean(0)) @ turn[:, 1]
+    reach = max(abs((np.array([[st[i, 0], st[i, 1]], [st[i, 0] + st[i, 2], st[i, 1]], [st[i, 0], st[i, 1] + st[i, 3]], [st[i, 0] + st[i, 2], st[i, 1] + st[i, 3]]]) - mid[big].mean(0)) @ off).min() for i in big) + 1.2 * high
+    ends = along[big].min() - 3.5 * high, along[big].max() + 3.5 * high
+    big = [i for i in range(1, k) if i in big or ends[0] < along[i] < ends[1] and abs((mid[i] - mid[big].mean(0)) @ off) < reach and st[i, 4] > .05 * high * high]      # words cut its letters apart: every piece in the row belongs to it
+    zone = cv2.dilate(np.isin(lab, big).astype(np.uint8), np.ones((2 * r + 1, 2 * r + 1), np.uint8)) > 0
+    share = np.where(zone & (g > v - 26), np.clip((paper - g) / max(1.0, paper - v), 0, 1), 0).astype(np.float32)
+    soft = cv2.dilate((np.isin(lab, big) & (band > 0)).astype(np.uint8), np.ones((9, 9), np.uint8)) > 0        # letters and their soft edge, not the thin grey rim of a black word beside them
+    share[~soft | (a.max(2) - a.min(2) > 40)] = 0
+    out = a.astype(np.float32)
+    out += share[..., None] * (paper - v)
+    return Image.fromarray(out.clip(0, 255).astype(np.uint8)), share, v

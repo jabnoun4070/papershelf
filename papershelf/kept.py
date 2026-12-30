@@ -4,9 +4,11 @@ What the reader for Arabic made of a piece goes with it: it can be searched and 
 from __future__ import annotations
 
 import base64
+import difflib
 import io
 import re
 import tempfile
+import unicodedata
 
 import numpy as np
 from PIL import Image
@@ -45,14 +47,23 @@ def arabic(page: Image.Image, found: list, heard: list | None = None, plain: Ima
             return [], False
     if len(words) < 2 or script != "Arabic" and sum(w[5] > 75 and len(LETTERS.search(w[4])[0]) > 2 for w in words) < 2:
         return [], False
-    if heard is not None:
-        heard += all_
     out = []
     for n, (q, w) in enumerate(found):
         b = _box(q)
         on = sum(max(0, min(b[2], v[2]) - max(b[0], v[0])) for v in words if b[1] < (v[1] + v[3]) / 2 < b[3])
         if on > .3 * (b[2] - b[0]) and (w["sure"] < .93 or script == "Arabic") or script == "Arabic" and w["sure"] < .7:
             out.append(b)
+    if heard is not None:
+        from . import eyes
+        more = []
+        if out and eyes.arabic_there():         # read once more, word by word, with the reader that also knows the formulas between the words
+            im = plain if plain is not None and plain.size == page.size else page
+            more = mixed(im, [(q, None) for q in eyes.find(im)] if script == "Arabic" else [f for f in found if _box(f[0]) in out])
+            _numbers(more, all_)
+            for w in more:
+                if LETTERS.search(w[4]) if len(w) < 10 else re.search(r"\d", w[4]):
+                    _vote(w, [v for v in (words if len(w) < 10 else all_) if min(w[2], v[2]) - max(w[0], v[0]) > .6 * max(w[2] - w[0], v[2] - v[0]) and v[1] < (w[1] + w[3]) / 2 < v[3]])
+        heard += more or all_
     return out, script == "Arabic" and len(out) > .25 * len(found) or len(out) > .5 * len(found)
 
 
@@ -66,6 +77,289 @@ def _month(w: str) -> str:
         return w
     near = [m for m in MONTHS if len(m) == len(w) and sum(a != b for a, b in zip(m, w)) == 1]
     return near[0] if len(near) == 1 else w
+
+
+# ---------- Arabic and Latin letters in one line ----------
+SIGNS = str.maketrans({"△": "Δ", "∆": "Δ", "º": "°", "二": "=", "ニ": "=", "＝": "=", "﹦": "=", "ی": "ي", "ى": "ى", "ک": "ك", "﹣": "-", "，": ",", "：": ":"})
+SMALL = {"الى": "إلى", "علي": "على", "على": "على", "هي": "هي", "هى": "هي", "في": "في", "فى": "في", "ف": "في", "ان": "أن", "لان": "لأن", "فان": "فإن", "ما": "ما", "هو": "هو", "من": "من", "و": "و", "او": "أو", "ثم": "ثم", "عن": "عن", "مع": "مع", "قد": "قد", "ب": "ب", "كل": "كل", "حيث": "حيث", "اذا": "إذا", "ابن": "ابن", "بين": "بين", "علل": "علل", "اذن": "إذن", "لدينا": "لدينا"}
+UNITS = set("cm mm km dm m g kg mg l ml s h x y z n a b c d e f k v t u w hz".split())
+WRONG = {"بت": "ب-", "االي": "إلى", "الموشط": "الموسط", "متلث": "مثلث", "المتلث": "المثلث", "ققته": "قمته", "ات": "أن", "بيت": "بين", "خاضيات": "خاصيات", "ندد": "عدد", "دد": "عدد", "واحة": "واحدة", "الزواي": "الزوايا"}      # no words, and what they are in an exercise
+YA = {"مستوى", "المستوى", "الأولى", "الاولى", "الأعلى", "أعلى", "أدنى", "الأدنى", "حتى", "متى", "لدى", "مدى", "أخرى", "الأخرى", "كبرى", "الكبرى", "صغرى", "الصغرى", "منتدى", "المنتدى", "مبنى", "المبنى", "معنى", "المعنى", "أقصى", "الأقصى", "المسمى", "مسمى", "إحدى"}
+_BARE = re.compile(r"[\u064b-\u0652\u0640]")
+
+
+def _plain(w: str) -> str:
+    return re.sub(r"[أإآ]", "ا", _BARE.sub("", w))
+
+
+def _arabic_word(t: str, p: float) -> tuple[str, float]:
+    """An Arabic word as it is written, and how sure: the commonest small words are known, and few words end in ى."""
+    t = t.translate(SIGNS)
+    if " " in t:
+        l = [_arabic_word(x, p) for x in t.split()]
+        return " ".join(x for x, _ in l), min(y for _, y in l)
+    m = re.fullmatch(r"([^\w\u064b-\u0652]*)(.*?)([^\w\u064b-\u0652]*)", t, re.S)
+    w = m[2]
+    k = _plain(w)
+    if re.fullmatch(r"ا+ل[يى]", k):
+        return m[1] + "إلى" + m[3], max(p, .85)
+    if k in WRONG:
+        return m[1] + WRONG[k] + m[3], max(p, .85)
+    for a in ("", "و", "ف"):                    # “and on”, “so in”
+        if k.startswith(a) and k[len(a):] in SMALL and (len(k) > 1 or p > .5):
+            return m[1] + a + SMALL[k[len(a):]] + m[3], max(p, .9 if len(k) > 1 else p)
+    if w.endswith("ى") and len(k) > 3 and _BARE.sub("", w) not in YA and _BARE.sub("", w)[1:] not in YA:
+        w = w[:-1] + "ي"
+    return m[1] + _month(SLIPS.get(w, w)) + m[3], p
+
+
+def _pieces(c: Image.Image) -> list[tuple[int, int]]:
+    """Where the words of a line stand: between the gaps that are wider than those inside an Arabic word."""
+    g = np.asarray(c.convert("L")).astype(np.float32)
+    mid, H = float(np.median(g)), g.shape[0]
+    far = max(mid - float(np.percentile(g, 2)), float(np.percentile(g, 99)) - mid)
+    if far < 24:
+        return []
+    col = np.concatenate(([0], (np.abs(g - mid) > .35 * far).any(0).astype(np.int8), [0]))
+    e = np.flatnonzero(np.diff(col))
+    out: list = []
+    for a, b in zip(e[::2], e[1::2]):
+        if out and a - out[-1][1] <= .17 * H:
+            out[-1][1] = b
+        else:
+            out.append([a, b])
+    faint = (np.abs(g - mid) > max(10.0, .17 * far)).sum(0) > 1
+    more = []
+    for (_, a), (b, _) in zip(out, out[1:]):    # a thin sign between two words, paler than they are
+        if b - a > .5 * H:
+            k = np.flatnonzero(faint[a + int(.1 * H):b - int(.1 * H)])
+            if len(k) > .2 * H:
+                more.append([a + int(.1 * H) + int(k[0]), a + int(.1 * H) + int(k[-1]) + 1])
+    return [(max(0, int(a) - 4), min(c.width, int(b) + 4)) for a, b in sorted(out + more)]
+
+
+def _numbers(more: list, other: list) -> None:
+    """A number whose figures stand far apart was cut into pieces: the other reader saw it whole."""
+    for v in other:
+        if v[5] < 75 or not re.fullmatch(r"\W*\d{3,4}\W*", v[4]):
+            continue
+        in_ = [w for w in more if v[0] - 3 < (w[0] + w[2]) / 2 < v[2] + 3 and v[1] < (w[1] + w[3]) / 2 < v[3]]
+        if len(in_) != 1 or not LETTERS.search(in_[0][4]):         # it stands close to a word, and was read as a part of it
+            for w in more:
+                if w[0] - 3 < v[0] and v[2] < w[2] + 3 and v[1] < (w[1] + w[3]) / 2 < v[3] and LETTERS.search(w[4]):
+                    in_ = [w]
+        if len(in_) == 1 and LETTERS.search(in_[0][4]):
+            a, b = re.sub(r"\D", "", in_[0][4]), re.sub(r"\D", "", v[4])
+            if a != b:
+                in_[0][4], in_[0][5] = " ".join([*(re.sub(r"[\d.]+", "", in_[0][4]).split()), v[4].strip()]), 61
+            continue
+        if not in_ or any(not re.fullmatch(r"[\d.,□\sو]+", w[4]) for w in in_):
+            continue
+        have = re.sub(r"\D", "", "".join(w[4] for w in sorted(in_, key=lambda w: w[0])))
+        if have != re.sub(r"\D", "", v[4]):
+            w = in_[0]
+            w[0], w[2], w[4], w[5] = min(x[0] for x in in_), max(x[2] for x in in_), v[4].strip(), 61
+            for x in in_[1:]:
+                more.remove(x)
+
+
+def _vote(w: list, other: list) -> None:
+    """Two readers of Arabic for one word. When they agree it is sure; when one of them left a letter out, the longer word stands if its reader was sure."""
+    if len(other) != 1:
+        return
+    if len(w) > 9:                              # a number: two readings that differ are always shown
+        a, b, sure = re.sub(r"\D", "", w[4]), re.sub(r"\D", "", other[0][4]), other[0][5]
+        if a != b and b and not (b.startswith(a) and "°" in w[4]):
+            if sure > 80 and len(b) > len(a) and re.fullmatch(r"\W*\d+\W*", w[4]):
+                w[4] = re.sub(r"\d+", b, w[4])
+            w[5] = min(w[5], 61)
+        return
+    t, sure = _arabic_word(other[0][4], other[0][5] / 100)
+    a, b = _plain(re.sub(r"[^\w\u064b-\u0652]", "", w[4])), _plain(re.sub(r"[^\w\u064b-\u0652]", "", t))
+    if a == b:
+        w[5] = max(w[5], 94)
+        return
+    if not a or not b or a in SMALL:
+        return
+    near = difflib.SequenceMatcher(None, a, b, autojunk=False).ratio()
+    if near < .6:
+        w[5] = min(w[5], 70 if sure > .85 else w[5])
+        return
+    if sure > .84 and (len(b) > len(a) or w[5] < 90):
+        head, tail = re.match(r"[^\w]*", w[4])[0], re.search(r"[^\w\u064b-\u0652]*$", w[4])[0]
+        w[4], w[5] = head + re.sub(r"^[^\w]+|[^\w\u064b-\u0652]+$", "", t) + tail, 86
+    else:
+        w[5] = min(w[5], 70)
+
+
+def _room(c: Image.Image, a: int, b: int) -> Image.Image:
+    """A word with paper on both sides: at the very edge a thin first letter is not seen."""
+    m = round(.3 * c.height)
+    g = np.asarray(c.convert("RGB"))
+    out = Image.new("RGB", (b - a + 2 * m, c.height), tuple(int(v) for v in np.median(g.reshape(-1, 3), 0)))
+    out.paste(c.crop((a, 0, b, c.height)), (m, 0))
+    return out
+
+
+def _dates(s: str) -> str:
+    """Days in the order in which an Arabic line reads them. seen: from left to right."""
+    m = re.fullmatch(r"(\d{4}/\d\d/\d\d)[9,و](\d\d)(?:[9,و](\d\d))?", s)
+    if m:                                       # the letter و between two days looks like a nine
+        return "و".join(x for x in (m[3], m[2], m[1]) if x)
+    return "—".join(reversed([x for x in re.split(r"\s*[—–-]{1,2}\s*", s) if x])) if re.fullmatch(r"[-—–]?\d{4}/\d\d?/\d\d?\s*[—–-]{1,2}\s*\d{4}/\d\d?/\d\d?[-—–]?", s) else s
+
+
+def _bars(cut: Image.Image) -> str:
+    """"=" for two flat bars, "□" for other ink of the size of a letter, nothing for dust and dots."""
+    g = np.asarray(cut.convert("L")).astype(np.float32)
+    H = g.shape[0]
+    m = g < np.median(g) - .4 * (np.median(g) - g.min())
+    if np.median(g) - g.min() < 40 or m.sum() < .01 * H * H:
+        return ""
+    rows, cols = np.flatnonzero(m.any(1)), np.flatnonzero(m.any(0))
+    h, w = rows[-1] - rows[0] + 1, cols[-1] - cols[0] + 1
+    runs = np.split(rows, np.flatnonzero(np.diff(rows) > 1) + 1)
+    if len(runs) == 2 and all(len(r) < .16 * H and m[r].any(0).sum() > .75 * w for r in runs) and .8 < w / h < 4:
+        return "="
+    return "□" if h > .3 * H and w > .12 * H else ""
+
+
+def mixed(page: Image.Image, found: list) -> list:
+    """Every word of the page with its place, read twice: by a reader for Arabic, and by one for Latin letters, numbers and signs. The one that knows the word is believed.
+    The form is that of the reader for calendars; a tenth value says that a Latin word stands as it is seen, from left to right."""
+    from . import eyes
+    cuts, wide, places, out = [], [], [], []
+    lines = [(n, q, eyes.take(page, q)) for n, q in enumerate(eyes.corners(q) for q, _ in found)]
+    lines = [x for x in lines if x[2].height <= 1.3 * x[2].width]
+    whole_ = eyes.arabic([c for _, _, c in lines])
+    for (n, q, c), (s, p) in zip(lines, whole_):
+        if p > .9 and re.fullmatch(r"[\d/\s—–\-و]+", s) and re.search(r"\d{4}/\d\d?/\d\d?", s):         # a line of dates is read best in one piece
+            b = _box(q)
+            if not LETTERS.search(s) and "و" not in s:
+                s = _dates(re.sub(r"(?<=/\d\d)(?=\d{4}/)", "—", s.strip()))
+            out.append([*b, " ".join(re.sub(r"\s*[—–-]{1,2}\s*", "—", re.sub(r"\s*و\s*", "و", s)).strip("—").split()), 100 * p, b[3] - b[1], b[3], n])
+            continue
+        for a, b in _pieces(c):
+            cuts.append(c.crop((a, 0, b, c.height)))
+            wide.append(_room(c, a, b))
+            x = lambda t: (1 - t) * (q[0] + q[3]) / 2 + t * (q[1] + q[2]) / 2
+            m, z = x(a / c.width), x(b / c.width)
+            h = float(np.linalg.norm(q[3] - q[0])) / 2
+            places.append([float(m[0]), float((m[1] + z[1]) / 2 - h), float(z[0]), float((m[1] + z[1]) / 2 + h), n])
+    if not cuts:
+        return out
+    count = lambda s: len(re.findall(r"[\u0620-\u064a]", s))
+    ar = [b if count(b[0]) > count(a[0]) and b[1] > .6 or count(b[0]) == count(a[0]) and b[1] > a[1] and count(a[0]) else a for a, b in zip(eyes.arabic(cuts), eyes.arabic(wide))]
+    la = eyes.words(cuts)
+    for cut, (x0, y0, x1, y1, n), (s, p), l in zip(cuts, places, ar, la):
+        t, q = l["text"].strip().translate(SIGNS), l["sure"]
+        if re.fullmatch(r"[.…·_\-–—\s]{4,}", t or s):      # a line to write on
+            continue
+        if not (t or s) or q < .3 and not s:    # ink that nobody can read: two bars are an equals sign, anything else is shown for a look
+            k = _bars(cut)
+            if k != "":
+                out.append([x0, y0, x1, y1, k, 88 if k == "=" else 10, y1 - y0, y1, n, 1])
+            continue
+        if re.sub(r"\s", "", s) == "=" and p > .9 and len(t) < 2:
+            out.append([x0, y0, x1, y1, "=", 100 * p, y1 - y0, y1, n, 1])
+            continue
+        if re.search(r"[\u2e80-\u9fff\uac00-\ud7af]", t) and not LETTERS.search(s) or s == "ال":      # a small drawing, or the corner of one
+            if _bars(cut) == "=":
+                out.append([x0, y0, x1, y1, "=", 88, y1 - y0, y1, n, 1])
+            continue
+        many = count(s)
+        if t in ("1", "l", "|", "i", "I") and re.sub(r"\s", "", s) in ("I", "l", "|", "ا", "أ"):       # the point I, not the letter alif
+            out.append([x0, y0, x1, y1, "I", 80, y1 - y0, y1, n, 1])
+            continue
+        if "؟" in s and many < 2:
+            out.append([x0, y0, x1, y1, "؟", 95, y1 - y0, y1, n])
+            continue
+        if re.fullmatch(r"[a-zà-ÿ]{1,2}", t) and t not in UNITS:             # two small Latin letters between Arabic words are seldom any
+            if many:
+                t, sure = _arabic_word(s, p)
+                out.append([x0, y0, x1, y1, t, min(70, 100 * sure), y1 - y0, y1, n])
+                continue
+            q = min(q, .5)
+        if re.fullmatch(r"[أابجده]\s?[-–.)]", s) and q < .97 or _plain(s) in SMALL and many > 1 and p > .45:
+            t, sure = _arabic_word(s, p)
+            out.append([x0, y0, x1, y1, t.replace("ا-", "أ-"), 100 * max(sure, .8), y1 - y0, y1, n])
+            continue
+        if many > 1 and not (q > .93 and p < .75 and re.fullmatch(r"[\x20-\x7e°Δ]+", t) and len(t) >= len(s)) or many == 1 and p > .85 and q < .9:
+            left, right = re.match(r"[.،,:]*\(", t), re.search(r"\)$", t)       # brackets, seen by the other reader
+            if "(" in s or ")" in s or q < .62:
+                left = right = None
+            if right:
+                s = "(" + (s[1:] if s[0] == "ا" and _plain(s[1:]) in SMALL else s)
+            if left:
+                s = s.rstrip(".،,:") + ")" + left[0][:-1][::-1]
+            t, sure = _arabic_word(s, p)
+            out.append([x0, y0, x1, y1, t, 100 * sure, y1 - y0, y1, n])
+            continue
+        flat = re.sub(r"\s", "", s).translate(SIGNS)
+        if t in ("9", "g", "و", "q") and (flat in ("9", "g", "و", "")):      # the letter و alone looks like a nine
+            out.append([x0, y0, x1, y1, "و", 90, y1 - y0, y1, n])
+            continue
+        if t in ("J", "j", "」") and x1 - x0 < .9 * (y1 - y0):
+            out.append([x0, y0, x1, y1, "لـ", 85, y1 - y0, y1, n])
+            continue
+        if flat == "Δ" and len(t) < 2 or t == "Δ":
+            t, q = "Δ", .9
+        if flat == "=" and len(t) < 2:
+            t, q = "=", max(q, p)
+        if t in ("E", "e", "é", "è", "ê", "∈", "∉", "ϵ", "ε", "€") and flat in ("", "∈", "∉", "E", "e") and q < .9:
+            t, q = "∉" if t in ("é", "è", "ê", "∉") else "∈", .6      # in or not in: always shown for a look
+        d = unicodedata.normalize("NFD", t)
+        if re.fullmatch(r"\W*[A-ZÂÊÎÔÛ]{3}\W*", t) or re.fullmatch(r"\W*[A-Z]{3}\W*", s):       # three letters under a hat: an angle
+            core, other = re.sub(r"[^A-Z]", "", d), re.sub(r"[^A-Z]", "", s)
+            up = page.crop((int(x0) - 2, max(0, int(y0 - .3 * (y1 - y0))), int(x1) + 2, int(y1)))
+            if "\u0302" in d or "hat" in eyes.formula(up)[0]:
+                k = other if "\u0302" in d and len(other) == 3 else core
+                if len(k) == 3:
+                    a, b = re.match(r"\W*", t)[0], re.search(r"\W*$", t)[0]
+                    t, q = a + k[:2] + "\u0302" + k[2] + b, max(q, .85)
+        out.append([x0, y0, x1, y1, t, 100 * (q if t else p), y1 - y0, y1, n, 1])
+    return out
+
+
+OPENS, SHUTS = "([{«", ")]}»"
+
+
+def spoken(row: list) -> list[str]:
+    """The words of a line, from right to left, as they are written one after the other: Latin words and formulas between Arabic ones keep their own direction, and a bracket or a full stop at their edge goes back to the sentence."""
+    out, run = [], []
+
+    def flush():
+        if not run:
+            return
+        t = _dates(" ".join(run))               # as it is seen, from left to right
+        head = tail = ""
+        while t:
+            if t[0] in ".،,:;؟?!" or t[0] in OPENS and t.count(t[0]) > t.count(SHUTS[OPENS.index(t[0])]) or t[0] in SHUTS:
+                tail, t = t[0].translate(TURNED) + tail, t[1:].lstrip()
+            elif t[-1] in ".،,:;؟?!" and not re.search(r"\w\.$", t) or t[-1] in SHUTS and t.count(t[-1]) > t.count(OPENS[SHUTS.index(t[-1])]) or t[-1] in OPENS:
+                head, t = head + t[-1].translate(TURNED), t[:-1].rstrip()
+            else:
+                break
+        out.append(head + t + tail)
+        run.clear()
+    for w in row:
+        if len(w) > 9 and re.fullmatch(r"\(\s?\d{1,2}", w[4]):       # 2) at the start of a question
+            flush()
+            out.append(w[4][1:].strip() + ")")
+        elif len(w) > 9:
+            if run and (re.search(r"[A-Za-zΔ=<>+×∈∉]", w[4] + run[0])) and not re.fullmatch(r"\W", w[4]) and not re.fullmatch(r"[^\w=+×°∈∉<>\-–]+", run[0]) or re.fullmatch(r"[=+×÷∈∉<>≤≥≠⊥∥∩∪−\-–—]", w[4]):
+                run.insert(0, w[4])
+            else:
+                flush()
+                run.append(w[4])
+        else:
+            flush()
+            out.append(w[4])
+    flush()
+    return out
+
+
+TURNED = str.maketrans("()[]{}«»", ")(][}{»«")
 
 
 def _number(t: str) -> bool:
@@ -99,8 +393,20 @@ def told(words: list, box, strange=lambda t: set()) -> list[dict]:
             letters = [w for w in p if LETTERS.search(w[4])]
             if not letters and not any(re.search(r"\d", w[4]) for w in p) or float(np.median([w[5] for w in p])) < 60 or sum(w[5] < 40 for w in p) > .34 * len(p):
                 continue
-            if any(re.search(r"\d", w[4]) and (w[5] < 70 or not _number(w[4])) for w in p) or not letters and min(w[5] for w in p) < 80:
+            new = any(len(w) > 9 for w in p)
+            if any(re.search(r"\d", w[4]) and (w[5] < 70 and not (new and letters) or not _number(w[4])) for w in p if not new or re.search(r"\d{4}", w[4])) or not letters and (min(w[5] for w in p) < 80 or new and any(re.search(r"[A-Za-zΔ°=]", w[4]) for w in p)):
                 continue                        # a wrong date is worse than a picture of the right one
+            if new:
+                a, b, c, d = min(w[0] for w in p), min(w[1] for w in p), max(w[2] for w in p), max(w[3] for w in p)
+                p = _hats([w for w in p if not (w[5] < 60 and len(re.sub(r"\W", "", w[4])) < 1)])
+                t = re.sub(r" +([،؛.؟!])", r"\1", " ".join(spoken(p)))
+                t = _brackets(t)
+                odd = strange(t)
+                weak = [[k, round((w[0] - x0) / W, 4), round((w[2] - w[0]) / W, 4)] for w in p for k in _edge(w[4]).split() if (w[5] < (72 if LETTERS.search(w[4]) else 62) or k in odd) and k]
+                if not p or len(weak) >= .5 * len(p) and len(p) < 5:
+                    continue
+                out.append({"t": t, "b": [round((a - x0) / W, 4), round((b - y0) / H, 4), round((c - a) / W, 4), round((d - b) / H, 4)], **({"weak": weak} if weak else {})})
+                continue
             line, latin = [], []
             for w in p:                         # Latin words inside an Arabic line go from left to right
                 if re.search(r"[A-Za-zÀ-ÿ]", w[4]) and not LETTERS.search(w[4]):
@@ -171,7 +477,59 @@ def blocks(I: np.ndarray, high: float) -> list[list[int]]:
     return sorted(out, key=lambda b: (b[1], b[0]))
 
 
-def _say(lines: list) -> dict:
+def _brackets(t: str) -> str:
+    """A second bracket that opens while one is open is the one that closes: “(all of them (itself” is “(all of them itself)”. A closing one too many goes."""
+    out, deep = [], 0
+    for w in t.replace("]]", "])").split(" "):
+        if w.startswith("(") and deep and not re.search(r"[A-Za-z0-9]", w):
+            m = re.fullmatch(r"\((.*?)\)?([^\w)\u064b-\u0652]*)", w)
+            w = m[1] + ")" + m[2]
+        a = deep + w.count("(") - w.count(")")
+        if a < 0 and not re.match(r"\w{1,2}\)", w):
+            w, a = w.replace(")", "", 1), 0
+        deep = max(0, a)
+        out.append(w)
+    return " ".join(out)
+
+
+def _hats(p: list) -> list:
+    """After the word angle, three capital letters are an angle, also when its hat was too thin to be read; it is shown for a look."""
+    for a, b in zip(p, p[1:]):
+        if len(b) > 9 and "زاوي" in a[4] and (m := re.fullmatch(r"(\W*)([A-Z]{2})([A-Z])(\W*)", b[4])):
+            b[4], b[5] = f"{m[1]}{m[2]}\u0302{m[3]}{m[4]}", min(b[5], 61)
+    return p
+
+
+def _edge(t: str) -> str:
+    return re.sub(r"^[^\w°=∈∉□]+|[^\w°=∈∉□\u064b-\u0652\u0302]+$", "", t)
+
+
+def _say(lines: list, cut: Image.Image | None = None) -> dict:
+    """The lines with the colour of their letters. Light letters on a dark ground stay in the picture."""
+    if cut is not None and lines:
+        a = np.asarray(cut.convert("RGB")).astype(np.float32)
+        H, W = a.shape[:2]
+        inks = []
+        for ln in lines:
+            x, y, w, h = ln["b"]
+            z = a[max(0, int(y * H)):int((y + h) * H) + 1, max(0, int(x * W)):int((x + w) * W) + 1].reshape(-1, 3)
+            if not len(z):
+                continue
+            g = z.mean(1)
+            if np.median(g) < 128:
+                ln["no"] = 1
+                continue
+            dark = z[g <= np.percentile(g, 10)]
+            far = dark.max(1) - dark.min(1)
+            red = (far > 25) & (far > .22 * dark.max(1))
+            if red.mean() > .3:                 # not black: the answers in red
+                z = z[g <= np.percentile(g, 20)]
+                far = z.max(1) - z.min(1)
+                c = z[far >= np.percentile(far, 90)].mean(0)
+                near = next((k for k in inks if np.abs(k - c).max() < 40), None)
+                if near is None:
+                    inks.append(near := c)
+                ln["c"] = "#" + "".join(f"{int(v):02x}" for v in near)       # one ink, one colour
     return {"say": lines} if lines else {}
 
 
@@ -187,7 +545,7 @@ def whole(seen: dict) -> dict:
     X0, Y0, X1, Y1 = X0 - m, Y0 - m, X1 + m, Y1 + m
     k = (842.0 if X1 - X0 > 1.15 * (Y1 - Y0) else 595.0) / (X1 - X0)
     odd = dictionary()
-    items = [{"type": "image", **_say(told(seen.get("heard") or [], b, odd)), "x": round((b[0] - X0) * k, 2), "y": round((b[1] - Y0) * k, 2), "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "src": white(page.crop(b)), "kept": 1, "id": n + 1} for n, b in enumerate(got)]
+    items = [{"type": "image", **_say(told(seen.get("heard") or [], b, odd), page.crop(b)), "x": round((b[0] - X0) * k, 2), "y": round((b[1] - Y0) * k, 2), "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "src": white(page.crop(b)), "kept": 1, "id": n + 1} for n, b in enumerate(got)]
     return {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": [], "checks": [], "page": 1, "kept": "arabic", "view": [int(v) for v in (X0, Y0, X1, Y1)]}
 
 
