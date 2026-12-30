@@ -713,7 +713,7 @@ def _parts(out: Path, papers: list, name: str, empty, db) -> dict:
 
 def write_facts(out: Path, papers: list, entries: dict, spare, db) -> dict:
     """Dates, amounts, places and the rest, kept beside each file and gathered for the pages."""
-    from . import forms
+    from . import forms, people
     of, have = {}, {Path(f).name for f in entries.values()} | {Path(x["file"]).name for x in spare}
     kept, new = db.recall("facts"), {}
     for m in papers:
@@ -726,6 +726,8 @@ def write_facts(out: Path, papers: list, entries: dict, spare, db) -> dict:
             if not good(got):
                 text = read_json(folder / "text.json", [])
                 got = {"v": facts.FACTS, "k": m["kind"], **facts.look(m, text, _raw(out, m)), "agenda": agenda.short(m, text, paper_file(out, m["id"]) if m["what"] != "Picture" else None)}
+                if n := people.cover(out, m, text):       # a cover that names people
+                    got["cover"] = n
                 src = original_of(out, m, entries) if m["kind"] == "Data" and not m.get("private") else None
                 got["pop"] = facts.pop(src, m["what"]) if src else []
                 if not m.get("private") and m["kind"] in ("Administrative", "Document", "Email", "Exercises and exams") and len(m["pages"]) <= 12 and m["what"] in ("PDF", "Word document") and (src := paper_file(out, m["id"])):

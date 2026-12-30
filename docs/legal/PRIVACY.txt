@@ -15,6 +15,7 @@ Everything is kept in the folder `Papershelf` in your user folder:
 - the library: text, pictures of pages, and details of your files
 - the texts of your writing desk, with their earlier states
 - your notes, highlights, templates, reminders and calendar
+- the names and roles that you confirmed on the covers of theses, reports and CVs. Nothing is kept before your yes, a dedication is never read, and “Forget this person” erases a name
 - what was said with Warqa, the last 80 lines of it and a few lines about what came before. “Forget it” in her panel erases it
 - your own details for forms and letters (such as name and address), if you type them
 - what you chose in the first steps, and whether each key worked the last time it was tried

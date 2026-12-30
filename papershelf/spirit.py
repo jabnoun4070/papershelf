@@ -578,6 +578,10 @@ def _respond(sp, out, ask, text):
             wish = {"act": w["act"], "to": w.get("to", ""), "text": text, "wish": f"{w.get('wish', '')}: {text}"}
     if wish == {"act": "go", "to": "mail"} and re.match(r"(?:please )?(?:check|verify|correct|verifie|corrige|راجع|صحح) (?:my|the|mon|le|l) ?", flat) and talk.draft(out):
         wish = {"act": "check", "text": "", "last": True}      # the one that was just written, not the inbox
+    from . import people
+    if not w and (not wish or wish["act"] in ("ask", "find", "go")) and (who := people.asked(out, text, flat)):
+        yield from people.answer(who, T)        # from the covers that the reader confirmed: no mind is needed, and nothing is guessed
+        return
     steps = [wish] if wish else []
     past, planned = talk.recent(out), False
     several = wish and re.search(r"\b(?:and|then|et|puis|ثم)\b (?:then |ensuite |after that )?(?:make|turn|convert|send|write|translate|save|put|email|mail|remind|summari[sz]e|fais|transforme|convertis|envoie|ecris|traduis|enregistre|mets|rappelle|resume|حول|اكتب|ترجم|ارسل|ذكرني)", flat) and wish["act"] not in ("email", "remind", "mark", "fix", "check")

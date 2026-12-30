@@ -182,6 +182,10 @@ def brief(out, on_disk=False) -> dict:
         rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": ("Today" if n == 0 else "Tomorrow" if n == 1 else f"In {n} days") + (f", {e['time']}" if e.get("time") else "") + f": {e['say'][:90]}", "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
     for x in agenda.waiting(out, c["facts"], {p["id"]: p for p in c["papers"]})[:2]:
         rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": agenda.told(x)[0], "why": agenda.told(x)[1], "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
+    from . import people
+    covers = people.waiting(out, {p["id"]: p for p in c["papers"]}, c["facts"])
+    if covers:
+        rows.append({"key": f"covers-{covers[0]}-{len(covers) // 5}", "kind": "news", "icon": "people", "say": "A cover in your library names people." if len(covers) == 1 else f"{len(covers)} covers in your library name people.", "why": "Author, supervisor, jury: I read them, and you say what is right.", "act": ["Look at the names", f"paper/{covers[0]}" if len(covers) == 1 else "people"]})
     rows += _mail(out) + careful.news(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
