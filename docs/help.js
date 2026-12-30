@@ -36,6 +36,7 @@ const ALL = [
     ["Read my mail here", "Mail, Accounts. It is only read, never sent or deleted.", "mail/accounts", 1]]],
   ["Research and code", [
     ["Find papers, or all papers of a person", "Research asks several open sources at once.", "research", 1],
+    ["See who wrote, supervised or examined a thesis", "Inside them, then People. The names come from the covers, and you confirm them.", "people", 1],
     ["Check whether my references are real", "Research, Check references.", "research/check", 1],
     ["Run a notebook or a script", "Code. Unknown code runs in a closed room.", "code", 1]]],
   ["The app itself", [

@@ -1,5 +1,18 @@
 # What changed
 
+## 2.14.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.14.0-parts1.zip`.
+
+**Who wrote it, who supervised it, who was in the jury**
+- **The names on a cover, with their roles.** A thesis, a report, an evaluation or a CV, in French, English or Arabic, as a PDF or a photo of its first page. The page of the document has a card, “Who is on the cover”: author, supervisor, co-supervisor, president, reviewer, examiner. Photos need the eyes.
+- **Nothing is kept before you say yes.** Correct a name, change a role, leave a line out, or press “None of them”.
+- **One person, several spellings.** When a name looks like one that you know, you are asked whether it is the same person. Nobody is joined by guessing.
+- **The title and the author of the document** are corrected at the same time, if you want: many PDFs carry the title of the template they were written in.
+- **People,** under “Inside them”: everybody that you confirmed, what they wrote, supervised or examined, and the covers that still wait for you.
+- **Ask Warqa:** “Who supervised …?”, “Who was in the jury of …?”, “What did … supervise?”. She answers only from what you confirmed, and shows the pages. No mind is needed.
+- **What is left alone:** a dedication and a page of thanks are never read, since they name a family. Of a CV only the name is kept, no number, address or birth date. Private files are skipped. Everything stays on this computer, and “Forget this person” erases a name.
+
 ## 2.13.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.13.1-parts1.zip`.

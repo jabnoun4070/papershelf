@@ -8,7 +8,7 @@ from pathlib import Path
 
 from .metadata import fold
 
-FACTS = 13                                      # raise it to have every file looked at again
+FACTS = 14                                      # raise it to have every file looked at again
 MONTHS = {m: i for i, names in enumerate((("january", "janvier", "jan", "janv"), ("february", "fevrier", "feb", "fevr", "fev"), ("march", "mars", "mar"), ("april", "avril", "apr", "avr"),
           ("may", "mai"), ("june", "juin", "jun"), ("july", "juillet", "jul", "juil"), ("august", "aout", "aug"), ("september", "septembre", "sep", "sept"), ("october", "octobre", "oct"),
           ("november", "novembre", "nov"), ("december", "decembre", "dec")), 1) for m in names}
