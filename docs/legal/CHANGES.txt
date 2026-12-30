@@ -1,5 +1,31 @@
 # What changed
 
+## 2.20.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.0-parts1.zip`.
+
+**Nobody disappears during an update**
+- When a new version reads all files and mails again, People keeps showing what was known until each file had its turn. In 2.19 the list was almost empty for some minutes.
+- After an update, a page that was still open loads itself again, so that no old page works with a new program.
+
+**Students and classes**
+- A list of a class, with its group, names and marks, fills **Places and posts** under Studies, class by class. Students who sent their exam by mail join it, also when they write their name another way.
+- **Mail, Handed in** shows each class: how many sent it, who sent it and has no mark, who has a mark but no mail, and who has neither.
+- A table or a picture of the teaching load says who teaches what in that semester.
+
+**Days that stand in a mail**
+- A mail with dates, a place and hours goes to the calendar. When a newer mail changes the hours or the room of days that are already there, they change too: Warqa says so, the date shows what stood there before, and **Take the change back** undoes it.
+- An invitation whose days are in the calendar already is not asked about again when it comes in a second file.
+
+**Relations that fit the window**
+- The map is as high as the window. Several reasons of one kind are one box, for example “Theses and reports 2”. People come in groups with **Before** and **Next**, the closest first.
+- Point at a person or a box: under the map stands why they are linked.
+
+**Warqa**
+- Ask what stands in your mails: “What does the last mail of … say about the hours?”, “What did … write about the budget?” She answers from the mail and shows it. Without a mind she shows the lines that answer.
+- What she told you in a small window stays with her. Press her, and the last notice stands there, with those before it. A small light on her says that you have not looked yet.
+- “Who is the director of …?” names the director of the house, not the one of a department.
+
 ## 2.19.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.19.0-parts1.zip`.

@@ -1110,6 +1110,7 @@ class Post:
         except Exception as e:
             print(f"The mail accounts could not be looked at: {type(e).__name__}", flush=True)
         self.wake.wait(12)
+        self.dates()
         self.signatures()                       # also when no account can be reached today
         while not self.end.is_set():
             try:
@@ -1166,9 +1167,17 @@ class Post:
             from . import handed
             handed.sorted_(self.out)
         self.take()
+        self.dates()
         self.signatures()
         if not first:
             self.news(new)
+
+    def dates(self):
+        from . import appoint
+        try:
+            appoint.look(self.out)
+        except Exception as e:                  # the calendar must never stop the mail
+            print(f"The days of the mails could not be read: {type(e).__name__}", flush=True)
 
     def signatures(self):
         from . import folk

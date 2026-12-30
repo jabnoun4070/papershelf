@@ -13,6 +13,7 @@ import re
 import secrets
 import threading
 import time
+from collections import Counter
 from pathlib import Path
 
 from . import bonds, terms, vault
@@ -154,7 +155,7 @@ def _join(d: dict, a: dict, b: dict) -> None:
     for k in ("mail", "tel", "hid", "at"):
         a[k] = list(dict.fromkeys([*a.get(k, []), *b.get(k, [])]))[:20]
     a["own"] = {**b.get("own", {}), **a.get("own", {})}
-    for s in d["src"].values():
+    for s in [*d["src"].values(), *(d.get("was") or {}).values()]:
         for r in s["rows"]:
             if r.get("w") == b["id"]:
                 r["w"] = a["id"]
@@ -163,11 +164,25 @@ def _join(d: dict, a: dict, b: dict) -> None:
 
 def _again(d: dict) -> None:
     if d.get("v") not in (None, C.READ):        # it reads better now: everything once more, for the same people
+        d["was"] = {**d.get("was", {}), **d["src"]}      # it is shown until its turn has come, so that nobody is missing meanwhile
         d["src"], d["mail"], d["file"], d["dead"] = {}, {}, {}, {}
         for p in d["who"]:
             p.pop("at", None)
             if not p.get("own") and not p.get("gone"):      # a name that is not read any more shall not stay for ever
                 p["mail"], p["tel"] = [], []
+
+
+def _left(d: dict, mail=True) -> dict:
+    """What was known before and was not read again yet."""
+    last = int(d["mail"].get("last") or 0)
+    return {k: s for k, s in (d.get("was") or {}).items() if (k[1:] not in d["file"] if k[0] == "f" else k[0] == "m" and mail and int(k[1:]) > last)}
+
+
+def _done(out, d: dict, papers: dict) -> None:
+    """Forgets the old reading when everything had its turn."""
+    from . import post
+    if d.get("was") and not any(k[0] == "m" or k[1:] in papers for k in _left(d, post.any_(out))):
+        d.pop("was")
 
 
 def _class(m: dict, sent) -> str:
@@ -285,8 +300,51 @@ def _some(out, stop) -> int:
         if n:
             d["mail"]["last"] = last
             scripts(d)
-            _save(out, d)
+        if n or d.get("was"):
+            had = bool(d.get("was"))
+            _done(out, d, _papers(out))
+            if n or had != bool(d.get("was")):
+                _save(out, d)
+    if not n:
+        students(out)
     return n
+
+
+def students(out) -> None:
+    """Those who handed in an exam by mail, with their class when a list of it is here."""
+    from . import classes, handed
+    groups = handed.groups(out)
+    lists = [r for l in classes.lists(out).values() for r in l] if groups else []
+    want: dict = {}
+    mine = next((r["org"] for s in load(out)["src"].values() for r in s["rows"] if r.get("org") and r.get("name") and alike(r["name"], _me(out)) == 2), "") if groups else ""
+    for g in groups:
+        td = g["tags"].get("td") or g["tags"].get("gr")
+        near = [r for r in lists if not td or re.search(rf"\b(?:td|gr?|groupe) ?0?{td}\b", _flat(r["post"]))]
+        for p in g["who"]:
+            r = classes.find(p["name"], near)
+            want[f"h{g['key']}-{p['mail']}"] = ({"at": p["at"], "t": g["title"]}, {"name": r["name"] if r else p["name"], "mails": p["all"], "post": r["post"] if r else "Étudiant" + (f", TD{td}" if td else ""), **({"org": o} if (o := (r or (near[0] if td and near else {})).get("org") or mine) else {}), "p": 1, "hand": 1}, p["name"])
+    sign = json.dumps([[k, v[1]] for k, v in want.items()], sort_keys=True, ensure_ascii=False)
+    with LOCK:
+        d = load(out)
+        if d.get("hand") == (sign := str(hash_(sign))):
+            return
+        d["src"] = {k: s for k, s in d["src"].items() if k[0] != "h"}
+        for sid, (about, row, sender) in want.items():
+            ix = Index(d)
+            other = {id(p): p for m in row["mails"] if (p := ix.mail.get(m))}      # the same student under the name of the mails
+            enter(d, ix, sid, about, [row])
+            me = next((p for p in d["who"] if p["id"] == d["src"][sid]["rows"][0]["w"]), None)
+            twin = next((p for p in ix.key.get(_key(row["name"]), []) if p is not me and [p["id"], _flat(sender)] not in d["apart"]), None)
+            for p in [*other.values(), *([twin] if twin else [])]:
+                if me and p is not me and p in d["who"] and not p.get("own"):
+                    _join(d, me, p)
+        d["hand"] = sign
+        _save(out, d)
+
+
+def hash_(t: str) -> str:
+    import hashlib
+    return hashlib.sha256(t.encode()).hexdigest()[:16]
 
 
 def once_more(out, ids: list[int]) -> None:
@@ -308,7 +366,9 @@ def once_more(out, ids: list[int]) -> None:
 def forget_account(out, acc: str) -> None:
     with LOCK:
         d = load(out)
-        d["src"] = {k: s for k, s in d["src"].items() if s.get("acc") != acc}
+        for k in ("src", "was"):
+            if k in d:
+                d[k] = {i: s for i, s in d[k].items() if s.get("acc") != acc}
         _save(out, d)
 
 
@@ -352,8 +412,13 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
             pic = "picture" in (p.get("what") or "").lower()
             enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
             d["file"][i] = C.READ
+        for k in [k for k in d.get("was") or {} if k[0] == "f" and k[1:] in got]:
+            d["was"].pop(k)
         scripts(d)
+        _done(out, d, papers)
+        d.pop("hand", None)                     # a new list of a class may name those who sent something
         _save(out, d)
+    students(out)
     return len(got)
 
 
@@ -414,6 +479,15 @@ def french(post: str, she=False) -> str:
 
 def _spelled(rows: dict) -> None:
     """The head of a scan is read with a wrong letter here and there: the house is written as others write it."""
+    far = [r["org"] for l in rows.values() for r, _ in l if r.get("org") and not AR.search(r["org"]) and len(r["org"]) > 9]
+    best, plain = Counter(o for o in far if not o.isascii()), {}
+    for i, l in rows.items():                   # INST SUPERIEUR of a form is the Institut Supérieur of everybody else
+        for n, (r, s) in enumerate(l):
+            if (o := r.get("org") or "") and o.isascii() and len(o) > 24:
+                if o not in plain:
+                    plain[o] = max((x for x in best if same_house(x, o) and len(x) > 24), key=lambda x: (x[0].isupper(), best[x]), default="")
+                if plain[o]:
+                    l[n] = ({**r, "org": plain[o]}, s)
     far = [r["org"] for l in rows.values() for r, _ in l if r.get("org") and not AR.search(r["org"]) and len(r["org"]) > 9]
     clean = {r["org"] for l in rows.values() for r, _ in l if r.get("org") and AR.search(r["org"]) and not r.get("signed")}
     for i, l in rows.items():
@@ -522,6 +596,7 @@ def card(p: dict, rows: list, d: dict, now: float, sent=()) -> dict:
     if (plan := terms.plan(out["does"], terms.at(dt.date.fromtimestamp(now))))["terms"]:
         out["plan"] = plan
     out["title"] = next((r["title"] for r, _ in rows if r.get("title")), "")
+    out["marks"] = [{"t": k, "v": v, "s": s["id"], "p": r.get("p", 1), "b": s["t"]} for r, s in sorted(rows, key=lambda x: -x[1]["at"]) for k, v in (r.get("marks") or {}).items()][:12]
     seen = {}
     for r, s in sorted(rows, key=lambda x: -x[1]["at"]):
         if s["id"] not in seen and not (r.get("cc") and seen):
@@ -757,10 +832,10 @@ def about(out) -> dict:
 def _rows(d: dict, papers: dict, own: set) -> tuple[dict, list, list]:
     """(the rows of each person, the rows of the houses, what stands apart)."""
     rows, houses, apart = {}, [], []
-    for sid, s in d["src"].items():
+    for sid, s in [*_left(d).items(), *d["src"].items()]:
         if sid[0] == "f" and (sid[1:] not in papers or papers[sid[1:]].get("private")):
             continue                            # its file is away
-        b = {"id": sid, "at": s.get("at", 0), "first": s.get("first", s.get("at", 0)), "t": papers[sid[1:]]["title"][:160] if sid[0] == "f" else s.get("t", ""), "n": s.get("n", 1), "cls": s.get("cls", "ok"), "addr": s.get("addr", ""), "why": s.get("why", [])}
+        b = {"id": "m" + sid.rsplit("-", 1)[1] if sid[0] == "h" else sid, "at": s.get("at", 0), "first": s.get("first", s.get("at", 0)), "t": papers[sid[1:]]["title"][:160] if sid[0] == "f" else s.get("t", ""), "n": s.get("n", 1), "cls": s.get("cls", "ok"), "addr": s.get("addr", ""), "why": s.get("why", [])}
         for r in s["rows"]:
             if not isinstance(r, dict):
                 continue
@@ -1064,6 +1139,8 @@ def _clash(who: list, rows: dict, out) -> list:
     for c in who:
         l = [(day, t, e, say, s["id"], r.get("p", 1)) for r, s in rows.get(c["id"], []) for day, t, e, say in r.get("days", []) if day >= today and t]
         if c.get("me"):
+            cal = {(e["from"], "f" + e["book"]) for e in agenda.load(out)["events"] if e.get("book")}      # the calendar knows the hours better: a mail may have changed them
+            l = [x for x in l if (x[0], x[4]) not in cal]
             l += [(e["from"], e["time"], e.get("end") or "", e["say"], "calendar", 1) for e in agenda.load(out)["events"] if e.get("time") and e["from"] >= today and e.get("to", e["from"]) == e["from"]]
         l.sort(key=lambda x: (x[0], x[1]))
         for i, a in enumerate(l):
@@ -1133,7 +1210,7 @@ def ties(out, i: str) -> dict:
     papers = _papers(out)
     for sid, s in d["src"].items():
         l = [r["w"] for r in s["rows"] if r.get("w")]
-        if i not in l or len(set(l)) < 2 or sid[0] == "f" and (sid[1:] not in papers or sid[1:] in works and any(x == i for x, _ in works[sid[1:]]["l"])):
+        if sid[0] == "h" or i not in l or len(set(l)) < 2 or sid[0] == "f" and (sid[1:] not in papers or sid[1:] in works and any(x == i for x, _ in works[sid[1:]]["l"])):
             continue
         if len(set(l)) > 60:                    # a list of the whole house: nearer are those who share the same line
             mine = {_flat(re.sub(r"\s*\(.*?\)$", "", t)) for r in s["rows"] if r.get("w") == i and not r.get("asked") for t in r.get("does", [])}

@@ -18,8 +18,8 @@ PAPERS = ("Research paper",)
 
 
 def _load(out) -> dict:
-    d = vault.shaped(vault.load(Path(out) / "aide.json", {}), used=dict, away=dict, shown=dict, said=dict, set=dict)
-    return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "said": d.get("said") or {}, "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
+    d = vault.shaped(vault.load(Path(out) / "aide.json", {}), used=dict, away=dict, shown=dict, said=dict, notes=list, set=dict)
+    return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "said": d.get("said") or {}, "notes": [n for n in d.get("notes") or [] if isinstance(n, dict)], "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
 
 
 def _save(out, d) -> None:
@@ -47,7 +47,7 @@ def away(out, key: str, days: int) -> None:
         _save(out, d)
 
 
-def said(out, key: str) -> None:
+def said(out, key: str, row=None) -> None:
     """She has shown this in a bubble. It is counted here, so that another window does not say it again."""
     with LOCK:
         d = _load(out)
@@ -57,6 +57,9 @@ def said(out, key: str) -> None:
         if m := re.fullmatch(r"mail-(\d+)", key):      # everything up to this mail was announced
             d["shown"]["mail"] = max(int(m[1]), d["shown"].get("mail") or 0)
         d["said"] = dict(list(d["said"].items())[-400:])
+        if row and isinstance(row.get("say"), str):      # kept, so that she can show it again when she is pressed
+            act = [str(x)[:200] for x in (row.get("act") or [])[:2]]
+            d["notes"] = [{"key": str(key)[:90], "at": int(time.time()), "say": row["say"][:240], "why": str(row.get("why") or "")[:240], "icon": str(row.get("icon") or "")[:20], "kind": str(row.get("kind") or "")[:12], "act": act if len(act) == 2 else []}, *[n for n in d["notes"] if n.get("key") != key]][:12]
         _save(out, d)
 
 
@@ -205,6 +208,8 @@ def brief(out, on_disk=False) -> dict:
     covers = people.waiting(out, {p["id"]: p for p in c["papers"]}, c["facts"])
     if covers:
         rows.append({"key": f"covers-{covers[0]}-{len(covers) // 5}", "kind": "news", "icon": "people", "say": "A cover in your library names people." if len(covers) == 1 else f"{len(covers)} covers in your library name people.", "why": "Author, supervisor, jury: I read them, and you say what is right.", "act": ["Look at the names", f"paper/{covers[0]}" if len(covers) == 1 else "people"]})
+    from . import appoint
+    rows += appoint.news(out)
     rows += _mail(out) + careful.news(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
@@ -238,7 +243,7 @@ def brief(out, on_disk=False) -> dict:
                 _save(out, e)
         rows.append(first)
     kinds = [f"{n} {k}" for k, n in c["kinds"].most_common(4)]
-    return {"rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+    return {"notes": d["notes"], "rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
 
 
 def _quote(t):

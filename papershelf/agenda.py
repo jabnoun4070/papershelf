@@ -362,7 +362,7 @@ def of(events: list[dict], name: str) -> list[int]:
 # ---------- the calendar of the reader ----------
 def load(out) -> dict:
     d = vault.shaped(vault.load(Path(out) / "calendar.json", {}), events=list, said=dict)
-    return {"events": [e for e in d.get("events", []) if isinstance(e, dict) and e.get("from")], "said": d.get("said", {})}
+    return {**{k: d[k] for k in ("mail", "told", "no") if k in d}, "events": [e for e in d.get("events", []) if isinstance(e, dict) and e.get("from")], "said": d.get("said", {})}
 
 
 def _save(out, d) -> None:
@@ -376,11 +376,12 @@ def _clean(e: dict) -> dict:
         raise ValueError("Write what it is, and on which day.")
     b = b if b and b >= a else a
     t = lambda v: v if re.fullmatch(r"(?:[01]\d|2[0-3]):[0-5]\d", str(v or "")) else ""
-    more = {k: " ".join(str(e[k]).split())[:120] for k in ("who", "where", "nature", "group", "set") if e.get(k)}
+    more = {k: " ".join(str(e[k]).split())[:120] for k in ("who", "where", "nature", "group", "set", "also") if e.get(k)}
     if re.fullmatch(r"[0-9a-f]{12}", str(e.get("book") or "")):
         more["book"] = e["book"]
     if e.get("page"):
         more["page"] = int(e["page"])
+    more |= {k: int(e[k]) for k in ("mail", "heard") if isinstance(e.get(k), int)}
     return {"say": say, "from": a, "to": b, "time": t(e.get("time")), "end": t(e.get("end")) if t(e.get("time")) else "", **more}
 
 
@@ -419,7 +420,7 @@ def change(out, i: str, e: dict) -> None:
         d = load(out)
         if not any(x["id"] == i for x in d["events"]):
             raise ValueError("This date is no longer in the calendar.")
-        d["events"] = [{"id": i, **{k: v for k, v in x.items() if k in ("book", "page", "set", "group", "who", "nature")}, **e} if x["id"] == i else x for x in d["events"]]
+        d["events"] = [{"id": i, **{k: v for k, v in x.items() if k in ("book", "page", "set", "group", "who", "nature", "mail", "heard", "also")}, **e} if x["id"] == i else x for x in d["events"]]
         _save(out, d)
 
 
@@ -428,6 +429,9 @@ def drop(out, ids=(), book="") -> list[dict]:
     with LOCK:
         d = load(out)
         gone = [e for e in d["events"] if e["id"] in ids or book and e.get("book") == book]
+        if any(e.get("mail") and not e.get("book") for e in gone):      # taken out by the reader: the reminder of next week does not bring it back
+            from .appoint import _words
+            d["no"] = [*d.get("no", []), *(f"{e['from']}|{' '.join(sorted(_words(re.sub(r'^[^:]{3,30}: ', '', e['say']))))}" for e in gone if e.get("mail"))][-300:]
         d["events"] = [e for e in d["events"] if e not in gone]
         _save(out, d)
     return gone
@@ -497,6 +501,9 @@ def waiting(out, facts: dict, papers: dict) -> list[dict]:
             if l := r.pop("to_whom", None):
                 own = next((x for x in l if same(name, x[0])), None) or (l[0] if len({x[0] for x in l}) == 1 else None)
                 r["letter"] = {"page": own[1], "n": own[2], "from": own[3], "about": own[5], "you": same(name, own[0])} if own else {"others": len({x[1] for x in l}), "named": bool(name)}
+        words = lambda t: {w for w in re.findall(r"[^\W\d_]{5,}", fold(t))}
+        have = [(e["from"], words(f"{e['say']} {e.get('set', '')} {e.get('also', '')}"), e.get("set") or e.get("book")) for e in d["events"]]
+        rows = [r for r in rows if not ((l := r.get("letter")) and l.get("from") and any(day == l["from"] and len(w & words(l["about"])) > 1 and sum(s == s2 for _, _, s2 in have) >= l["n"] for day, w, s in have))]      # the same invitation in another file: its days stand there already
     return sorted(rows, key=lambda r: str(r["added"]), reverse=True)
 
 
@@ -512,7 +519,7 @@ def told(w: dict) -> tuple[str, str]:
     return (f"An invitation for you: “{l['about'][:100]}”." if l["you"] else f"An invitation: “{l['about'][:100]}”."), f"{l['n']} dates, the first on {when}, page {l['page']}. Shall I mark them?" if l["n"] > 1 else f"On {when}, page {l['page']}. Shall I mark it?"
 
 
-SAME = [{"exam", "exams", "examen", "examens", "test", "tests", "devoir", "epreuve", "epreuves", "امتحان", "امتحانات", "اختبار", "فرض", "فروض"}, {"holiday", "holidays", "vacation", "break", "vacances", "conge", "عطله"}, {"winter", "hiver", "الشتاء"},
+SAME = [{"training", "formation", "formations", "workshop", "workshops", "atelier", "ateliers", "seminaire", "seminaires", "seminar", "تكوين", "ورشه", "ورشات"}, {"exam", "exams", "examen", "examens", "test", "tests", "devoir", "epreuve", "epreuves", "امتحان", "امتحانات", "اختبار", "فرض", "فروض"}, {"holiday", "holidays", "vacation", "break", "vacances", "conge", "عطله"}, {"winter", "hiver", "الشتاء"},
         {"class", "classes", "course", "courses", "cours", "lesson", "lessons", "دروس", "الدروس"}, {"meeting", "reunion", "اجتماع"}, {"defense", "defence", "soutenance", "soutenances", "مناقشه"}, {"spring", "printemps", "الربيع"}]
 IDLE = set("when is are s was quand est sont a c ce que qu متى متي the a an of in on for my our your next le la les l des du de d mon ma mes nos prochain prochaine prochains في من ال my start starts end begin begins finish commence finit".split())
 
@@ -525,9 +532,9 @@ def find(out, text: str) -> list[dict]:
         return []
     today, rows = dt.date.today().isoformat(), []
     for e in load(out)["events"]:
-        have = cut(" ".join(str(e.get(k, "")) for k in ("say", "nature", "group", "who", "set", "where")))
+        have = cut(" ".join(str(e.get(k, "")) for k in ("say", "also", "nature", "group", "who", "set", "where")))
         hit = sum(any(x in have or len(x) > 4 and any(y.startswith(x) or x.startswith(y) and len(y) > 4 for y in have) for x in s) for s in want)
-        if hit == len(want) or hit >= 2 and hit >= .67 * len(want):
+        if hit == len(want) or hit >= 2 and hit >= .66 * len(want):
             rows.append((-hit, e["to"] < today, e["from"], e.get("time", ""), e))
     return [r[4] for r in sorted(rows, key=lambda r: r[:4])][:12]
 

@@ -78,9 +78,10 @@ const seen = new Set(), KNOWN = {quick: "quick", templates: "templates", reminde
 const mark = () => { const w = KNOWN[(location.hash.slice(2) || "").split(/[/?]/)[0]]; if (live && w && !seen.has(w)) { seen.add(w); ask("api/aide", {do: "used", what: w}).catch(() => {}); } }; addEventListener("hashchange", mark); mark();
 
 /* ---------- a reminder that comes while the window is open ---------- */
-let last = load("papershelf-bell", "");
+/* After an update the pages that are still open belong to the version before: they are loaded again, but never under the hands of somebody who writes. */
+let last = load("papershelf-bell", ""), app = ""; const fresh = v => { if (!v) return; app ||= v; if (v === app) return; const at = document.activeElement; if (at?.matches?.("textarea, input:not([type=checkbox]), [contenteditable=true]") && (at.value || at.textContent) || document.querySelector("dialog[open]") || /^#\/(writing|code|sheet|remake)\/./.test(location.hash)) return; location.reload(); };
 async function bell() {
-  try { const s = await ask("api/state"), r = s.bell?.[0]; if (r && r.id !== last && Date.now() / 1000 - +r.id < 120) { last = r.id; keep("papershelf-bell", r.id); ring(r); } } catch { /* the library is closed */ } setTimeout(bell, document.hidden ? 60000 : 20000);
+  try { const s = await ask("api/state"), r = s.bell?.[0]; fresh(s.app); if (r && r.id !== last && Date.now() / 1000 - +r.id < 120) { last = r.id; keep("papershelf-bell", r.id); ring(r); } } catch { /* the library is closed */ } setTimeout(bell, document.hidden ? 60000 : 20000);
 }
 function ring(r) { const b = h("div", {class: "bellbox", role: "alert"}, Icons.of("bell", 26), h("div", {}, h("b", {dir: "auto"}, r.text), h("div", {class: "cacts"}, h("button", {class: "btn main", onclick: () => { b.remove(); go(r.go); }}, "Look"), h("button", {class: "link", onclick: () => b.remove()}, "Close")))); document.body.append(b); speak(r.text); }
 if (live && !IN) setTimeout(bell, 4000);

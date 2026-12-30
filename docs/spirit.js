@@ -50,7 +50,7 @@ async function open(say, still) {
   box = h("div", {id: "wq", role: "dialog", "aria-label": S.name, onkeydown: e => { if (e.key === "Escape") { e.stopPropagation(); close(); } }}, h("header", {role: "group"}, h("b", {}, S.name, small), h("button", {onclick: e => { Aide.keepVoice({on: !Aide.voice.on}); if (!Aide.voice.on) Aide.hush(); else if (!Aide.speak(T("Yes?"))) sub("no voice installed"); e.currentTarget.replaceChildren(Icons.of(Aide.voice.on ? "voice" : "mute", 18)); }, title: "Her voice", "aria-label": "Her voice on or off"}, Icons.of(Aide.voice.on ? "voice" : "mute", 18)), h("button", {onclick: settings, title: "Her settings: mind, keys, voice"}, "Settings"), h("button", {title: "Begin a new conversation. The old one is forgotten.", onclick: async () => { if (busy) stop?.abort(); await post({do: "clear"}).catch(() => 0); S.spoken = 0; past = []; log.replaceChildren(); greet(); input.focus(); }}, "New"), h("button", {onclick: async () => { await post({do: "sleep"}).catch(() => 0); tuck(true); close(); pose("sleep"); }}, "Sleep"), h("button", {onclick: close}, "Close")), log, h("form", {onsubmit: e => { e.preventDefault(); send(); }}, input, h("button", {}, "Ask")));
   document.body.append(seat(box)); pose("up"); she.setAttribute("aria-label", "Close"); clearTimeout(doze); stay(true); if (busy) pose("think");
   if (first) { if (await again() && !say) down(); else if (!say) greet(); } else { log.scrollTop = spot; if (!log.children.length) greet(); }
-  if (say) return ask(say); if (!still && matchMedia("(hover:hover)").matches) input.focus({preventScroll: true});
+  if (say) return ask(say); notes_(); if (!still && matchMedia("(hover:hover)").matches) input.focus({preventScroll: true});
 }
 function greet() {
   const id = here(), b = id && bookOf(id), can = b ? ["Sum up this book", "Suggest a name for this file"] : ["What do I have to do?", "I do not remember the name of a file", "What can you do?"], more = b ? ["Convert this to Word", "Send this to my phone"] : ["Find my last invoices", "Write a letter of recommendation"];
@@ -157,12 +157,20 @@ function talkTo(text, acts, card) {
 }
 /* Has it to be said now? What is due, once a day; a day that comes near, twice at most; everything else once. */
 const fits_ = r => { const [n, day] = r.said || [0, ""], d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return r.kind === "mail" && r.n === 0 ? false : r.kind === "due" ? day !== today : r.kind === "date" ? n < 2 && day !== today : !n; };
-const say_ = k => { told(k); Aide.ask("api/aide", {do: "said", key: k}).catch(() => {}); };
+const say_ = r => { told(r.key); missed = true; mark_(); const row = r.kind === "mail" && r.n ? {...r, say: r.n === 1 ? `${r.who} wrote: “${r.one}”.` : `${r.n} important messages are new.`, why: r.n === 1 ? "" : r.why, act: [r.act[0], r.go || r.act[1]]} : r; Aide.ask("api/aide", {do: "said", key: r.key, row}).catch(() => {}); };
+/* A small light on her says that something she told was not looked at. */
+let missed = false; const mark_ = () => she.classList.toggle("missed", missed);
+/* What she told in her bubbles stands in the conversation again, the last one first. */
+async function notes_() {
+  let b; try { b = await Aide.ask("api/aide"); } catch { return; } const l = (b.notes || []).filter(n => Date.now() / 1000 - n.at < 7 * 86400), old = log?.querySelector(".wnotes"); old?.remove(); if (!l.length || !box) return;
+  const when = s => (d => [h("span", {}, d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: "numeric"})), ", ", h("span", {}, d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}))])(new Date(s * 1000)), one = n => h("article", {class: "card note1"}, Icons.of(n.icon || "bell", 22), h("div", {}, h("b", {class: "notr", dir: "auto"}, tr(n.say)), n.why && h("p", {class: "notr", dir: "auto"}, tr(n.why)), h("p", {class: "soft"}, when(n.at)), n.act.length === 2 && h("div", {class: "cacts"}, h("button", {class: "btn main", onclick: () => { close(); Aide.go(n.act[1]); }}, n.act[0]))));
+  log.append(h("div", {class: "wnotes"}, h("p", {class: "soft"}, "What I told you"), one(l[0]), l.length > 1 && h("details", {}, h("summary", {}, l.length === 2 ? "1 more before it" : `${l.length - 1} more before it`), l.slice(1).map(one)))); if (missed) { missed = false; mark_(); log.scrollTop = log.scrollHeight; }
+}
 /* Once a day she says the things that matter most. */
 async function wakeUp() {
   if (document.querySelector("dialog[open],#coach") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
   if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } b.rows = b.rows.filter(fits_); if (!b.set.speak || !b.rows.length || box) return;
-  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; say_(c.key); act("stretch", 1600); pose("up");
+  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; say_(c); act("stretch", 1600); pose("up");
   talkTo(hi, [b.rows.length > 1 && [`${b.rows.length - 1} more`, () => open("What do I have to do?")], ["Later", null]].filter(Boolean), Aide.card(c, () => setTimeout(unsay, 200))); Aide.speak(`${tr(hi)} ${tr(c.say)}`);
 }
 /* What she has said already is not said again. */
@@ -174,7 +182,7 @@ async function notice() {
     let b = null; try { b = await Aide.ask("api/aide"); } catch { /* the library is closed */ } const known = told();
     if (b?.set.speak && free_(true)) {
       const reads = !free_(), id = here(), l = b.rows.filter(r => fits_(r) && !known.includes(r.key) && (!reads || r.kind === "cite" && r.book === id)), c = l.find(r => r.kind === "cite" && r.book === id) || l.find(r => ["mail", "due"].includes(r.kind)) || l.find(r => ["cite", "date", "agenda", "news"].includes(r.kind)), gap = Date.now() - spoke;
-      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { spoke = Date.now(); say_(c.key); act("hop", 900); if (c.kind === "mail" && c.n) mailCame(c); else talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200))); if (!(c.kind === "mail" && c.n)) Aide.speak(tr(c.say)); }
+      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { spoke = Date.now(); say_(c); act("hop", 900); if (c.kind === "mail" && c.n) mailCame(c); else talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200))); if (!(c.kind === "mail" && c.n)) Aide.speak(tr(c.say)); }
       else if (!c && life() === "lively" && gap > 50 * 60_000) { spoke = Date.now(); quip(Math.random() < .5 ? "work" : "play"); }
     }
   }

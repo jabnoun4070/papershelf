@@ -153,6 +153,11 @@ def dates(out, back=3, ahead=400) -> list[dict]:
         for d in f.get("dates", []):
             if d[1] == "ends" and low <= d[0] <= high:
                 rows.append({"day": d[0], "book": pid, "title": user.get(pid, {}).get("title") or p["title"], "say": d[4], "own": False, "page": d[2]})
+    from . import agenda
+    words, held = (lambda t: {w for w in re.findall(r"[^\W\d_]{5,}", agenda.fold(t))}), {}
+    for e in agenda.load(out)["events"]:
+        held.setdefault(e["from"], []).append((e.get("book"), words(f"{e['say']} {e.get('set', '')} {e.get('also', '')}")))
+    rows = [r for r in rows if r["own"] or not any(b == r["book"] or len(w & words(r["title"])) > 1 for b, w in held.get(r["day"], []))]      # it stands in the calendar already
     out_ = []
     for r in sorted(rows, key=lambda r: (r["day"], not r["own"])):
         r["key"] = f"{r['book']}:{r['day']}"

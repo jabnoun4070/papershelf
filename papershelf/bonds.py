@@ -139,7 +139,7 @@ def _exam(out, p: dict) -> dict | None:
 
 def rows_of(out, p: dict, was: list) -> list:
     """The rows of one file for the book of people: who wrote it, who supervised it, who sat in the jury."""
-    from . import people, signoff
+    from . import classes, people, signoff
     from .library import read_json
     if p.get("private") or p.get("kind") in ("Code", "Data", "Email", "Magic book", "Archive"):
         return was
@@ -165,6 +165,9 @@ def rows_of(out, p: dict, was: list) -> list:
         new.append(x)
     for x in signoff.read(out, p):              # who signed it, and as what
         new.append({k: x[k] for k in ("name", "title", "post", "unit", "org", "p") if x.get(k)} | {"signed": 1, "on": _when(x.get("day"))})
+    new += classes.of(out, p)                   # a list of a class: students, their class and their marks
+    if p.get("kind") in classes.LOADED:
+        new += classes.loads(out, p, classes.known(out))
     if p.get("kind") == "Research paper":
         new += [{"name": a, "role": "author", "p": 1, "paper": 1} for a in (p.get("authors") or [])[:30] if len(a.split()) > 1 and not any(alike(a, r["name"]) for r in new)]
     out_ = [dict(r) for r in was]

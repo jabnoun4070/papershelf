@@ -592,6 +592,10 @@ def _respond(sp, out, ask, text):
         if who:
             yield from people.answer(who, T)
             return
+        from . import mailask
+        if q := mailask.asked(out, text, flat):      # what stands in the mails
+            yield from mailask.answer(sp, out, q, T, speak)
+            return
     steps = [wish] if wish else []
     past, planned = talk.recent(out), False
     several = wish and re.search(r"\b(?:and|then|et|puis|ثم)\b (?:then |ensuite |after that )?(?:make|turn|convert|send|write|translate|save|put|email|mail|remind|summari[sz]e|fais|transforme|convertis|envoie|ecris|traduis|enregistre|mets|rappelle|resume|حول|اكتب|ترجم|ارسل|ذكرني)", flat) and wish["act"] not in ("email", "remind", "mark", "fix", "check")
@@ -652,6 +656,12 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
     act, body = wish["act"], wish.get("text", "")
     if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
         got = passages(out, room, text, here) if act == "ask" else []
+        from . import agenda
+        if act == "ask" and re.match(r"(?:when|what time|at what|quand|a quelle heure|a quel|what day|متي)\b", _flat(text)) and (days := agenda.find(out, text)):
+            yield {"say": T("From your calendar:", "D’après ton calendrier :", "من تقويمك:"), "days": days}
+            return
+        if act == "ask" and not here and not _near(text, got) and (yield from _mails(sp, out, text, T, speak)):
+            return
         if act == "ask" and not company.theirs(text, here) and not _near(text, got):
             yield {"say": T("Nothing in your files is about this. To talk with you about anything, I need a mind: a free key, or a download that stays on this computer.", "Rien dans tes fichiers n’en parle. Pour discuter de tout avec toi, il me faut un esprit : une clé gratuite, ou un téléchargement qui reste sur cet ordinateur.", "لا شيء في ملفاتك عن هذا. لأتحدث معك في أي موضوع أحتاج إلى عقل: مفتاح مجاني، أو تنزيل يبقى على هذا الحاسوب.")}
         elif act == "ask":
@@ -766,6 +776,8 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
                     yield {"own": True}         # what a mind knows by itself, not what the books say
                 yield from wishes.do(sp, out, room, other[0], text, ctx.get("at", ""), ctx, T, speak) if other[0]["act"] in wishes.MINE else _step(sp, out, room, other[0], text, here, ctx, T, speak)
                 return
+        if not got and not here and (yield from _mails(sp, out, text, T, speak)):
+            return
         if not got and not company.theirs(text, here):
             yield {"act": "thinking"}
             yield from _herself(sp, out, text, T, speak)
@@ -838,6 +850,10 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
             if days:
                 yield {"say": T("The books do not say it, but your calendar does:", "Les livres ne le disent pas, mais ton calendrier oui :", "الكتب لا تذكره، لكن تقويمك يذكره:"), "days": days}
                 return
+            if not here:
+                yield {"over": True, "cited": [], "drop": True}
+                if (yield from _mails(sp, out, text, T, speak)):
+                    return
             if not company.theirs(text, here):  # it was no question for the books: she answers it herself
                 yield {"over": True, "cited": [], "drop": True}
                 yield from _herself(sp, out, text, T, speak)
@@ -851,6 +867,14 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
         if shown.strip() and cited:
             talk.learn(out, k, {"say": shown, "cited": cited})
         yield {"cited": cited}
+
+
+def _mails(sp, out, text, T, speak):
+    """The books do not know it: perhaps a mail does. Only one that holds most of the words is worth showing."""
+    from . import mailask, post
+    if not post.any_(out) or not ASKS.search(_flat(text)) and "?" not in text and "؟" not in text:
+        return False
+    return (yield from mailask.answer(sp, out, {"who": [], "named": "", "text": text}, T, speak, sure=True))
 
 
 def _near(text: str, got: list) -> bool:

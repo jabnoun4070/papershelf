@@ -232,7 +232,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/journal":
             return self._json({"list": self.server.hands.journal()})
         if path == "/api/state":
-            return self._json({**self.watcher.state, "phone": self.server.phones.news, "bell": self.server.bell.fresh[-1:]} if self.watcher else {"version": 0, "busy": False})
+            return self._json({"app": __version__, **self.watcher.state, "phone": self.server.phones.news, "bell": self.server.bell.fresh[-1:]} if self.watcher else {"version": 0, "busy": False})
         if path == "/api/search":
             q = urllib.parse.parse_qs(query).get("q", [""])[0][:300]
             with Index(self.out) as ix:
@@ -1071,7 +1071,7 @@ class Handler(SimpleHTTPRequestHandler):
         if do == "used":
             aide.used(self.out, str(d.get("what")))
         elif do == "said":
-            aide.said(self.out, str(d["key"]))
+            aide.said(self.out, str(d["key"]), d.get("row") if isinstance(d.get("row"), dict) else None)
         elif do == "away":
             aide.away(self.out, str(d["key"]), int(d.get("days") or 0))
         elif do == "set":
@@ -1124,6 +1124,9 @@ class Handler(SimpleHTTPRequestHandler):
                 gone = agenda.drop(self.out, {str(i) for i in d.get("ids") or []}, str(d.get("book") or ""))
             elif do == "back":
                 agenda.back(self.out, [e for e in d.get("events") or [] if isinstance(e, dict)])
+            elif do == "undo":                  # what a mail had changed
+                from . import appoint
+                appoint.back(self.out, str(d.get("id")))
             elif do == "no":
                 agenda.answer(self.out, str(d.get("book"))[:12], "no")
             elif do == "name":
@@ -1487,7 +1490,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json({"work": self.server.study.state})
             elif do == "handed":                # what students sent in, exam by exam
                 from . import handed
-                return self._json({"rows": [{**g, "who": [{**p, "notes": [[*n, handed.told(n)] for n in p["notes"]]} for p in g["who"]]} for g in handed.groups(out)[:30]]})
+                all_ = handed.groups(out)[:30]
+                return self._json({"rolls": handed.rolls(out, all_), "rows": [{**g, "who": [{**p, "notes": [[*n, handed.told(n)] for n in p["notes"]]} for p in g["who"]]} for g in all_]})
             elif do == "gather":
                 if not folder:
                     raise ValueError("Start the library with its folder first.")

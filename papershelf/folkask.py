@@ -212,7 +212,7 @@ def asked(out, text: str, flat: str) -> dict | None:
         for q in c.get("posts", []):
             t = _terms(f"{q['post']} {q['unit']} {q['org'] if not places else ''}")
             if left <= t and not q.get("ask") and (q["post"] or q["unit"]):
-                extra = len(_terms(q["post"]) - left) + (3 if "vice" in _terms(q["post"]) and "vice" not in left else 0)
+                extra = len(_terms(q["post"]) - left) + (3 if "vice" in _terms(q["post"]) and "vice" not in left else 0) + (1.5 if places and q["unit"] and q.get("g") == "lead" and not left & _terms(q["unit"]) else 0)      # the director of a department is not the one of the house
                 if q.get("old"):
                     gone.append((extra, c, q, ""))
                     continue
@@ -231,6 +231,8 @@ def asked(out, text: str, flat: str) -> dict | None:
             return {**told, "way": "chair", "gone": sorted(gone, key=lambda g: -g[2]["last"])[:6], "got": [], "cards": [g[1] for g in gone][:4]}
         return {"field": field, "places": [x], "way": "place"} if x else None
     low = min(g[0] for g in got)
+    if low == 0 and any(g[0] == 0 and g[2] and g[2].get("one") for g in got):
+        got = [g for g in got if g[0] < 1]
     got = [g for g in got if g[0] <= (low + 1 if low < 5 else 5)][:12]
     return {"field": field, "cards": [g[1] for g in got], "does": {g[1]["id"]: g[3] for g in got if g[3]}, "posts": {g[1]["id"]: g[2] for g in got if g[2]}, "way": "post", "out": out}
 

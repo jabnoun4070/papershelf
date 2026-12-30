@@ -112,14 +112,37 @@ def groups(out, days=400) -> list[dict]:
         w = sorted(w + [r for r in rows if r["id"] not in seen and a - 1200 < r["at"] < b + GAP and (r["addr"] in who or r["code"]) and (r["att"] or r["code"])], key=lambda r: r["at"])
         got.append(_group(w))
     marked = _marked(out) if got else []
-    for g in got if marked else ():
+    from . import classes
+    lists = classes.lists(out) if got else {}
+    for g in got:
+        td = g["tags"].get("td") or g["tags"].get("gr")
+        g["class"] = next((k for k in lists if td and re.search(rf"\b(?:td|gr?|groupe) ?0?{td}\b", _flat(k)) and sum(bool(classes.find(p["name"], lists[k])) for p in g["who"]) >= .5 * len(g["who"])), "")
+        for p in g["who"] if g["class"] else ():
+            if (r := classes.find(p["name"], lists[g["class"]])):
+                p["listed"] = r["name"]
+                if r["marks"]:
+                    k = next((k for k in r["marks"] if re.search(r"exam", _flat(k))), next(iter(r["marks"])))
+                    p.update(mark=f"{r['marks'][k]} / 20", book=r["book"])
+    for g in got:
         for p in g["who"]:
-            _mark(p, g["tags"], marked)
+            if "mark" not in p:
+                _mark(p, g["tags"], marked)
         if sum("mark" in p for p in g["who"]) >= .5 * len(g["who"]):      # most have a mark: the others may have been forgotten
             for p in g["who"]:
                 if "mark" not in p:
                     p["notes"].insert(0, ["unmarked", 0])
     return sorted(got, key=lambda g: -g["from"])
+
+
+def rolls(out, got: list) -> list[dict]:
+    """Each class of a list against what came by mail: [{name, n, sent, unmarked, paper (a mark, but no mail), none (neither)}]."""
+    from . import classes
+    lists, l = classes.lists(out), []
+    for k in dict.fromkeys(g["class"] for g in got if g.get("class")):
+        sent = {p["listed"]: p for g in got if g.get("class") == k for p in g["who"] if p.get("listed")}
+        rest = [r for r in lists[k] if r["name"] not in sent]
+        l.append({"name": k, "n": len(lists[k]), "sent": len(sent), "unmarked": [n for n, p in sent.items() if "mark" not in p], "paper": [r["name"] for r in rest if r["marks"]], "none": [r["name"] for r in rest if not r["marks"]]})
+    return l
 
 
 def _group(rows: list) -> dict:
@@ -158,7 +181,7 @@ def _group(rows: list) -> dict:
             notes.append(["other", ", ".join(odd)])
         if any(f["size"] < 700 and not f["name"].lower().endswith((".jpg", ".jpeg", ".png")) for f in files):
             notes.append(["small", min(f["size"] for f in files)])
-        out.append({"name": p["name"], "addr": p["addr"][0], "at": p["mails"][-1]["at"], "first": p["mails"][0]["at"], "mail": last["id"], "mails": [m["id"] for m in p["mails"]], "files": files, "notes": notes})
+        out.append({"name": p["name"], "addr": p["addr"][0], "all": p["addr"], "at": p["mails"][-1]["at"], "first": p["mails"][0]["at"], "mail": last["id"], "mails": [m["id"] for m in p["mails"]], "files": files, "notes": notes})
     out.sort(key=lambda p: _flat(p["name"]))
     return {"key": f"{rows[0]['acc']}-{rows[0]['id']}", "title": title, "tags": tags, "from": a, "to": b, "day": dt.date.fromtimestamp(a).isoformat(), "who": out, "n": sum(len(p["files"]) for p in out), "here": sum(f["state"] == "here" for p in out for f in p["files"])}
 
