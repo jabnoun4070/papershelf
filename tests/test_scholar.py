@@ -97,7 +97,7 @@ def test_a_number_of_another_work(out, world):
 
 
 def test_no_answer_is_never_a_verdict(out, world):
-    world["away"] = {"api.crossref.org", "export.arxiv.org", "api.openalex.org"}
+    world["away"] = {"api.crossref.org", "export.arxiv.org", "dblp.org", "api.openalex.org"}
     for line in ("A. Fern. Tidal lamps for small harbours. 2021. doi:10.1234/jh.1", "A. Fern. Tidal lamps for small harbours. Journal, 2021."):
         assert scholar.check(out, scholar.read_list(line)[0], {}) == {"state": "away"}
 

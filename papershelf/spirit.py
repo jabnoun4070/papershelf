@@ -398,6 +398,10 @@ def understand(text: str) -> dict | None:
     from . import aide, manual
     text = SLIPS[0].sub("remind", SLIPS[1].sub("rappelle", SLIPS[2].sub("tomorrow", text)))
     text = re.sub(r"^(?=(?:un peu )?plus (?:courte?|longue?|formel(?:le)?|polie?|claire?|simple)\W*$)", "rends le ", re.sub(r"^(?=(?:a bit |much )?(?:shorter|longer|simpler|clearer|(?:more )(?:formal|polite))\W*$)", "make it ", text, flags=re.I), flags=re.I)
+    from . import company
+    todo = company.understand(text, _flat(text))
+    if todo:
+        return todo
     if card := manual.find(text):
         return {"act": "how", "card": card}
     todo = aide.understand(text, _flat(text), "")
@@ -536,6 +540,13 @@ def respond(sp: Spirit, out: Path, ask: dict):
             said += e.get("say") or ""
             if e.get("from") or e.get("books") or e.get("days"):
                 flags["books"] = True
+            if e.get("from") and not e.get("drop"):      # the pages stay with the answer, so that it can be opened again later
+                flags["see"] = [[f["id"], str(f["title"])[:80], f["page"]] for f in e["from"][:6]]
+            if e.get("drop"):
+                flags.pop("see", None)
+                flags.pop("books", None)
+            elif e.get("cited"):
+                flags["cited"] = e["cited"]
             if e.get("draft"):
                 flags["draft"] = e["draft"]["id"]
                 said += "\n" + e["draft"]["text"][:900]
@@ -604,7 +615,7 @@ def _flow(*a, **k):
 
 
 def _step(sp, out, room, wish, text, here, ctx, T, speak):
-    from . import talk, wishes
+    from . import company, talk, wishes
     from .spells import total
     minded = bool(sp.choice())
     if wish["act"] == "ask" and wish.get("text"):
@@ -626,15 +637,22 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
             wish = {"act": "have" if re.match(r"(?:do i have|have i got|ai je|is there)", _flat(text)) else "ask", "text": wish["what"] if re.match(r"(?:do i have|have i got|ai je|is there)", _flat(text)) else text}
     act, body = wish["act"], wish.get("text", "")
     if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
-        if act == "ask":
+        got = passages(out, room, text, here) if act == "ask" else []
+        if act == "ask" and not company.theirs(text, here) and not _near(text, got):
+            yield {"say": T("Nothing in your files is about this. To talk with you about anything, I need a mind: a free key, or a download that stays on this computer.", "Rien dans tes fichiers n’en parle. Pour discuter de tout avec toi, il me faut un esprit : une clé gratuite, ou un téléchargement qui reste sur cet ordinateur.", "لا شيء في ملفاتك عن هذا. لأتحدث معك في أي موضوع أحتاج إلى عقل: مفتاح مجاني، أو تنزيل يبقى على هذا الحاسوب.")}
+        elif act == "ask":
             yield {"say": T("I can only point to the pages while I have no mind of my own. Look here:", "Sans esprit à moi, je peux seulement montrer les pages. Regarde ici :")}
-            yield {"from": passages(out, room, text, here)}
+            yield {"from": got}
         else:
             yield {"say": T("For that I need a mind. It is a download that stays on this computer.", "Pour cela il me faut un esprit : un téléchargement qui reste sur cet ordinateur.")}
         yield {"mind": True}
         return
     if act == "hello":
-        yield {"say": T("Hello! What shall we look for?", "Bonjour ! Que cherchons-nous ?", "مرحبا! عمّ نبحث؟")}
+        yield {"say": company.hello(T)}
+    elif act == "me":
+        yield {"say": company.me(sp, wish["about"], T)}
+    elif act == "mails":
+        yield from company.mails(sp, out, wish, T, speak)
     elif act == "how":
         from . import manual
         yield {"how": manual.told(wish["card"], T("en", "fr", "ar"))}
@@ -719,8 +737,7 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
         yield {"from": [{"id": pid, "title": m["title"], "page": 1, "text": ""}]}
     elif act == "talk":
         yield {"act": "thinking"}
-        for w in _flow(sp, [{"role": "system", "content": ME.format(name=sp.about()["name"]) + f"Answer in {speak} in one or two sentences. You can find books, answer from them, sum them up, correct spelling, translate, make shelves. You know nothing about the world outside the library."}, *talk.past(out, False), {"role": "user", "content": text}], 160, heat=.5, need="light", books=False):
-            yield {"over": True} if w is None else {"say": w}
+        yield from _herself(sp, out, text, T, speak)
     else:
         got = passages(out, room, text, here) or passages(out, room, text)
         if not got and (sp.choice() or {}).get("how") == "key" and not ctx.get("planned"):       # perhaps it was no question for the books at all
@@ -735,6 +752,10 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
                     yield {"own": True}         # what a mind knows by itself, not what the books say
                 yield from wishes.do(sp, out, room, other[0], text, ctx.get("at", ""), ctx, T, speak) if other[0]["act"] in wishes.MINE else _step(sp, out, room, other[0], text, here, ctx, T, speak)
                 return
+        if not got and not company.theirs(text, here):
+            yield {"act": "thinking"}
+            yield from _herself(sp, out, text, T, speak)
+            return
         if not got:
             yield {"say": T("I found nothing about this in your books, so I will not guess.", "Je n’ai rien trouvé là-dessus dans tes livres, et je ne veux pas inventer.", "لم أجد شيئا عن هذا في كتبك، ولا أريد أن أخمّن.")}
             return
@@ -803,7 +824,11 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
             if days:
                 yield {"say": T("The books do not say it, but your calendar does:", "Les livres ne le disent pas, mais ton calendrier oui :", "الكتب لا تذكره، لكن تقويمك يذكره:"), "days": days}
                 return
-            yield {"say": T("These pages come close, but the answer is not in them.", "Ces pages s’en approchent, mais la réponse n’y est pas.")}
+            if not company.theirs(text, here):  # it was no question for the books: she answers it herself
+                yield {"over": True, "cited": [], "drop": True}
+                yield from _herself(sp, out, text, T, speak)
+                return
+            yield {"say": T("I looked in your files, and the answer is not in them. These pages come closest.", "J’ai cherché dans tes fichiers, et la réponse n’y est pas. Ces pages s’en approchent le plus.", "بحثت في ملفاتك، والجواب ليس فيها. هذه أقرب الصفحات.")}
         elif not re.search(r"\[\d\]", said) or lang(said) in {lang(g["text"]) for g in got} and not supported(said, got):
             yield {"unsure": True}
         elif re.search(r"^(?:when|quand)\b|what date|quelle date|متى|موعد", _flat(text)) and not re.search(r"\d{4}|\d{1,2}[/.\-:h]\d|(?:january|february|march|april|may|june|july|august|september|october|november|december|janvier|fevrier|mars|avril|mai|juin|juillet|aout|septembre|octobre|novembre|decembre|monday|tuesday|wednesday|thursday|friday|saturday|sunday|lundi|mardi|mercredi|jeudi|vendredi|samedi|dimanche)", fold(said)):
@@ -812,6 +837,27 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
         if shown.strip() and cited:
             talk.learn(out, k, {"say": shown, "cited": cited})
         yield {"cited": cited}
+
+
+def _near(text: str, got: list) -> bool:
+    """Do these pages speak of what was asked? Its longest words must stand in them, at least by their beginnings."""
+    ws = sorted({w for w in re.findall(r"\w{4,}", keys(text) or "")}, key=len, reverse=True)[:3]
+    all_ = _flat(" ".join(f"{g['title']} {g['text']}" for g in got))
+    return bool(got) and (not ws or sum(_flat(w)[:5] in all_ for w in ws) >= (len(ws) + 1) // 2)
+
+
+def _herself(sp, out, text, T, speak):
+    """Her own words, not those of the books; it is said when it was a question."""
+    from . import company
+    try:
+        for w in company.free(sp, out, text, speak, sp.settings().get("name") or "Warqa", AGAIN):
+            yield {"over": True} if w is None else {"say": w}
+    except ValueError as e:                     # full or silent
+        yield {"over": True}
+        yield {"say": T("My minds are full or silent now. Ask me again in a moment.", "Mes esprits sont pleins ou muets pour l’instant. Redemande-moi dans un moment.", "عقولي ممتلئة أو صامتة الآن. اسألني بعد قليل."), "note": str(e)}
+        return
+    if ASKS.search(_flat(text)):
+        yield {"own": True}
 
 
 def _closed(sp, out, T):
