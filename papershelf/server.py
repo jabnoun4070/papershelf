@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, careful, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, bundles, calm, careful, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -273,6 +273,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(sight.about(self.server, self.out, "pics" in ask))
         if path == "/api/logos":
             return self._json(self._logos_state())
+        if path == "/api/people":
+            return self._json({**people.about(self.out), "work": self.server.study.state})
         if path == "/api/voice":
             g = self.server.getter
             return self._json({**voice.about(), "can": eyes.state()["can"], "wait": "voice" in g.wants(), "at": g.at if g.now == "voice" else None, "say": (g.said.get("voice") or [1, ""])[1]})
@@ -1674,6 +1676,26 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": str(e)}, 400)
         return self._json(power.about())
 
+    def _people(self, d: dict):
+        """The names on covers: read, confirmed, joined, forgotten."""
+        out, srv, what, bid = self.out, self.server, d.get("do"), str(d.get("id") or "")
+        if what in ("book", "keep", "no", "open"):
+            m = spells.Room(out).of.get(bid)
+            if not m:
+                raise ValueError("This book was not found.")
+            if what == "book":
+                return self._json(people.propose(out, m, bool(d.get("again"))))
+            if what == "keep":
+                people.keep(out, bid, [r for r in d.get("rows") or [] if isinstance(r, dict)], d)
+            else:
+                people.do(out, {"do": what, "id": bid})
+            return self._json({**people.propose(out, m), "next": [i for i in people.waiting(out) if i != bid]})
+        if what == "look":
+            srv.study.start(people.look_all, out)
+        else:
+            people.do(out, d)
+        return self._json({**people.about(out), "work": srv.study.state})
+
     def _logos_state(self) -> dict:
         srv = self.server
         return {**logos.about(self.out, srv.looker.papers()), "work": srv.looker.state(), "study": srv.study.state, "eyes": bool(sight.seer(srv.spirit))}
@@ -1889,7 +1911,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -1963,6 +1985,11 @@ class Handler(SimpleHTTPRequestHandler):
                 except Exception as e:                  # a model that does not run here must not leave her without a voice: the page takes the one of Windows
                     print(f"The voice did not work: {type(e).__name__}: {e}", flush=True)
                     return self._json({"error": "The natural voice did not work here."}, 500)
+            if self.path == "/api/people":
+                try:
+                    return self._people(d)
+                except (ValueError, KeyError, OSError) as e:
+                    return self._json({"error": str(e) if isinstance(e, ValueError) else "This was not found. Load the page again."}, 400)
             if self.path == "/api/logos":
                 try:
                     return self._logos(d)

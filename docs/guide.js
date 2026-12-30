@@ -10,6 +10,7 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.14, "people", "Who wrote it, who supervised it", "I read the names on the covers of your theses, reports and CVs, and ask you what is right. Then ask me: who was in the jury?", "people"],
   [2.13, "chat", "I keep you company", "I stay awake while you are here, I remember our talk, I answer more than questions about your files, and I tell you when something comes. In my settings you choose how lively I am.", "spirit"],
   [2.13, "check", "Citations that need a second look", "I check the references of the papers you open: what was retracted, and what nobody knows.", "research/check"],
   [2.13, "wand", "Arabic in letters", "A rebuilt Arabic page can be searched and copied, and set in letters that you can change.", "quick?task=rebuild"],
