@@ -29,6 +29,34 @@ def _near(v, x) -> int:
     return int(np.argmin([abs(a - x) for a in v]))
 
 
+def ruling(I, size) -> np.ndarray:
+    """The straight ruling lines of a page that a program made: level ones much longer than a word, and the upright ones that meet them. 1 where they are."""
+    import cv2
+    sharp = (I > 90).astype(np.uint8)
+    flat_ = cv2.morphologyEx(sharp, cv2.MORPH_OPEN, np.ones((1, int(6 * size)), np.uint8))
+    tall_ = cv2.morphologyEx(sharp, cv2.MORPH_OPEN, np.ones((int(1.25 * size), 1), np.uint8))
+    _, tl, _, _ = cv2.connectedComponentsWithStats(tall_)
+    both = flat_ | np.isin(tl, np.setdiff1d(np.unique(tl[cv2.dilate(flat_, np.ones((7, 7), np.uint8)) > 0]), [0])).astype(np.uint8)
+    _, bl, st, _ = cv2.connectedComponentsWithStats(both)
+    return np.isin(bl, [n for n in range(1, len(st)) if st[n][3] > 1.2 * size]).astype(np.uint8)      # an underline stands alone and stays
+
+
+def rows_ruled(I, size) -> np.ndarray:
+    """Only the ruling lines of tables with room for words in their cells: the net of a graph and its axes are none."""
+    import cv2
+    net = ruling(I, size)
+    _, lab, st, _ = cv2.connectedComponentsWithStats(net)
+    keep = []
+    for n in range(1, len(st)):
+        x, y, w, h, _ = st[n]
+        one = (lab[y:y + h, x:x + w] == n).astype(np.uint8)
+        _, hole, hs, _ = cv2.connectedComponentsWithStats(1 - one, connectivity=4)
+        inside = [v for v in hs[1:] if v[0] > 0 and v[1] > 0 and v[0] + v[2] < w and v[1] + v[3] < h and v[4] > .3 * size ** 2]
+        if len(inside) > 1 and sum(v[3] > 1.2 * size and v[2] > 4 * size for v in inside) > .7 * len(inside):
+            keep.append(n)
+    return np.isin(lab, keep).astype(np.uint8)
+
+
 def tables(I, lines, size, taken=()) -> tuple[list[dict], np.ndarray]:
     """The tables with lines around their cells, and the ink without those lines.
     A table: {xs, ys, cells: [{r0, c0, r1, c1, box, top, low}], sw, box}. `top` and `low` are the bent edges, column by column."""
@@ -53,44 +81,60 @@ def tables(I, lines, size, taken=()) -> tuple[list[dict], np.ndarray]:
             cw, ch, ca = int(rs[j][2]), int(rs[j][3]), int(rs[j][4])
             if max(cw, ch) > 1.1 * size and ca < .34 * max(cw, ch) * size * .6:
                 long[rest == j] = 1
-        shut = cv2.copyMakeBorder(net | cv2.morphologyEx(long, cv2.MORPH_CLOSE, np.ones((g, g), np.uint8)), 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
-        k, holes, hs, _ = cv2.connectedComponentsWithStats(1 - shut, connectivity=4)
-        cells = []
-        for j in range(1, k):
-            a, b, cw, ch, ca = [int(v) for v in hs[j]]
-            if a == 0 or b == 0 or a + cw >= w + 2 or b + ch >= h + 2 or cw < .9 * size or ch < .8 * size or ca < .8 * size * size:
-                continue
-            q = holes[b:b + ch, a:a + cw] == j
-            cols, rows = np.flatnonzero(q.any(0)), np.flatnonzero(q.any(1))
-            top, low = q.argmax(0).astype(float), ch - q[::-1].argmax(0).astype(float)
-            left, right = q.argmax(1).astype(float), cw - q[:, ::-1].argmax(1).astype(float)
-            mid = slice(len(cols) // 8, max(len(cols) // 8 + 1, len(cols) - len(cols) // 8))
-            t, lo = float(np.median(top[mid])), float(np.median(low[mid]))
-            mir = slice(len(rows) // 8, max(len(rows) // 8 + 1, len(rows) - len(rows) // 8))
-            le, ri = float(np.median(left[mir])), float(np.median(right[mir]))
-            if ri - le < .7 * size or lo - t < .6 * size:
-                continue
-            fill = ca / max(1.0, (ri - le) * (lo - t))
-            cells.append({"box": [x + a - 1 + le, y + b - 1 + t, x + a - 1 + ri, y + b - 1 + lo], "x": x + a - 1, "top": y + b - 1 + top, "low": y + b - 1 + low, "fill": fill})
-        if len(cells) < 2 or np.mean([.78 < c["fill"] < 1.3 for c in cells]) < .8:
+        def grid(ground, rules):
+            shut = cv2.copyMakeBorder(ground | cv2.morphologyEx(rules, cv2.MORPH_CLOSE, np.ones((g, g), np.uint8)), 1, 1, 1, 1, cv2.BORDER_CONSTANT, value=0)
+            k, holes, hs, _ = cv2.connectedComponentsWithStats(1 - shut, connectivity=4)
+            cells = []
+            for j in range(1, k):
+                a, b, cw, ch, ca = [int(v) for v in hs[j]]
+                if a == 0 or b == 0 or a + cw >= w + 2 or b + ch >= h + 2 or cw < .9 * size or ch < .8 * size or ca < .8 * size * size:
+                    continue
+                q = holes[b:b + ch, a:a + cw] == j
+                cols, rows = np.flatnonzero(q.any(0)), np.flatnonzero(q.any(1))
+                top, low = q.argmax(0).astype(float), ch - q[::-1].argmax(0).astype(float)
+                left, right = q.argmax(1).astype(float), cw - q[:, ::-1].argmax(1).astype(float)
+                mid = slice(len(cols) // 8, max(len(cols) // 8 + 1, len(cols) - len(cols) // 8))
+                t, lo = float(np.median(top[mid])), float(np.median(low[mid]))
+                mir = slice(len(rows) // 8, max(len(rows) // 8 + 1, len(rows) - len(rows) // 8))
+                le, ri = float(np.median(left[mir])), float(np.median(right[mir]))
+                if ri - le < .7 * size or lo - t < .6 * size:
+                    continue
+                fill = ca / max(1.0, (ri - le) * (lo - t))
+                cells.append({"box": [x + a - 1 + le, y + b - 1 + t, x + a - 1 + ri, y + b - 1 + lo], "x": x + a - 1, "top": y + b - 1 + top, "low": y + b - 1 + low, "fill": fill})
+            even = [c for c in cells if .78 < c["fill"] < 1.3]
+            if len(even) > 4 and len(even) >= .6 * len(cells):       # a star or a stamp that hangs on a table is not one of its cells
+                cells = even
+            if len(cells) < 2 or np.mean([.78 < c["fill"] < 1.3 for c in cells]) < .8:
+                return None
+            said = sum(any(c["box"][0] - 4 < (ln.box[0] + ln.box[2]) / 2 < c["box"][2] + 4 and c["box"][1] - .3 * size < (ln.box[1] + ln.box[3]) / 2 < c["box"][3] + .3 * size for ln in lines) for c in cells)
+            if said < .34 * len(cells) or said < 2 and len(cells) < 4:
+                return None                            # a drawing, not a table
+            wide, high = min(c["box"][2] - c["box"][0] for c in cells), min(c["box"][3] - c["box"][1] for c in cells)
+            xs = _steps([v for c in cells for v in (c["box"][0], c["box"][2])], max(.55 * size, .3 * wide))
+            ys = _steps([v for c in cells for v in (c["box"][1], c["box"][3])], max(.55 * size, .3 * high))
+            for c in cells:
+                c["c0"], c["c1"], c["r0"], c["r1"] = _near(xs, c["box"][0]), _near(xs, c["box"][2]), _near(ys, c["box"][1]), _near(ys, c["box"][3])
+            used = {}
+            good = all(c["c1"] > c["c0"] and c["r1"] > c["r0"] for c in cells)
+            for c in cells if good else ():
+                for r in range(c["r0"], c["r1"]):
+                    for q in range(c["c0"], c["c1"]):
+                        good = good and (r, q) not in used
+                        used[r, q] = 1
+            if not good or len(used) < .8 * (len(xs) - 1) * (len(ys) - 1):
+                return None
+            return cells, xs, ys, used
+
+        first = long
+        got = grid(net, long)
+        if not got:                             # where words touch the lines of a low row, only lines much longer than a word are looked at
+            rules = ruling(I[y:y + h, x:x + w], size)
+            got = grid(np.zeros_like(net), rules)
+            if got:
+                long = rules
+        if not got:
             continue
-        said = sum(any(c["box"][0] - 4 < (ln.box[0] + ln.box[2]) / 2 < c["box"][2] + 4 and c["box"][1] - .3 * size < (ln.box[1] + ln.box[3]) / 2 < c["box"][3] + .3 * size for ln in lines) for c in cells)
-        if said < .34 * len(cells) or said < 2 and len(cells) < 4:
-            continue                            # a drawing, not a table
-        wide, high = min(c["box"][2] - c["box"][0] for c in cells), min(c["box"][3] - c["box"][1] for c in cells)
-        xs = _steps([v for c in cells for v in (c["box"][0], c["box"][2])], max(.55 * size, .3 * wide))
-        ys = _steps([v for c in cells for v in (c["box"][1], c["box"][3])], max(.55 * size, .3 * high))
-        for c in cells:
-            c["c0"], c["c1"], c["r0"], c["r1"] = _near(xs, c["box"][0]), _near(xs, c["box"][2]), _near(ys, c["box"][1]), _near(ys, c["box"][3])
-        used = {}
-        good = all(c["c1"] > c["c0"] and c["r1"] > c["r0"] for c in cells)
-        for c in cells if good else ():
-            for r in range(c["r0"], c["r1"]):
-                for q in range(c["c0"], c["c1"]):
-                    good = good and (r, q) not in used
-                    used[r, q] = 1
-        if not good or len(used) < .8 * (len(xs) - 1) * (len(ys) - 1):
-            continue
+        cells, xs, ys, used = got
         # white words on a dark cell can look like a line across it: the part that is left over belongs to the cell under it, or above
         for c in cells:
             while c["r0"] and all((c["r0"] - 1, q) not in used for q in range(c["c0"], c["c1"])):
@@ -111,13 +155,16 @@ def tables(I, lines, size, taken=()) -> tuple[list[dict], np.ndarray]:
                     c["r0"], c["r1"] = c["r0"] - (c["r0"] > r), c["r1"] - (c["r1"] > r)
         end = min(c["box"][3] for c in cells if c["r1"] == len(ys) - 1)     # nothing under the table is covered
         rows = [np.median([c["box"][3] - c["box"][1] for c in cells if c["r0"] == r and c["r1"] == r + 1] or [ys[r + 1] - ys[r]]) for r in range(len(ys) - 1)]
-        for r in reversed(range(len(rows))):
+        for r in reversed(range(len(rows))) if long is first else ():
             ys[r + 1], end = float(end), end - rows[r]
-        ys[0] = float(end)
+            ys[0] = float(end)
         thick = .9 * float(long.sum()) / max(1.0, len(ys) * (xs[-1] - xs[0]) + len(xs) * (ys[-1] - ys[0]))
         if bare is I:
             bare = I.copy()
         zone = cv2.dilate(long, np.ones((5, 5), np.uint8)) > 0
+        if long is not first:                   # lines beside the cells are drawn by themselves
+            t = max(4, int(.3 * size))
+            zone[:max(0, int(ys[0]) - y - t)] = zone[int(ys[-1]) - y + t:] = False
         bare[y:y + h, x:x + w][zone] = 0
         out.append({"xs": xs, "ys": ys, "cells": cells, "sw": float(max(1.0, min(thick, .22 * size))), "box": [x, y, x + w, y + h], "tone": float(np.percentile(I[y:y + h, x:x + w][long > 0], 70))})
     return out, bare

@@ -91,10 +91,11 @@ def _alike(c, name, style, text) -> tuple[float, float, float, float]:
 
 
 class Word:
-    __slots__ = ("t", "box", "fit", "style", "sure", "at", "lean")
+    __slots__ = ("t", "box", "fit", "style", "sure", "at", "lean", "low")
 
     def __init__(self, t, box, sure=1.0):
         self.t, self.box, self.sure, self.fit, self.style = t, box, sure, {}, (0, 0)
+        self.low = 0
 
 
 class Line:
@@ -103,6 +104,31 @@ class Line:
     def __init__(self, t, box, words, sure, light=False):
         self.t, self.box, self.words, self.sure, self.light = t, box, words, sure, light
         self.base, self.size, self.colour, self.under, self.hand = box[3], box[3] - box[1], "#000000", [], False
+
+
+FIRST = re.compile(r"^1[º°oèéeë][rf][º°oeéè]$")      # the small raised letters of "1ère"
+SLIPS = re.compile(r"^(\W*)([dD])((?:asse[srz]?|assement|assique|assiques|ient|ients|imat|inique|ôture|avier|airement)\W*)$")      # "cl" seen as "d": none of these is a word with a d
+
+
+def _lowered(L, w) -> int:
+    """How many digits after the letters of a word are printed small and low, as in Z₁; 0 where none are."""
+    q = re.fullmatch(r"([A-Za-zΑ-ω]{1,3})(\d{1,2})[=,;.:)]?", w.t)
+    if not q:
+        return 0
+    import cv2
+    m = (L[w.box[1]:w.box[3], w.box[0]:w.box[2]] > 90).astype(np.uint8)
+    _, _, st, _ = cv2.connectedComponentsWithStats(m)
+    H = m.shape[0]
+    runs = sorted((v for v in st[1:] if v[3] > .3 * H and v[4] > 6), key=lambda v: v[0])      # the letters, in order; dots and bars are none
+    n = len(q[1]) + len(q[2])
+    if not runs or len(runs) > n:
+        return 0
+    x0, x1 = min(v[0] for v in runs), max(v[0] + v[2] for v in runs)
+    def rows(a, b):                             # from where to where the ink goes there: the letters may touch each other
+        y = np.flatnonzero(m[:, int(a):max(int(a) + 1, int(b))].any(1))
+        return (int(y[0]), int(y[-1]) + 1) if len(y) else (0, H)
+    (t, b), (t1, b1) = rows(x0, x0 + .8 * (x1 - x0) / n), rows(x1 - .6 * (x1 - x0) / n, x1)
+    return len(q[2]) if t1 > t + .25 * (b - t) and b1 > b + .05 * (b - t) and b1 - t1 < .85 * (b - t) else 0
 
 
 def _split(L, t, at, each) -> list[Word]:
@@ -144,12 +170,46 @@ def _split(L, t, at, each) -> list[Word]:
         xs, ys = np.flatnonzero(m.any(0)), np.flatnonzero(m.any(1))
         if len(xs) and t[k:i].strip():
             said, x0, x1, sure = t[k:i].strip(), a + int(xs[0]), a + int(xs[-1]) + 1, float(np.mean(each[k:i] or [1]))
+            if " " not in said:
+                left = k + len(t[k:i]) - len(t[k:i].lstrip())
+                out += _apart(L, said, [v * W for v in at[left:left + len(said)]], x0, x1, sure)
+                a, k = g[1], i + 1
+                continue
             for q in re.finditer(r"\S+", said):  # printed without a gap that can be seen
                 out.append(Word(q[0], [x0 + int((x1 - x0) * q.start() / len(said)), int(ys[0]), x0 + int((x1 - x0) * q.end() / len(said)), int(ys[-1]) + 1], sure))
         elif t[k:i].strip() and out:            # what was read is never lost
             out[-1].t += " " + t[k:i].strip() if len(t[k:i].strip()) > 1 else t[k:i].strip()
         a, k = g[1], i + 1
     return out
+
+
+def _apart(L, t, mid, x0, x1, sure) -> list[Word]:
+    """One word as it was read, in pieces where the paper shows a wide gap: "a-le" is "a- le", and a tick that stands beside a word is no part of it."""
+    H = L.shape[0]
+    ink = np.flatnonzero((L[:, x0:x1] > 70).any(0)) + x0
+    runs = np.split(ink, np.flatnonzero(np.diff(ink) > .2 * H) + 1)      # between the letters of a word there is never so much
+    def word(said, a, b):
+        ys = np.flatnonzero((L[:, a:b] > 70).any(1))
+        return Word(said, [a, int(ys[0]), b, int(ys[-1]) + 1], sure)
+    if len(runs) < 2 or len(mid) != len(t) or len(t) < 2:
+        return [word(t, x0, x1)]
+    each = (mid[-1] - mid[0]) / max(1, len(t) - 1)
+    while len(runs) > 1 and runs[-1][0] > mid[-1] + .75 * each and runs[-1][0] - runs[-2][-1] > .24 * H:
+        runs.pop()
+    while len(runs) > 1 and runs[0][-1] < mid[0] - .75 * each and runs[1][0] - runs[0][-1] > .24 * H:
+        runs.pop(0)
+    out, k = [], 0
+    for r, q in zip(runs, runs[1:]):
+        cut = (r[-1] + q[0]) / 2
+        near = [n for n in range(k + 1, len(t)) if (t[n - 1] in ",;:.)✓✔√•" or t[n - 1] in "-–" and n > 1 and t[n - 2].isalnum() or t[n] == "(") and re.match(r"[\w(]", t[n]) and abs((mid[n - 1] + mid[n]) / 2 - cut) < 1.3 * each + .2 * H]
+        if near and not re.fullmatch(r"[\d.,:/()-]+", t):
+            n = min(near, key=lambda n: abs((mid[n - 1] + mid[n]) / 2 - cut))
+            a = int(runs[0][0]) if not out else out[-1][2]
+            out.append([t[k:n], a, int(q[0]), int(r[-1]) + 1])
+            k = n
+    if not out:
+        return [word(t, int(runs[0][0]), int(runs[-1][-1]) + 1)]
+    return [*(word(v[0], v[1], v[3]) for v in out), word(t[k:], out[-1][2], int(runs[-1][-1]) + 1)]
 
 
 def _hex(c) -> str:
@@ -254,7 +314,7 @@ def _corner(m, k) -> list[float]:
     return r
 
 
-def read_lines(page: Image.Image, skip=(), found=None) -> tuple[np.ndarray, np.ndarray, list]:
+def read_lines(page: Image.Image, skip=(), found=None, was=None) -> tuple[np.ndarray, np.ndarray, list]:
     """Every printed or written line outside the boxes to skip: [(line, its picture, what was read)]."""
     import cv2
     a = np.asarray(page.convert("RGB"))
@@ -265,6 +325,7 @@ def read_lines(page: Image.Image, skip=(), found=None) -> tuple[np.ndarray, np.n
     usual = float(np.median(high)) if high else 0
     more = _missed(a, I, quads, usual, skip) if len(quads) > 4 else []
     quads, high = [*quads, *more], [*high, *[q[3, 1] - q[0, 1] for q in more]]
+    _no_twice(I, quads)
     for q, hq in zip(quads, high):
         bend = _bend(I, q, usual) if len(quads) > 5 and hq > 1.55 * usual and np.linalg.norm(q[0] - q[1]) > 9 * usual else None
         c = eyes.take(a, q) if bend is None else Image.fromarray(cv2.remap(a, bend["mx"], bend["my"], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE))
@@ -273,6 +334,12 @@ def read_lines(page: Image.Image, skip=(), found=None) -> tuple[np.ndarray, np.n
         bends.append(bend)
     out = []
     read = eyes.words(crops)
+    if was is not None:                         # some lines of tables were taken away, and with them the foot of a letter: where the words are clearer with them, that reading stands
+        old, gone = np.asarray(was.convert("RGB")), np.abs(np.asarray(was.convert("L")).astype(int) - np.asarray(page.convert("L")).astype(int)) > 60
+        near = [n for n, (q, b) in enumerate(zip(quads, bends)) if b is None and gone[max(0, int(q[:, 1].min())):int(q[:, 1].max()) + 1, max(0, int(q[:, 0].min())):int(q[:, 0].max()) + 1].any()]
+        for n, w in zip(near, eyes.words([eyes.take(old, quads[n]) for n in near])):
+            if w["sure"] > read[n]["sure"] and abs(len(w["text"]) - len(read[n]["text"])) < 3:
+                read[n] = w
     if found is not None:
         found += zip(quads, read)
     for q, w, dark, bend in zip(quads, read, light, bends):
@@ -294,6 +361,26 @@ def read_lines(page: Image.Image, skip=(), found=None) -> tuple[np.ndarray, np.n
             ln.curve = (bend["x0"], bend["mid"], bend["h"])
         out.append((ln, L, w))
     return a, I, out
+
+
+def _no_twice(I, quads) -> None:
+    """Two boxes on one row that share a letter: the box ends move to the gap between the words, so no number is read twice."""
+    for i, q in enumerate(quads):
+        for r in quads[i + 1:]:
+            l, g = (q, r) if q[:, 0].mean() < r[:, 0].mean() else (r, q)
+            h = min(l[3, 1] - l[0, 1], g[3, 1] - g[0, 1])
+            a, b = float(g[[0, 3], 0].mean()), float(l[[1, 2], 0].mean())
+            if h < 6 or abs(l[[1, 2], 1].mean() - g[[0, 3], 1].mean()) > .35 * h or not .15 * h < b - a < min(2.5 * h, .6 * min(np.ptp(l[:, 0]), np.ptp(g[:, 0]))):
+                continue
+            y, x0, x1 = float(g[[0, 3], 1].mean()), int(max(0, a - .8 * h)), int(b + .8 * h)
+            bare = np.flatnonzero((I[int(max(0, y - .3 * h)):int(y + .3 * h) + 1, x0:x1] < 70).all(0))
+            if not len(bare):
+                continue
+            runs = np.split(bare, np.flatnonzero(np.diff(bare) > 1) + 1)
+            best = max(runs, key=len)
+            if len(best) < .22 * h:
+                continue
+            l[[1, 2], 0], g[[0, 3], 0] = x0 + best[0] + .3 * len(best), x0 + best[-1] - .3 * len(best)
 
 
 def _missed(a, I, quads, usual, skip) -> list:
@@ -426,6 +513,10 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     W, H = s.size
     tell("Looking at its parts")
     parts = eyes.parts(s)
+    mark = flat.watermark(s, .018 * H, [p["box"] for p in parts if p["kind"] in PICTURE and p["sure"] > .4])
+    if mark:                                    # large grey letters behind the text are lifted off before anything is read; in the end they lie behind it again
+        s = mark[0]
+        parts = eyes.parts(s)
     edge = lambda b: (b[0] < .012 * W) + (b[1] < .012 * H) + (b[2] > .988 * W) + (b[3] > .988 * H)
     pics = [p for p in parts if p["kind"] in PICTURE and p["sure"] > (.4 if p["kind"] == "image" else .5) and (p["box"][2] - p["box"][0]) * (p["box"][3] - p["box"][1]) > .012 * W * H]
     pics = [p for p in pics if p["kind"] == "chart" or not (edge(p["box"]) >= 2 and any(q["kind"] in ("text", "table", "doc_title") for q in parts))]
@@ -445,8 +536,17 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     for p in maths:
         x0, y0, x1, y1 = [int(v) for v in p["box"]]
         bare[max(0, y0 - 2):y1 + 2, max(0, x0 - 2):x1 + 2] = 250
+    ruled = None
+    if ground:                                  # in low rows the words touch the lines of their table: they are read without them
+        import cv2
+        lines_ = cv2.dilate(typeset.rows_ruled(ink(np.asarray(page)), .0105 * H), np.ones((5, 5), np.uint8)) > 0
+        for p in pics:
+            lines_[max(0, int(p["box"][1])):int(p["box"][3]) + 1, max(0, int(p["box"][0])):int(p["box"][2]) + 1] = False
+        if .0004 < lines_.mean() < .06:
+            ruled = Image.fromarray(bare.copy())
+            bare[lines_] = 255
     found = []
-    a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics], found)
+    a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics], found, ruled)
     a = np.asarray(page)
     I = ink(a)
     heard: list = []
@@ -457,7 +557,7 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
         pics = [*[p for p in pics if not any(_lies(p["box"], h) > .7 for h in hold)], *[{"box": h, "kind": "image", "sure": 1.0, "kept": 1} for h in hold]]
         rows = [r for r in rows if not any(_lies(r[0].box, h) > .5 for h in hold)]
         maths = [p for p in maths if not any(_lies(p["box"], h) > .5 for h in hold)]
-    return {"found": found, "arabic": lines, "heard": heard, "kept": all_, "shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
+    return {"found": found, "veil": mark and mark[1:], "arabic": lines, "heard": heard, "kept": all_, "shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
 
 
 def make(im: Image.Image, tell=lambda *_: None) -> dict:
@@ -481,6 +581,9 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
         L = L.copy()
         ln.strokes = _unline(L)
         ln.words = _split(L, w["text"], w["at"], w["each"])
+        for wd in ln.words:
+            wd.t = SLIPS.sub(lambda m: m[1] + {"d": "cl", "D": "Cl"}[m[2]] + m[3], FIRST.sub("1ère", wd.t))
+            wd.low = _lowered(L, wd)
         if not ln.words:
             continue
         ln.foot, ln.ink = _foot(L), L
@@ -497,6 +600,8 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     tell("Recognising its letters")
     lines = typeset.without_formulas(lines, forms)
     names = _fonts(lines, parts)
+    high = float(np.median([ln.box[3] - ln.box[1] for ln in lines]))
+    lines = [ln for ln in lines if len(ln.t) > 2 or ln.sure > .9 or ln.top > .3 or ln.box[3] - ln.box[1] < 2.2 * high] or lines      # a large "letter" that was read with doubt and looks like none is a logo: it stays a picture
     if got:                                     # a remark in pencil among formulas fits no rule of its own
         sheet._print(lines, I)
         for ln in lines:
@@ -574,7 +679,7 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
         if p.get("kept"):
             x0, y0, x1, y1 = max(0, int(p["box"][0])), max(0, int(p["box"][1])), min(page.width, int(p["box"][2]) + 1), min(page.height, int(p["box"][3]) + 1)
             px, py = P(x0, y0)
-            items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": kept.white(page.crop((x0, y0, x1, y1))), "kept": 1, **kept._say(kept.told(seen.get("heard") or [], (x0, y0, x1, y1), kept.dictionary()))})
+            items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": kept.white(page.crop((x0, y0, x1, y1))), "kept": 1, **kept._say(kept.told(seen.get("heard") or [], (x0, y0, x1, y1), kept.dictionary()), page.crop((x0, y0, x1, y1)))})
             continue
         x0, y0, x1, y1 = [int(round(v)) for v in _whole(I, _tight(I, p["box"]), [ln.box for ln in lines])]
         b = io.BytesIO()
@@ -692,6 +797,8 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     order = {"rect": 0, "image": 1, "mark": 2, "line": 3, "path": 3, "table": 3, "text": 4}
     items.sort(key=lambda i: (0 if i.get("back") else order[i["type"]], -i["w"] * i["h"] if i["type"] == "rect" else 0))
     _added(items, seen_by_eye)
+    if seen.get("veil"):
+        items.insert(0, _veil(seen["veil"], P, k))
     for n, i in enumerate(items):
         i["id"] = n + 1
     model = {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": sorted({i["font"] for i in items if i["type"] == "text"}), "checks": typeset.checks(items, [w.t for ln in lines for w in ln.words if w.sure < .9 and not ln.hand]), "view": [int(v) for v in (X0, Y0, X1, Y1)]}
@@ -701,6 +808,19 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
     sense.draw(items)
     sense.look(model)
     return model
+
+
+def _veil(veil, P, k) -> dict:
+    """What lay behind the text, as a picture that one can see through: it can be moved or deleted like any other."""
+    share, grey = veil
+    ys, xs = np.flatnonzero((share > .2).any(1)), np.flatnonzero((share > .2).any(0))
+    y0, y1, x0, x1 = int(ys[0]), int(ys[-1]) + 1, int(xs[0]), int(xs[-1]) + 1
+    a = np.full((y1 - y0, x1 - x0, 4), grey, np.uint8)
+    a[..., 3] = (share[y0:y1, x0:x1] * 255).astype(np.uint8)
+    b = io.BytesIO()
+    Image.fromarray(a, "RGBA").save(b, "PNG", optimize=True)
+    px, py = P(x0, y0)
+    return {"type": "image", "back": 1, "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": "data:image/png;base64," + base64.b64encode(b.getvalue()).decode()}
 
 
 def _figure(I, a, box, lines, k, X0, Y0, P, g, dark, tall) -> list[dict]:
@@ -863,12 +983,13 @@ def _fonts(lines, parts) -> dict:
     pick = {}
     for kind, group in (("serif", SERIF), ("sans", SANS)):
         use = [ln for ln in lines if not ln.hand and not getattr(ln, "odd", False) and ln.sans == (kind == "sans")]
-        pick[kind] = max(group, key=lambda n: sum(ln.marks.get(n, 0) * min(30, len(ln.t)) for ln in use)) if use else group[0]
+        said = sum(min(30, len(ln.t)) for ln in use)
+        pick[kind] = max(group, key=lambda n: sum((ln.marks.get(n, 0) + (.03 if n in ("tinos", "arimo") and said < 60 else 0)) * min(30, len(ln.t)) for ln in use)) if use else group[0]      # a few letters say little: then it is the common one
     print_ = [ln for ln in lines if not ln.hand and not getattr(ln, "odd", False) and ln.marks]
     all_ = {k: sum(ln.marks.get(pick[k], 0) * min(60, len(ln.t)) for ln in print_) for k in pick}
     main = max(all_, key=all_.get)              # one page, one typeface: a line in the other kind must be clearly so
     for ln in lines:
-        if ln.sans != (main == "sans") and ln.marks.get(pick["sans" if ln.sans else "serif"], 0) < ln.marks.get(pick[main], 0) + .1:
+        if ln.sans != (main == "sans") and len(re.findall(r"[^\W\d_]", ln.t)) < 3 or ln.sans != (main == "sans") and ln.marks.get(pick["sans" if ln.sans else "serif"], 0) < ln.marks.get(pick[main], 0) + .1:
             ln.sans = main == "sans"
     return pick
 
@@ -927,8 +1048,58 @@ def _style(ln, name, lean=np.array([0, -.02, -.05, -.12])) -> None:
         k = int(b[k])
 
 
+def _two_weights(lines) -> bool:
+    """Regular and bold as two groups. A photo makes every letter thicker by the same amount, and bold adds what the bold font adds: so there is a lower and an upper group, whichever of them is larger.
+    False when the page has only one group: then nothing is known about it here."""
+    rows = []
+    for ln in lines:
+        for i, w in enumerate(ln.words):
+            x0, y0, x1, y1 = w.box
+            n = len(re.findall(r"[^\W_]", w.t))
+            if n and min(x1 - x0, y1 - y0) > 5:
+                a, b = _print(ln.font, 0, w.style[1], w.t), _print(ln.font, 1, w.style[1], w.t)
+                if a is not None and b is not None:
+                    thin, more = _stroke(a[0]) * ln.size / 64, (_stroke(b[0]) - _stroke(a[0])) * ln.size / 64
+                    if more > .25:
+                        rows.append((ln, i, _stroke(ln.ink[y0:y1, x0:x1]) - thin, .85 * more, min(n, 10)))
+    if sum(r[4] for r in rows) < 80:
+        return False
+    e, m, n = (np.array([r[k] for r in rows], float) for k in (2, 3, 4))
+    err = lambda b: n * np.minimum((e - b) ** 2, (e - b - m) ** 2).clip(0, 1.5 * m ** 2)
+    tries = np.arange(e.min() - .2, np.percentile(e, 80), .04)
+    base = float(tries[int(np.argmin([err(b).sum() for b in tries]))])
+    up = (e - base) > .5 * m
+    one = float((n * ((e - np.average(e, weights=n)) ** 2).clip(0, 1.5 * m ** 2)).sum())
+    low_, high_ = float(n[~up].sum()), float(n[up].sum())
+    if min(low_, high_) < max(12, .03 * n.sum()) or min((~up).sum(), up.sum()) < 3 or err(base).sum() > .5 * one:
+        return False
+    by = {}
+    for k, (ln, i, *_) in enumerate(rows):
+        by.setdefault(id(ln), (ln, {}))[1][i] = float(np.clip((e[k] - base) / m[k] - .5, -1.2, 1.2)) * min(n[k], 6)
+    for ln, z in by.values():                   # a change inside a line costs something: single doubtful words follow their neighbours
+        cost, back = np.array([0, -.4]), []     # without a sign of it a line is regular
+        for i in range(len(ln.words)):
+            total = cost[:, None] + np.array([[0, -1.2], [-1.2, 0]])
+            back.append(total.argmax(0))
+            cost = total.max(0) + np.array([0, z.get(i, 0.0)])
+        k = int(cost.argmax())
+        for w, b in zip(reversed(ln.words), reversed(back)):
+            w.style = (k, w.style[1])
+            k = int(b[k])
+    few = [ln for ln in lines if len(re.findall(r"[^\W_]", ln.t)) < 2 and ln.words]      # one letter says nothing about its weight: it is printed as what stands beside it
+    for ln in few:
+        h = ln.box[3] - ln.box[1]
+        near = [(max(o.box[0] - ln.box[2], ln.box[0] - o.box[2]), o) for o in lines if o not in few and o.words and abs(o.box[1] + o.box[3] - ln.box[1] - ln.box[3]) < h]
+        near = min([v for v in near if v[0] < 6 * h], key=lambda v: v[0], default=(0, None))[1]
+        for w in ln.words:
+            w.style = (near.words[0 if near.box[0] > ln.box[0] else -1].style[0] if near else 0, w.style[1])
+    return True
+
+
 def _weights(lines) -> None:
     """Bold is decided against the rest of the page: a photo makes all letters thicker."""
+    if _two_weights(lines):
+        return
     rows = []
     for ln in lines:
         for w in ln.words:
@@ -999,7 +1170,14 @@ def _blocks(lines, parts, names) -> list[dict]:
             ln.size = float(np.average([v[0] for v in z], weights=[v[2] for v in z])) if len(z) < 3 else float(np.median([v[0] for v in z]))
             ln.stretch = float(np.clip(np.median([v[1] for v in z if v[2] > 2] or [z[0][1]]), .6, 1.5))
         else:
-            ln.size = .72 * (ln.box[3] - ln.box[1])
+            tall = [(w.box[3] - w.box[1]) * 64 / max(1, q[3] - q[1]) for w in ln.words if not ln.under and re.search(r"[^\W_]{2}", w.t) for q in [font(ln.font, *w.style).getbbox(w.t, anchor="ls")]]
+            box = ln.box[3] - ln.box[1]
+            ln.size = float(np.clip(np.median(tall), .6 * box, 1.25 * box)) if tall else .72 * box      # the letters fit no font well, but their height is known
+            ln.guess = True
+    known = [ln.size for ln in body if not getattr(ln, "guess", 0) and len(ln.t) > 3]
+    for ln in body:                             # near the usual size it is the usual size
+        if getattr(ln, "guess", 0) and len(known) > 5 and .68 < ln.size / float(np.median(known)) < 1.45:
+            ln.size = float(np.median(known))
     _weights(body)
     home = {}
     texts = [p for p in parts if p["kind"] not in PICTURE and "formula" not in p["kind"]]
@@ -1038,6 +1216,10 @@ def _blocks(lines, parts, names) -> list[dict]:
 
 def _slant(ln) -> bool:
     return sum(len(w.t) for w in ln.words if w.style[1]) > .8 * sum(len(w.t) for w in ln.words)
+
+
+def _low(w) -> str:
+    return re.sub(r"\d+", lambda m: m[0].translate({48 + d: 0x2080 + d for d in range(10)}), w.t) if w.low else w.t
 
 
 def _text(b, P, k, same) -> dict:
@@ -1090,9 +1272,9 @@ def _text(b, P, k, same) -> dict:
             under = any(min(u[2], w.at[2]) - max(u[0], w.at[0]) > .5 * (w.at[2] - w.at[0]) for u in ln.under if u[-1] != "hand")
             st = (*w.style, under)
             if runs and runs[-1][0] == st:
-                runs[-1][1] += " " + w.t
+                runs[-1][1] += " " + _low(w)
             else:
-                runs.append([st, w.t])
+                runs.append([st, _low(w)])
         r = []
         for j, (st, t) in enumerate(runs):
             t = _quotes(t)
@@ -1101,12 +1283,18 @@ def _text(b, P, k, same) -> dict:
         at = []
         for w in ln.words:                      # where each word stands, until the line is edited
             q = font(ln.font, *w.style).getbbox(w.t, anchor="ls")
-            more = ((w.at[2] - w.at[0]) / b["stretch"] - (q[2] - q[0]) * b["size"] / 64) / (len(w.t) - 1) if len(w.t) > 1 else 0
+            more = ((w.at[2] - w.at[0]) / b["stretch"] - (q[2] - q[0]) * b["size"] / 64) / (len(w.t) - 1) if len(w.t) > 1 and not w.low else 0
             at.append([round(P(w.at[0] - q[0] * z64, 0)[0], 2), round(min(.5, max(-.075, more / b["size"])) * b["size"] * k, 3), round(P(w.at[2], 0)[0], 2)])
         if at and align != "center":
             at[0][0] = px
         out.append({"x": px, "y": py, "w": round((z - a) * k, 2), "runs": r, "at": at})
     size = b["size"] * k
+    for l in out:                               # letters are set apart only where the whole line is; else one word took too wide a box
+        said = " ".join(r["t"].strip() for r in l["runs"]).split()
+        wide = [v[1] for v, t in zip(l["at"], said) if re.search(r"[^\W\d_]{3}", t)]
+        if len(l["at"]) > 1 and (not wide or float(np.median(wide)) < .12 * size):
+            for v in l["at"]:
+                v[1] = min(v[1], round(.1 * size, 3))
     return {"type": "text", "kind": b["kind"], "font": lines[0].font, "size": round(size, 2), "stretch": round(b["stretch"], 3), "lead": round(lead * k, 2), "align": align, "colour": same[Counter({ln.colour: len(ln.t) for ln in lines}).most_common(1)[0][0]], "lines": out,
             "x": round(P(L, 0)[0], 2), "w": round((max(R, float(x1.max()) if align != "justify" else R) - L) * k, 2)}
 

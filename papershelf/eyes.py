@@ -3,6 +3,7 @@
 They are downloaded once, when the reader asks for it, and run on this computer without a graphics card:
   PP-DocLayoutV3 and PP-OCRv6 (PaddlePaddle, Apache 2.0), Pix2Text MFR 1.5 (breezedeus, MIT),
 taken in ONNX form from the packages @filegoblin/model-* of the public npm registry, each checked by its fingerprint.
+The reader of Arabic (PP-OCRv5, Apache 2.0) is small and travels with the program, in the folder "readers".
 """
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ import importlib
 import importlib.util
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -181,7 +183,7 @@ def _s(name: str):
         o.log_severity_level = 3
         if not _S:
             threading.Thread(target=_rest, daemon=True).start()
-        _S[name] = ort.InferenceSession(str(home() / name), o, providers=["CPUExecutionProvider"])
+        _S[name] = ort.InferenceSession(str((READERS if name == "arabic.onnx" else home()) / name), o, providers=["CPUExecutionProvider"])
     return _S[name]
 
 
@@ -289,6 +291,40 @@ def words(crops: list[Image.Image]) -> list[dict]:
             for t in keep:
                 s += _DICT[best[t]] if best[t] < len(_DICT) else " "
             out[i] = {"text": s, "sure": round(float(np.mean([sure[t] for t in keep])), 3) if keep else 0.0, "at": [min(1.0, (t + .5) * W / T / wide[n]) for t in keep], "each": [float(sure[t]) for t in keep]}
+    return out
+
+
+# ---------- Arabic ----------
+READERS = Path(__file__).parent / "readers"      # it comes with the program: PP-OCRv5 for Arabic, 8 MB
+_AR: list = []
+TURNED = str.maketrans("()[]{}<>«»", ")(][}{><»«")
+_SPAN = re.compile(r"[A-Za-z0-9]+(?:[.,/:–—-][A-Za-z0-9]+)*|.", re.S)
+
+
+def arabic_there() -> bool:
+    return _engine() and (READERS / "arabic.onnx").is_file()
+
+
+def arabic(crops: list[Image.Image]) -> list[tuple[str, float]]:
+    """(what stands on it, how sure) of single words or short lines, in the order in which they are read. The model sees letters from left to right; numbers and Latin words keep that order."""
+    if not _AR:
+        _AR.extend(["", *(READERS / "arabic.txt").read_text(encoding="utf-8").rstrip("\n").split("\n"), " "])
+    out: list = [("", 0.0)] * len(crops)
+    order = sorted(range(len(crops)), key=lambda i: crops[i].width / max(1, crops[i].height))
+    for k in range(0, len(order), 8):
+        group = order[k:k + 8]
+        wide = [max(4, round(48 * crops[i].width / max(1, crops[i].height))) for i in group]
+        for n, i in enumerate(group):           # one at a time: beside a longer word the edge of a short one is read as a letter
+            x = np.zeros((1, 3, 48, max(48, wide[n])), np.float32)
+            x[0, :, :, :wide[n]] = (np.asarray(crops[i].convert("RGB").resize((wide[n], 48), Image.BICUBIC), np.float32)[:, :, ::-1] / 127.5 - 1).transpose(2, 0, 1)
+            with _LOCK:
+                p = _s("arabic.onnx").run(None, {"x": x})[0][0]
+            best, sure = p.argmax(1), p.max(1)
+            keep = [t for t in range(len(best)) if best[t] and (t == 0 or best[t] != best[t - 1])]
+            s = "".join(_AR[best[t]] for t in keep if best[t] < len(_AR))
+            if re.search(r"[\u0600-\u06ff]", s):
+                s = "".join(reversed([m if len(m) > 1 else m.translate(TURNED) for m in _SPAN.findall(s)]))
+            out[i] = (s.strip(), float(np.mean([sure[t] for t in keep])) if keep else 0.0)
     return out
 
 
