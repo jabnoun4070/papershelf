@@ -1,5 +1,35 @@
 # What changed
 
+## 2.19.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.19.0-parts1.zip`.
+
+**Every page comes back as you left it**
+- The order of the documents and of a folder is a habit now: it stays until you change it.
+- A search, the filters, the folder and the place on the page are still there when you come back from another page, also from the 3D shelves. Press the name of the page once more to begin again, or **Show everything**.
+
+**Proposals while you type**
+- In the big search field and in the mail: people, places, documents, subjects and senders that begin like what you write, before the word is finished. A name is found in both scripts, and with one wrong letter.
+- An empty field shows your last searches. What you choose often comes first. Everything stays on this computer, and **Forget these searches** empties the list.
+- The page of results shows the person or the institute you mean, above the documents.
+
+**Who signed a letter**
+- The name and the post under a signature or in a stamp are read, also when ink runs over them: the page is taken apart into its print and its ink. “المدير، الأستاذ …” on a scanned letter makes that person the director in People, beside their other posts.
+- The Arabic name of a letter and the Latin name of the mails become one person more often. “For the president, the secretary general” names the secretary general, not the president.
+
+**Work that students hand in by mail**
+- **Mail**, then **Handed in**: many mails with a file within an hour are one exam. A table says who sent what and when, who sent twice, whose answer stands in the mail itself, and whose mark was not found on your shelves.
+- **Put them in folders** makes a folder for each student and an Excel list. These files stay off the shelves.
+
+**Warqa's notices**
+- They close by themselves after 15 to 20 seconds; under the mouse they wait. The same thing is not said twice, whichever window is open. The page Today still has all of them.
+
+**Repaired**
+- A picture from a mail whose name has the wrong ending (a PNG called blob.jpg) was refused. It comes with the right ending now, and its name says what the mail was about. Those that were refused can be taken again.
+- On Windows, a rebuilt page whose title has a colon was saved as an empty file.
+- The first steps could open again by themselves after a page was left while it was still loading.
+- The order of a folder was forgotten when a folder inside it was opened.
+
 ## 2.18.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.1-parts1.zip`. It holds everything of 2.18.0 too.

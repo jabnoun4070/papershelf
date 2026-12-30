@@ -214,6 +214,9 @@ class Handler(SimpleHTTPRequestHandler):
         ask = {k: v[0] for k, v in urllib.parse.parse_qs(query).items()}
         if path == "/api/names":
             return self._json(self._names(ask))
+        if path == "/api/suggest":              # while somebody types in a search field
+            from . import suggest
+            return self._json(suggest.ask(self.out, str(ask.get("q", ""))[:120], "mail" if ask.get("in") == "mail" else "all"))
         if path == "/api/disk":
             return self._json(self._disk_state())
         if path == "/api/folder":
@@ -1067,6 +1070,8 @@ class Handler(SimpleHTTPRequestHandler):
         do = d.get("do")
         if do == "used":
             aide.used(self.out, str(d.get("what")))
+        elif do == "said":
+            aide.said(self.out, str(d["key"]))
         elif do == "away":
             aide.away(self.out, str(d["key"]), int(d.get("days") or 0))
         elif do == "set":
@@ -1479,6 +1484,14 @@ class Handler(SimpleHTTPRequestHandler):
                 if not folder:
                     raise ValueError("Start the library with its folder first.")
                 self.server.study.start(_mail_files, out, folder, [int(i) for i in (d.get("ids") or [])[:50]])
+                return self._json({"work": self.server.study.state})
+            elif do == "handed":                # what students sent in, exam by exam
+                from . import handed
+                return self._json({"rows": [{**g, "who": [{**p, "notes": [[*n, handed.told(n)] for n in p["notes"]]} for p in g["who"]]} for g in handed.groups(out)[:30]]})
+            elif do == "gather":
+                if not folder:
+                    raise ValueError("Start the library with its folder first.")
+                self.server.study.start(_handed, out, folder, str(d["key"]))
                 return self._json({"work": self.server.study.state})
             elif do == "leave":                 # a file that is not wanted
                 with post.store(out) as db:
@@ -2123,6 +2136,17 @@ def _mail_files(out, folder, ids, step):
         raise ValueError("The mail service does not accept the key any more. Get a new one under “Accounts”.") from None
     except post.Later:
         raise ValueError("The mail service could not be reached. Is this computer connected to the internet?") from None
+
+
+def _handed(out, folder, key, step):
+    from . import handed
+    try:
+        r = handed.take(out, folder, key, step)
+    except post.Refused:
+        raise ValueError("The mail service does not accept the key any more. Get a new one under “Accounts”.") from None
+    except post.Later:
+        raise ValueError("The mail service could not be reached. Is this computer connected to the internet?") from None
+    return {"say": r["say"] or "The answers are in your folder “Handed in”.", "folder": r["folder"]}
 
 
 def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=None, key=None) -> ThreadingHTTPServer:

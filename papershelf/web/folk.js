@@ -4,7 +4,7 @@
 const A = window.App; if (!A?.save || window.DATA || !window.People) return;
 const {h, main, route, header, toast} = A, {ask, key, ROLES, NAME} = window.People, why = e => typeof e === "string" ? e : "The library server is not answering. Start it again.";
 const raw = (t, k = "bdi", c = "") => h(k, {class: "notr " + c, dir: "auto"}, t), note = (...t) => h("p", {class: "note"}, t), tr = t => window.T ? T(t) : t, ic = (n, s = 18) => Icons.of(n, s);
-const fold = t => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u065f]/g, ""), digits = v => v.replace(/[^+\d]/g, "");
+const fold = t => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u065f]/g, "").replace(/’/g, "'"), digits = v => v.replace(/[^+\d]/g, "");
 const DID = {author: "Wrote", supervisor: "Supervised", cosupervisor: "Co-supervised", host: "Supervised in the company", president: "Chaired the jury of", reviewer: "Reviewed", examiner: "Examined", jury: "In the jury of", guest: "Guest in the jury of", cv: "CV", judged: "Is judged in"};
 const GROUPS = {lead: ["Direction", "star"], general: ["Secretary general", "stamp"], head: ["Heads and coordinators", "award"], teach: ["Teachers and researchers", "book"], tech: ["Engineers and technicians", "gear"], health: ["Health", "plus"], law: ["Law", "scale"], office: ["Offices and assistants", "folder"], doc: ["Doctoral students and interns", "pen"], student: ["Students", "pen"], trade: ["Sales and customers", "money"], conf: ["Conferences", "calendar"], press: ["Editors and publishers", "report"], other: ["Other posts", "people"], none: ["Without a known post", "people"]};
 /* posts, sorted twice: the family, and the kind inside it. Somebody with two posts stands in both */
@@ -23,7 +23,7 @@ const WAYS = [["phones", "Phone"], ["mails", "E-mail"], ["social", "Pages"], ["w
 const face = (c, big) => { const w = c.name.split(/[\s-]+/).filter(x => /\p{L}/u.test(x) && !/^(ben|el|al|de|la|le|bin|van|von|du)$/i.test(x)), t = [...(w[0] || c.name)][0] + (w.length > 1 ? [...w.at(-1)][0] : ""); return h("span", {class: "face notr" + (big ? " big" : "") + (c.ring === "list" ? " firm" : ""), "aria-hidden": "true"}, t.toUpperCase()); };
 
 const mark = (x, big) => x?.logo ? h("img", {class: "hlogo" + (big ? " big" : ""), src: `logos/${x.logo}.png`, alt: "", loading: "lazy", onerror: e => e.target.remove()}) : null;
-let S = null, B = null, q = "", see = "in", by = "none", how = "cards", shown = 60, trail = [];
+const K = Stay.of("people", {q: "", see: "in", by: "none", how: "cards", way: "place", kinds: "all"}); let S = null, B = null, {q, see, by, how, way, kinds} = K, shown = 60, trail = [];
 const TABS = [["", "Worth knowing"], ["all", "People"], ["places", "Places and posts"], ["map", "Relations"], ["time", "Timeline"], ["apart", "Set aside"]];
 
 async function view(a, o = {}) {
@@ -32,7 +32,7 @@ async function view(a, o = {}) {
   const act = async (b, d, say) => { b && (b.disabled = true); try { S = await ask(d); B = S.book; if (say) toast(say); draw(); return true; } catch (e) { toast(why(e)); if (b) b.disabled = false; } }, card = (b, how, d, say) => act(b, {do: "contact", how, ...d}, say);
   const names = p => [p.name, ...p.also || []], cover = c => S.who.find(p => names(p).some(n => names(c).some(m => key(m) === key(n)))), contact = p => B.cards.find(c => names(c).some(n => names(p).some(m => key(m) === key(n))));
   const of = i => B.cards.find(c => c.id === i), who = (i, more) => { const c = of(i); return c ? h("a", {href: to(c), class: "who1"}, face(c), raw(c.name), more) : null; };
-  const home_ = n => n && (B.places.find(y => y.name === n || y.short === n || (y.also || []).includes(n)) || B.places.find(y => fold(y.name) === fold(n)));
+  const home_ = n => n && (B.places.find(y => y.name === n || y.short === n || (y.also || []).includes(n) || (y.alt || []).includes(n)) || B.places.find(y => fold(y.name) === fold(n)));
   /* what holds for one term only: the newest year that was read, and whether it is this one */
   const yr = (y, s) => `${y}/${String((y + 1) % 100).padStart(2, "0")}` + (s ? ` S${s}` : ""), of_ = (P, y, s) => P.rows.map(r => [r, r.at.filter(a => a[0] === y && a[1] === s)]).filter(x => x[1].length);
   const lately = c => { const P = c.plan; if (!P?.terms.length) return {l: c.does.map(x => x.t.replace(/\s*\(.*?\)$/, "")), old: ""}; const y = P.terms[0][0]; return {l: P.rows.filter(r => r.at.some(a => a[0] === y)).map(r => r.t), old: y < P.cur[0] ? yr(y) : ""}; };
@@ -173,7 +173,7 @@ async function view(a, o = {}) {
   function seats(x) {        /* who sits where in one house: families, then kinds; two posts are two seats */
     const g = {}, here = o => !o || home_(o) === x, put = (f, k, c, y) => { const l = ((g[f] = g[f] || {})[k] = g[f][k] || []); if (!l.some(z => z[0] === c)) l.push([c, y]); };
     for (const i of x.who || []) { const c = of(i); if (!c) continue; const l = (c.roles || []).filter(y => here(y.org)); if (!l.length) put("none", "other", c, null); for (const y of l) put(y.c, y.s, c, y); }
-    return Object.keys(FAMILY).filter(f => g[f]).map(f => [f, Object.keys(KINDS).filter(k => g[f][k]).map(k => [k, g[f][k].sort((a, b) => a[0].name.localeCompare(b[0].name))])]);
+    return Object.keys(FAMILY).filter(f => g[f]).map(f => [f, Object.keys(KINDS).filter(k => g[f][k]).map(k => [k, g[f][k].sort((a, b) => (a[1]?.o || 99) - (b[1]?.o || 99) || a[0].name.localeCompare(b[0].name))])]);
   }
   const seat1 = (c, y) => h("li", {}, h("a", {href: to(c)}, raw(c.name)), y && says(c, y) && h("span", {class: "note"}, y.hint === "does" ? (({l, old}) => [raw(l[0]), l.length > 1 && ` +${l.length - 1}`, old && [", ", raw(old)]])(lately(c)) : [says(c, y), y.unit && [", ", raw(y.unit)]]));
   const chart = x => h("div", {class: "seats"}, seats(x).map(([f, l]) => h("section", {class: "fam f-" + f}, h("h3", {}, ic(FAMILY[f][1], 20), " ", h("span", {}, f === "none" ? "Without a known post" : FAMILY[f][0]), " ", h("b", {}, String(new Set(l.flatMap(([, p]) => p.map(z => z[0]))).size))), h("div", {class: "kinds"}, l.map(([k, p]) => h("div", {class: "seat" + (p.length > 8 ? " wide" : "")}, (l.length > 1 || f !== "none") && h("h4", {}, h("span", {}, KINDS[k]), " ", h("b", {}, String(p.length))), h("ul", {class: p.length > 8 ? "many" : ""}, p.slice(0, 200).map(([c, y]) => seat1(c, y)))))))), x.was?.length > 0 && h("div", {class: "seat was"}, h("h4", {}, ic("clock", 18), " ", h("span", {}, "Before")), h("ul", {}, x.was.map(i => { const c = of(i), y = c && was(c.posts).find(y => y.org === x.name || y.org === x.short || fold(y.org) === fold(x.name)) || was(c?.posts)[0]; return c && h("li", {}, h("a", {href: to(c)}, raw(c.name)), y && h("span", {class: "note"}, raw(y.post || ""), " ", h("span", {}, `until ${month(y.last)}`))); }))));
@@ -184,11 +184,10 @@ async function view(a, o = {}) {
     const set = id => card(null, "logo", {place: x.name, logo: id}, "Saved");
     b.closest(".acts").after(h("div", {class: "logopick"}, l.length ? l.map(i => h("button", {title: i.name || i.guess || "", onclick: () => set(i.id)}, h("img", {src: `logos/${i.id}.png`, alt: i.name || i.guess || "Logo", loading: "lazy"}))) : note("No logo was found in your files yet."), x.logo && h("button", {class: "btn", onclick: () => set("")}, "No logo")));
   }
-  let way = "place";
   function places() {
     if (a[1] === "at") { const n = o.n || "", x = B.places.find(x => [x.name, x.short, ...x.also || []].includes(n)) || B.places.find(x => fold(x.name) === fold(n)) || B.places.find(x => x.who?.some(i => of(i)?.posts?.some(y => y.org === n))); return [h("p", {class: "backline"}, h("a", {href: route("people/places")}, "All places")), x ? house(x, true) : note("This place is not known here.")]; }
     const pick = (k, t) => h("button", {class: "key" + (way === k ? " on" : ""), "aria-pressed": String(way === k), onclick: () => { way = k; draw(); }}, t), l = B.places.filter(x => x.ring === "in"), firms = B.places.filter(x => x.ring !== "in"), bar_ = h("div", {class: "mchips"}, pick("place", "By place"), pick("post", "By post"));
-    if (way === "post") { const g = {}; for (const c of near()) for (const y of c.roles || []) ((g[y.c] = g[y.c] || {})[y.s] = g[y.c][y.s] || []).push([c, y]); const two = near().filter(c => new Set((c.roles || []).map(y => y.c)).size > 1); return [bar_, two.length > 0 && h("details", {class: "sheet house"}, h("summary", {}, h("h2", {}, "More than one post"), h("span", {class: "note"}, two.length === 1 ? "1 person" : `${two.length} people`)), h("ul", {class: "posted"}, two.map(c => h("li", {}, who(c.id), h("span", {class: "tags"}, c.roles.map(y => h("i", {}, TAG[y.s]))))))), Object.keys(FAMILY).filter(f => g[f]).map((f, n) => h("details", {class: "sheet house", open: n < 2}, h("summary", {}, h("h2", {}, ic(FAMILY[f][1], 20), " ", h("span", {}, FAMILY[f][0])), h("span", {class: "note"}, Object.keys(KINDS).filter(k => g[f][k]).map((k, m) => [m > 0 && ", ", h("span", {}, KINDS[k]), ` ${g[f][k].length}`]))), h("div", {class: "kinds"}, Object.keys(KINDS).filter(k => g[f][k]).map(k => h("div", {class: "seat" + (g[f][k].length > 8 ? " wide" : "")}, h("h4", {}, h("span", {}, KINDS[k]), " ", h("b", {}, String(g[f][k].length))), h("ul", {class: g[f][k].length > 8 ? "many" : ""}, g[f][k].sort((a, b) => a[0].name.localeCompare(b[0].name)).map(([c, y]) => h("li", {}, h("a", {href: to(c)}, raw(c.name)), h("span", {class: "note"}, says(c, y), says(c, y) && y.org && ", ", y.org && raw(home_(y.org)?.short || y.org)))))))))), !Object.keys(g).length && note("No post was read yet.")]; }
+    if (way === "post") { const g = {}; for (const c of near()) for (const y of c.roles || []) ((g[y.c] = g[y.c] || {})[y.s] = g[y.c][y.s] || []).push([c, y]); const two = near().filter(c => new Set((c.roles || []).map(y => y.c)).size > 1); return [bar_, two.length > 0 && h("details", {class: "sheet house"}, h("summary", {}, h("h2", {}, "More than one post"), h("span", {class: "note"}, two.length === 1 ? "1 person" : `${two.length} people`)), h("ul", {class: "posted"}, two.map(c => h("li", {}, who(c.id), h("span", {class: "tags"}, c.roles.map(y => h("i", {}, TAG[y.s]))))))), Object.keys(FAMILY).filter(f => g[f]).map((f, n) => h("details", {class: "sheet house", open: n < 2}, h("summary", {}, h("h2", {}, ic(FAMILY[f][1], 20), " ", h("span", {}, FAMILY[f][0])), h("span", {class: "note"}, Object.keys(KINDS).filter(k => g[f][k]).map((k, m) => [m > 0 && ", ", h("span", {}, KINDS[k]), ` ${g[f][k].length}`]))), h("div", {class: "kinds"}, Object.keys(KINDS).filter(k => g[f][k]).map(k => h("div", {class: "seat" + (g[f][k].length > 8 ? " wide" : "")}, h("h4", {}, h("span", {}, KINDS[k]), " ", h("b", {}, String(g[f][k].length))), h("ul", {class: g[f][k].length > 8 ? "many" : ""}, g[f][k].sort((a, b) => (a[1]?.o || 99) - (b[1]?.o || 99) || a[0].name.localeCompare(b[0].name)).map(([c, y]) => h("li", {}, h("a", {href: to(c)}, raw(c.name)), h("span", {class: "note"}, says(c, y), says(c, y) && y.org && ", ", y.org && raw(home_(y.org)?.short || y.org)))))))))), !Object.keys(g).length && note("No post was read yet.")]; }
     return [bar_, l.map((x, i) => house(x, i === 0)), firms.length > 0 && h("details", {class: "sheet"}, h("summary", {}, h("b", {}, "Companies and lists"), ` (${firms.length})`), h("ul", {class: "did"}, firms.map(x => h("li", {}, mark(x), " ", h("a", {href: at(x.name)}, raw(x.name)))))), !B.places.length && note("No place was read yet.")];
   }
 
@@ -215,7 +214,6 @@ async function view(a, o = {}) {
   }
 
   /* ---------- the line of time ---------- */
-  let kinds = "all";
   function time() {
     const E = [], add = (at_, k, icon, line, s) => at_ && E.push({at: at_, k, icon, line, s});
     for (const c of near()) {
@@ -240,7 +238,7 @@ async function view(a, o = {}) {
   }
 
   function draw() {
-    if (!box.isConnected) return; const p = S.who.find(p => p.id === a[1]), c = of(a[1]) || p && contact(p); sig = JSON.stringify([S.who, S.waiting, S.pairs, B]);
+    if (!box.isConnected) return; Object.assign(K, {q, see, by, how, way, kinds}); const p = S.who.find(p => p.id === a[1]), c = of(a[1]) || p && contact(p); sig = JSON.stringify([S.who, S.waiting, S.pairs, B]);
     const w = S.work || {}, busy = w.busy && w.say === "covers" && h("p", {class: "note", role: "status"}, `I am reading the covers: ${w.done} of ${w.total}`);
     box.replaceChildren(...[busy, ...(c ? person(c, cover(c)) : p ? [h("p", {class: "backline"}, h("a", {href: route("people/all")}, "All people")), did(p)] : on === "all" ? everybody() : on === "places" ? places() : on === "map" ? map() : on === "time" ? time() : on === "apart" ? apart() : home())].flat(3).filter(Boolean));
   }

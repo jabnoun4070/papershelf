@@ -7,6 +7,7 @@ What the reader corrects stands above what was read, and stays. Everything is on
 from __future__ import annotations
 
 import datetime as dt
+import difflib
 import json
 import re
 import secrets
@@ -121,19 +122,31 @@ def scripts(d: dict) -> None:
     far = [p for p in d["who"] if AR.search(p["name"]) and not p.get("gone")]
     if not far:
         return
-    from .agenda import sound
-    ear = lambda n: {s for w in _key(n) if len(s := sound(w)) > 1}
+    from .signoff import _ear
+    ear = lambda n: {s for s in _ear(n) if len(s) > 1}
     near = [(p, [ear(n) for n in [p["name"], *p.get("also", [])] if not AR.search(n)]) for p in d["who"] if not AR.search(p["name"]) and not p.get("gone")]
-    fits: dict = {}
+    fits, signs, held, wrong = {}, {}, {}, set()
+    for s in d["src"].values():
+        for r in s["rows"]:
+            if r.get("w") and r.get("post") and (g := rank(r["post"])[0]) in ("lead", "general", "head"):
+                held.setdefault(r["w"], set()).add(g)
+                if r.get("signed"):
+                    signs.setdefault(r["w"], set()).add(g)
     for a in far:
         x = ear(a["name"])
         l = [p for p, k in near if len(x) > 1 and any(len(x & y) > 1 and (x <= y or y <= x) for y in k) and [p["id"], _flat(a["name"])] not in d["apart"]]
+        if not l and a["id"] in signs:          # a letter of the name was read badly: somebody with nearly this name who holds the same post
+            close = lambda y: len(x) == len(y) > 1 and x & y and all(difflib.SequenceMatcher(None, *w).ratio() > .74 for w in zip(sorted(x - y), sorted(y - x)))
+            l = [p for p, k in near if any(close(y) for y in k) and signs[a["id"]] & held.get(p["id"], set())]
+            wrong |= {a["id"]} if len(l) == 1 else set()
         if len(l) == 1:
             fits.setdefault(l[0]["id"], []).append(a)
     by = {p["id"]: p for p in d["who"]}
     for i, l in fits.items():
         if len(l) == 1:
             _join(d, by[i], l[0])
+            if l[0]["id"] in wrong:             # its spelling is a mistake of the reader, not another way to write it
+                by[i]["also"] = [n for n in by[i]["also"] if n != l[0]["name"]]
 
 
 def _join(d: dict, a: dict, b: dict) -> None:
@@ -365,7 +378,7 @@ RANKS = [       # (group, order, one holder at a time?, words). The first that f
     ("press", 62, 0, r"\b(?:editor\w*|editeur|editrice|redact\w+|publish\w+|journalist\w*)\b"),
     ("doc", 45, 0, r"\b(?:doctorant\w*|phd (?:student|candidate|researcher)|doctoral (?:student|candidate|researcher)|stagiaire|intern)\b"),
     ("student", 70, 0, C.STUDY.pattern + r"|\b(?:etudiante?s?|student|eleve|undergraduate)\b(?! (?:recruit|affairs|service|success|union))"),
-    ("lead", 2, 0, r"\bvice[ -]?(?:president|doyen|rect|dean|chancellor)\w*|\b(?:deputy|assistant|associate|adjoint\w*) (?:director|dean|head|directeur|directrice|president)\b|direct(?:eur|rice)(?: general\w*)? (?:adjoint|delegue|des etudes)\w*|نايب"),
+    ("lead", 2, 0, r"\bvice[ -]?(?:president|doyen|rect|dean|chancellor)\w*|\b(?:deputy|assistant|associate|adjoint\w*) (?:director|dean|head|directeur|directrice|president)\b|direct(?:eur|rice)(?: general\w*)? (?:adjoint|delegue|des etudes|des stages)\w*|نايب"),
     ("lead", 1, 1, r"\b(?:president\w*|rect(?:eur|or|rice)|chancellor|doyen(?:ne)?|dean|ministre|minister|maire|mayor|headmaster|proviseure?|principal(?! \w)|gerante?|ceo|chief executive|managing director|founder|director general|direct(?:eur|rice) general\w*)\b|رييس|عميد"),
     ("lead", 1, 1, r"^\W*(?:le |la |the )?(?:direct(?:eur|rice|or))\W*(?:$|,)|^(?:ال)?مدير[هة]?$|^(?:ال)?مدير (?:ال)?عام"),
     ("lead", 1, 0, r"\bdirect(?:eur|rice|or)\b|\bc[a-z]o\b|\bchief\b.*officer|مدير"),
@@ -387,6 +400,32 @@ def rank(post: str, unit="") -> tuple[str, int, bool]:
     if not f:
         return ("office", 41, False) if re.search(r"ressources humaines|human resources|scolarite|secretariat", _flat(unit)) else ("other", 90, False)
     return next(((g, n, bool(u) and not unit) for g, n, u, rule in RANKS if rule.search(f)), ("other", 80, False))
+
+
+# What a letter in Arabic calls a post, in the words that the same people use in French
+SAME = [(r"نايب(?:ه)? رييس (?:ال)?جامعه", "Vice-président de l’université"), (r"رييس(?:ه)? (?:ال)?جامعه", "Président de l’université"), (r"(?:ال)?كاتب(?:ه)? (?:ال)?عام(?:ه)?", "Secrétaire général"), (r"(?:ال)?مدير(?:ه)? (?:ال)?عام(?:ه)?", "Directeur général"), (r"(?:ال)?مدير(?:ه)?", "Directeur"),
+        (r"(?:ال)?عميد(?:ه)?", "Doyen"), (r"نايب(?:ه)? (?:ال)?رييس(?:ه)?", "Vice-président"), (r"رييس(?:ه)? (?:ال)?(?:قسم|مصلحه)", "Chef de service"), (r"(?:ال)?رييس(?:ه)?", "Président"), (r"مدير (?:ال)?دراسات", "Directeur des études")]
+
+
+def french(post: str, she=False) -> str:
+    t = next((f for r, f in SAME if re.fullmatch(r, _flat(post))), post)
+    return re.sub(r"^Directeur", "Directrice", re.sub(r"^(Vice-président|Président|Secrétaire général|Doyen(?=$)|Chef(?= ))", lambda m: m[1] + {"Doyen": "ne", "Chef": "fe"}.get(m[1], "e"), t)) if she and t != post else t
+
+
+def _spelled(rows: dict) -> None:
+    """The head of a scan is read with a wrong letter here and there: the house is written as others write it."""
+    far = [r["org"] for l in rows.values() for r, _ in l if r.get("org") and not AR.search(r["org"]) and len(r["org"]) > 9]
+    clean = {r["org"] for l in rows.values() for r, _ in l if r.get("org") and AR.search(r["org"]) and not r.get("signed")}
+    for i, l in rows.items():
+        for n, (r, s) in enumerate(l):
+            if r.get("signed") and AR.search(r.get("org") or "") and r["org"] not in clean:
+                near = max(clean, key=lambda o: difflib.SequenceMatcher(None, _flat(o)[:len(r["org"]) + 6], _flat(r["org"])).ratio(), default="")
+                if near and difflib.SequenceMatcher(None, _flat(near)[:len(r["org"]) + 6], _flat(r["org"])).ratio() > .82:
+                    r = {**r, "org": near}
+                    l[n] = (r, s)
+            if r.get("signed") and AR.search(r.get("org") or "") and not AR.search(r["name"] if len(l) == 1 else next((x["name"] for x, _ in l if x.get("name") and not AR.search(x["name"])), r["name"])):
+                if same := [o for o in far if same_house(o, r["org"])]:      # they write their name in Latin letters: their house too
+                    l[n] = ({**r, "org": max(set(same), key=lambda o: (same.count(o), o[:1].isupper()))}, s)
 
 
 # ---------- one person ----------
@@ -504,6 +543,9 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
         post, unit, org = (shut(r.get(k, "")) for k in ("post", "unit", "org"))
         if not (post or unit or org) or r.get("left"):
             continue
+        if r.get("signed"):
+            post = re.sub(r"^(?:[Ll][ea] |[Ll]['’])", "", post)
+            post = post if AR.search(p["name"]) else french(post, bool(re.search(r"ة$", r.get("title") or "")))
         if re.search(r"(?i)\bchairs\b", post):
             post = re.sub(r"(?i)[,;]?\s*\b(?:dr|pr|prof)\.? [\w' -]+$", "", post)      # the chairs themselves stand behind their title
         if (m := re.match(r"(.{6,}), ([A-Z][A-Za-z]{2,9})$", post)) and sum(x.isupper() for x in m[2]) > 2 and (not org or BIG.search(_flat(org))) and acronym(unit) != m[2]:
@@ -739,6 +781,7 @@ def _about(out) -> dict:
     rows, houses, apart = _rows(d, papers, own)
     beat, sent = _beat(out, now)
     _nearer(rows)
+    _spelled(rows)
     known = {_key(p["name"]) for p in d["who"]}
     houses = [({**r, "house": h}, s) for r, s in houses if (h := _sound(r["house"], known))]
     chairs = lambda r: r.get("post") and re.search(r"(?i)\bchairs\b", r["post"]) and not C.ORG.search(_flat(r["org"]))      # “General Chairs” and then the names of the chairs
@@ -926,9 +969,11 @@ def _places(who: list, houses: list) -> list:
             l.sort(key=lambda n: (k not in re.sub(r"\W", "", _flat(n)), len(n)))
         x["also"] = [n for n in l if AR.search(n)][:1] if not AR.search(l[0]) else []
         short = next((n for n in l if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", n) and sum(c.isupper() for c in n) > 2), "")
+        x["alt"] = l                            # every way to write it, so that the page finds the house of each post
         x["name"], x["short"] = next((pretty(n) if n.isupper() and len(n) > 12 else n for n in l if n != short), short), short
         x["name"] = re.sub(r"^(?:l['’]\s?|la |le |les |the )(?=\w{4})", "", x["name"], flags=re.I) if not re.match(r"the \w+$", x["name"], re.I) else x["name"]
         x["name"] = calm(x["name"][:1].upper() + x["name"][1:])
+        x["alt"] = [n for n in x["alt"] if n not in (x["name"], x["short"], *x["also"])]
         if x["name"] == x["short"]:
             x["short"] = ""
     out.sort(key=lambda x: (x["ring"] != "in", -len(x["who"]), -len(x["phones"]), _flat(x["name"])))

@@ -77,7 +77,7 @@ def roles(c: dict, rank) -> list:
             continue
         l = pieces(x, rank)
         for n, p in enumerate(l):
-            add(p["s"], p["t"], unit=x.get("unit", "") if n == 0 or p["s"] in ("head", "lead", "office") or not any(q["s"] in ("head", "lead", "office") for q in l) else "", org=x.get("org", ""), src=x.get("s", ""))
+            add(p["s"], p["t"], o=rank(p["t"])[1], unit=x.get("unit", "") if n == 0 or p["s"] in ("head", "lead", "office") or not any(q["s"] in ("head", "lead", "office") for q in l) else "", org=x.get("org", ""), src=x.get("s", ""))
     late = (c.get("plan") or {}).get("terms") or []
     if c.get("does") and (not late or late[0][0] >= c["plan"]["cur"][0] - 1) and not any(r["c"] == "teach" for r in out):      # an exam plan names them as the teacher of a subject
         add("teach", "", hint="does", src=c["does"][0]["s"])
@@ -139,7 +139,7 @@ def _exam(out, p: dict) -> dict | None:
 
 def rows_of(out, p: dict, was: list) -> list:
     """The rows of one file for the book of people: who wrote it, who supervised it, who sat in the jury."""
-    from . import people
+    from . import people, signoff
     from .library import read_json
     if p.get("private") or p.get("kind") in ("Code", "Data", "Email", "Magic book", "Archive"):
         return was
@@ -163,12 +163,14 @@ def rows_of(out, p: dict, was: list) -> list:
         new.append({"name": r["name"], "title": r.get("title", ""), "role": r["role"], "p": r.get("p") or (got or {}).get("p", 1), "work": (got or {}).get("work", ""), "on": day, **grade(r.get("as", ""))})
     if p.get("kind") == "Exercises and exams" and (x := _exam(out, p)):
         new.append(x)
+    for x in signoff.read(out, p):              # who signed it, and as what
+        new.append({k: x[k] for k in ("name", "title", "post", "unit", "org", "p") if x.get(k)} | {"signed": 1, "on": _when(x.get("day"))})
     if p.get("kind") == "Research paper":
         new += [{"name": a, "role": "author", "p": 1, "paper": 1} for a in (p.get("authors") or [])[:30] if len(a.split()) > 1 and not any(alike(a, r["name"]) for r in new)]
     out_ = [dict(r) for r in was]
     for r in new:
         old = next((x for x in out_ if x.get("name") and not x.get("role") and alike(x["name"], r["name"]) == 2), None)
-        if old:
+        if old and not (r.get("signed") and r.get("post") and old.get("post") and _flat(old["post"]) != _flat(r["post"])):      # a professor who signs as the director is both
             old.update({k: v for k, v in r.items() if v and not old.get(k)})
         else:
             out_.append({k: v for k, v in r.items() if v})

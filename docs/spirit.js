@@ -147,16 +147,23 @@ let bubble = null; const unsay = quiet => { bubble?.remove(); bubble = null; if 
 const free_ = read => !document.hidden && !box && !bubble && !busy && !tucked && !kept().away && !document.querySelector("dialog[open],#coach,.bellbox") && !(read ? /^#\/(writing|code|remake|sheet)\b/ : /^#\/(writing|code|read|remake|sheet)\b/).test(location.hash) && !document.activeElement?.closest?.("input,textarea,[contenteditable=true]");
 const tr = t => window.T ? T(t) : t;
 /* A few words from her, with one or two things to press. They go away by themselves when nobody wants them. */
-function talkTo(text, acts, card, long) {
+function talkTo(text, acts, card) {
   unsay(true); bubble = h("div", {id: "wsay", role: "status"}, text && h("p", {dir: "auto"}, text), card, h("div", {class: "wmore"}, (acts || []).map(([t, f], n) => h("button", {class: n ? "do" : "do main", onclick: () => { unsay(); f?.(); }}, t)))); const own = bubble;
-  bubble.addEventListener("click", e => { if (e.target.closest(".btn.main")) setTimeout(unsay, 100); }); document.body.append(seat(bubble)); pose("talk"); setTimeout(() => bubble === own && pose("up"), Math.min(5000, 900 + 45 * String(text || "").length)); if (text) Aide.speak(tr(text)); if (!long) setTimeout(() => bubble === own && !own.matches(":hover,:focus-within") && unsay(), 22_000);
+  bubble.addEventListener("click", e => { if (e.target.closest(".btn.main")) setTimeout(unsay, 100); }); document.body.append(seat(bubble)); pose("talk"); setTimeout(() => bubble === own && pose("up"), Math.min(5000, 900 + 45 * String(text || "").length)); if (text) Aide.speak(tr(text));
+  /* Long enough to read it and to decide, then it goes by itself. Under the mouse it waits. */
+  const read = Math.min(20_000, 15_000 + 25 * own.textContent.length), line = h("i", {class: "wleft", "aria-hidden": "true", style: {animationDuration: read + "ms"}}); own.append(line); let left = read, since = Date.now(), t = 0;
+  const run = () => { since = Date.now(); clearTimeout(t); t = setTimeout(() => bubble === own && unsay(), left); own.classList.remove("held"); }, hold = () => { clearTimeout(t); left = Math.max(5000, left - (Date.now() - since)); own.classList.add("held"); };
+  own.addEventListener("pointerenter", hold); own.addEventListener("pointerleave", () => own.matches(":focus-within") || run()); own.addEventListener("focusin", hold); own.addEventListener("focusout", () => own.matches(":hover") || run()); run();
 }
+/* Has it to be said now? What is due, once a day; a day that comes near, twice at most; everything else once. */
+const fits_ = r => { const [n, day] = r.said || [0, ""], d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return r.kind === "mail" && r.n === 0 ? false : r.kind === "due" ? day !== today : r.kind === "date" ? n < 2 && day !== today : !n; };
+const say_ = k => { told(k); Aide.ask("api/aide", {do: "said", key: k}).catch(() => {}); };
 /* Once a day she says the things that matter most. */
 async function wakeUp() {
   if (document.querySelector("dialog[open],#coach") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
-  if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } if (!b.set.speak || !b.rows.length || box) return;
-  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; told(c.key); act("stretch", 1600); pose("up");
-  talkTo(hi, [b.rows.length > 1 && [`${b.rows.length - 1} more`, () => open("What do I have to do?")], ["Later", null]].filter(Boolean), Aide.card(c, () => setTimeout(unsay, 200)), true); Aide.speak(`${tr(hi)} ${tr(c.say)}`);
+  if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } b.rows = b.rows.filter(fits_); if (!b.set.speak || !b.rows.length || box) return;
+  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; say_(c.key); act("stretch", 1600); pose("up");
+  talkTo(hi, [b.rows.length > 1 && [`${b.rows.length - 1} more`, () => open("What do I have to do?")], ["Later", null]].filter(Boolean), Aide.card(c, () => setTimeout(unsay, 200))); Aide.speak(`${tr(hi)} ${tr(c.say)}`);
 }
 /* What she has said already is not said again. */
 const told = k => { const l = kept().told || []; if (k) keep({told: [...l.filter(x => x !== k), k].slice(-120)}); return l; };
@@ -166,8 +173,8 @@ async function notice() {
   if (free_(true) && Date.now() - touched < 5 * 60_000 && Date.now() - typed > 5000 && kept().day === new Date().toDateString()) {
     let b = null; try { b = await Aide.ask("api/aide"); } catch { /* the library is closed */ } const known = told();
     if (b?.set.speak && free_(true)) {
-      const reads = !free_(), id = here(), l = b.rows.filter(r => !known.includes(r.key) && (!reads || r.kind === "cite" && r.book === id)), c = l.find(r => r.kind === "cite" && r.book === id) || l.find(r => ["mail", "due"].includes(r.kind)) || l.find(r => ["cite", "date", "agenda", "news"].includes(r.kind)), gap = Date.now() - spoke;
-      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { spoke = Date.now(); told(c.key); act("hop", 900); if (c.kind === "mail" && c.n) mailCame(c); else talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200)), true); if (!(c.kind === "mail" && c.n)) Aide.speak(tr(c.say)); }
+      const reads = !free_(), id = here(), l = b.rows.filter(r => fits_(r) && !known.includes(r.key) && (!reads || r.kind === "cite" && r.book === id)), c = l.find(r => r.kind === "cite" && r.book === id) || l.find(r => ["mail", "due"].includes(r.kind)) || l.find(r => ["cite", "date", "agenda", "news"].includes(r.kind)), gap = Date.now() - spoke;
+      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { spoke = Date.now(); say_(c.key); act("hop", 900); if (c.kind === "mail" && c.n) mailCame(c); else talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200))); if (!(c.kind === "mail" && c.n)) Aide.speak(tr(c.say)); }
       else if (!c && life() === "lively" && gap > 50 * 60_000) { spoke = Date.now(); quip(Math.random() < .5 ? "work" : "play"); }
     }
   }
@@ -175,7 +182,7 @@ async function notice() {
 }
 function mailCame(c) {
   const one = c.n === 1; talkTo(one ? `${c.who} sent you an email. Will you not have a look?` : `${c.n} new emails that matter are here. Shall I tell you what they want?`,
-    [[one ? "What does it say?" : "Tell me", () => open(one ? `${tr("Sum up the last mail from")} ${c.who}` : tr("Sum up my new mails"))], ["Open it", () => Aide.go(c.act[1])], ["Later", null]], h("p", {class: "wq1 notr", dir: "auto"}, one ? (/“(.+)”/.exec(c.say) || [])[1] || "" : ""), true);
+    [[one ? "What does it say?" : "Tell me", () => open(one ? `${tr("Sum up the last mail from")} ${c.who}` : tr("Sum up my new mails"))], ["Open it", () => Aide.go(c.go || c.act[1])], ["Later", null]], h("p", {class: "wq1 notr", dir: "auto"}, one ? c.one || "" : ""));
 }
 /* Small things to say, never twice in a row, and only when nobody is writing. */
 const QUIPS = {back: ["You are back! I kept your place.", "There you are. I counted the books twice while you were away."], work: ["You have been at it for a while. A glass of water?", "Shall we stretch? I begin.", "If something can wait until tomorrow, tell me. I remind you."], play: ["I found a book that is older than me. It still smells of ink.", "Do you know that I can draw a circuit from one sentence? Try me.", "I tried to read upside down. Not recommended.", "Press me when you cannot find something. That is my favourite game."]};

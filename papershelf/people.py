@@ -458,7 +458,7 @@ def alike(a: str, b: str) -> int:
         return 1
     if bool(AR.search(a)) != bool(AR.search(b)):
         from .agenda import sound
-        p, q = ({s for w in k if len(s := sound(w)) > 1} for k in (x, y))
+        p, q = ({s.replace("g", "k") for w in k if len(s := sound(w)) > 1} for k in (x, y))      # قرمود is Garmoud
         return int(len(p & q) > 1 and (p <= q or q <= p))
     if len(x) == len(y) and len(x) > 1 or len(both) > 1:
         left, right = sorted(x - y), sorted(y - x)

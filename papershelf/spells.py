@@ -102,7 +102,8 @@ class Room:
         """The place of a new book, remembered with what it was made from."""
         if not self.folder.is_dir():
             raise ValueError("Your folder was not found, so the new book has no place to go.")
-        p = fresh(self.folder / folder, name)
+        n = Path(re.sub(r"[/\\]", " ", str(name)))      # a title such as “Benchmarks: a review” would become a hidden part of a file in Windows
+        p = fresh(self.folder / folder, safe(n.stem, 120) + n.suffix)
         self.note(p, spell, of, more)
         return p
 
@@ -113,7 +114,8 @@ class Room:
 
     def take(self, name: str) -> Path:
         """The place of a file to take away. It does not go on the shelves."""
-        return fresh(self.made, name)
+        n = Path(re.sub(r"[/\\]", " ", str(name)))
+        return fresh(self.made, safe(n.stem, 120) + n.suffix)
 
     def shelf(self, p: Path, say: str, **k) -> dict:
         rel = p.relative_to(self.folder).as_posix()

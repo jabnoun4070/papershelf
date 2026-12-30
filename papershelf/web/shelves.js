@@ -852,7 +852,7 @@ function trial() {
   if (wish !== "auto" || learned.tried && (!learned.grade || /swiftshader|llvmpipe|softpipe|basic render|software/i.test(learned.chip) || Date.now() - learned.tried < 12096e5)) return;
   const gl = renderer.getContext(), px = new Uint8Array(4), cost = g => { setGrade(g); suit(); const all = []; for (let i = 0; i < 6; i++) { const t = performance.now(); renderer.shadowMap.needsUpdate = true; renderer.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); all.push(performance.now() - t); } return all.slice(2).sort((a, b) => a - b)[1]; };
   let g = 0; pinch = learned.pinch = 1; const ms = []; while (g < 3 && ms.push(cost(g)) && ms[g] > 11) g++; learned.tried = Date.now(); learned.ms = ms.map(Math.round); setGrade(g, true);
-  if ((g === 3) !== keeps && !sessionStorage.getItem("papershelf-again")) { sessionStorage.setItem("papershelf-again", "1"); location.reload(); }      // the lightest shelves need a picture that stays
+  if ((g === 3) !== keeps && !sessionStorage.getItem("papershelf-regrade")) { sessionStorage.setItem("papershelf-regrade", "1"); location.reload(); }      // the lightest shelves need a picture that stays
 }
 /* ---------- only what moved is drawn again ---------- */
 const stood = new Map(), corner = V(0, 0, 0), BOX = new THREE.Box3(); let view3 = "", veil3 = -1, inside3 = false;
@@ -910,7 +910,7 @@ function tick(now) {
   const due = shadowDue; shadowDue = false; whole = paint(due);
 }
 let beat = 0, whole = false;
-$("gfx").value = wish; $("gfx").onchange = e => { wish = e.target.value; try { localStorage.setItem("papershelf-graphics", wish); if (wish === "auto") localStorage.removeItem("papershelf-grade"); sessionStorage.removeItem("papershelf-again"); } catch { /* not kept */ } pinch = 1; learned.pinch = 1; if (wish === "auto" || wish === "3" !== keeps) return location.reload(); setGrade(+wish); say({ auto: "The shelves now choose by themselves", 0: "Rich: shadows, reflections and full sharpness", 1: "Balanced: lighter while the books move", 2: "Light: simple shadows", 3: "Lightest: for a computer without a graphics chip" }[wish]); };
+$("gfx").value = wish; $("gfx").onchange = e => { wish = e.target.value; try { localStorage.setItem("papershelf-graphics", wish); if (wish === "auto") localStorage.removeItem("papershelf-grade"); sessionStorage.removeItem("papershelf-regrade"); } catch { /* not kept */ } pinch = 1; learned.pinch = 1; if (wish === "auto" || wish === "3" !== keeps) return location.reload(); setGrade(+wish); say({ auto: "The shelves now choose by themselves", 0: "Rich: shadows, reflections and full sharpness", 1: "Balanced: lighter while the books move", 2: "Light: simple shadows", 3: "Lightest: for a computer without a graphics chip" }[wish]); };
 if (grade) setGrade(grade);
 addEventListener("resize", () => resize()); document.querySelector("h1").textContent = document.title = LIB.name || "Papershelf"; showSort(); makeRooms(); showRooms(); bindRoom(); resize(); frameCamera(); trial(); renderer.compile(scene, camera); renderer.setAnimationLoop(tick);
 document.addEventListener("visibilitychange", () => renderer.setAnimationLoop(document.hidden ? null : tick));

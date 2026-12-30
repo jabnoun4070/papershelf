@@ -5,7 +5,7 @@ const A = window.App; if (!A?.save || window.DATA) return;
 const {h, main, route, header, toast} = A, why = e => typeof e === "string" ? e : "The library server is not answering. Start it again.", raw = (t, k = "bdi") => h(k, {class: "notr", dir: "auto"}, t), note = (...t) => h("p", {class: "note"}, t);
 const ask = async b => { const r = await fetch("api/logos", b ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)} : {cache: "no-store"}), d = await r.json(); if (!r.ok) throw d.error; return d; };
 const fold = t => String(t || "").toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f\u064b-\u065f]/g, ""), pic = r => `logos/${r.id}.png?${r.w}x${r.h}`;
-let S = null, dark = false, q = "", only = "";
+const K = Stay.of("logos", {dark: false, q: "", only: ""}); let S = null, {dark, q, only} = K;
 
 async function view() {
   header("logos"); const box = h("div", {"data-logos": ""}, h("progress")); let timer = 0, sig = "";
@@ -21,7 +21,7 @@ async function view() {
       h("div", {class: "acts tight"}, r.plain != null && r.px && h("button", {class: "link", title: r.plain ? "Take the background away again, larger and sharper" : "The way it was in the document, with its background", onclick: e => act(e.currentTarget, {do: "plain", id: r.id, plain: !r.plain})}, r.plain ? "Clean it" : "As it was"), h("button", {class: "link", onclick: e => { const b = e.currentTarget; more.replaceChildren(h("p", {}, "Its file goes to the recycle bin, and it is not looked for again."), h("div", {class: "acts"}, h("button", {class: "btn", onclick: x => act(x.currentTarget, {do: "no", id: r.id}, "Taken away")}, "Take it away"), h("button", {class: "btn", onclick: () => more.replaceChildren()}, "Keep it"))); }}, "Not a logo")), more);
   }
   function draw() {
-    if (!box.isConnected) return;
+    if (!box.isConnected) return; Object.assign(K, {dark, q, only});
     const w = S.work, busy = w.now === "logos", lack = S.rows.filter(r => !r.name).length, doubt = S.rows.filter(r => r.name && !r.sure).length, words = fold(q).split(/\s+/).filter(Boolean);
     const rows = S.rows.filter(r => (only !== "lack" || !r.name) && (only !== "doubt" || r.name && !r.sure) && words.every(x => fold(r.name + " " + r.guess + " " + r.from.map(f => f.title).join(" ")).includes(x)));
     sig = JSON.stringify([S.rows, S.on, S.waiting, w, S.study]);

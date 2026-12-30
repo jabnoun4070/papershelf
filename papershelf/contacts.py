@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .people import AR, NOT, SMALL, _flat, _key, alike, person
 
-READ = 5                                        # raise it to have everything read again
+READ = 6                                        # raise it to have everything read again
 
 # ---------- the words ----------
 _AR = r"[\u0620-\u064a]"
