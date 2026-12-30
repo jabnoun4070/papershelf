@@ -179,7 +179,8 @@ def _s(name: str):
     if name not in _S:
         import onnxruntime as ort
         o = ort.SessionOptions()
-        o.intra_op_num_threads = max(1, min(6, power.cores() - (power.cores() > 2)))
+        o.intra_op_num_threads = max(1, min(4, power.cores() // 2))      # half of the computer stays with the reader
+        o.add_session_config_entry("session.intra_op.allow_spinning", "0")
         o.log_severity_level = 3
         if not _S:
             threading.Thread(target=_rest, daemon=True).start()

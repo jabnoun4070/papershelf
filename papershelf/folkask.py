@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from . import contacts as C
-from . import bonds, folk, terms
+from . import bonds, folk, terms, trades
 from .contacts import AR, _flat, _key, acronym, number, same_house, tail
 from .folk import BIG, DAY, _day, _near, about, job, rank, tell, ties
 
@@ -19,7 +19,9 @@ ASKS = [("phones", r"\b(?:tele)?phones?\b|\btel\b|\bnumeros?\b|\bnumbers?\b|\bgs
 ASKS = [(k, re.compile(r)) for k, r in ASKS]
 SAME = [("secretaire", "secretary", "كاتب", "كاتبه", "sg"), ("general", "generale", "generaux", "generales", "عام"), ("directeur", "director", "directrice", "head", "chef", "مدير", "مديره", "boss"), ("president", "presidente", "رييس", "رييسه", "chancellor", "rector", "recteur"), ("vice", "نايب", "نايبه"), ("doyen", "dean", "doyenne", "عميد"),
         ("responsable", "charge", "responsible", "manager", "مسوول"), ("professeur", "professor", "teacher", "enseignant", "teaches", "teach", "enseigne", "prof", "استاذ", "يدرس", "تدرس"), ("ressources", "hr", "rh", "personnel", "contrat", "contrats", "contract", "contracts", "عقد", "عقود", "الموارد"), ("humaines", "human", "البشريه"), ("bureau", "office", "مكتب"), ("qualite", "quality", "الجوده"),
-        ("informatique", "computer", "اعلاميه"), ("universite", "university", "جامعه"), ("faculte", "faculty", "كليه"), ("institut", "institute", "معهد"), ("departement", "department", "قسم"), ("doctorale", "doctoral", "دكتوراليه", "دكتوراه"), ("ecole", "school", "مدرسه"), ("editeur", "editor", "publisher"), ("chair", "chairs", "chairman"), ("ingenieur", "engineer", "مهندس"), ("assistant", "assistante", "مساعد")]
+        ("informatique", "computer", "اعلاميه"), ("universite", "university", "جامعه"), ("faculte", "faculty", "كليه"), ("institut", "institute", "معهد"), ("departement", "department", "قسم"), ("doctorale", "doctoral", "دكتوراليه", "دكتوراه"), ("ecole", "school", "مدرسه"), ("editeur", "editor", "publisher"), ("chair", "chairs", "chairman"), ("ingenieur", "engineer", "مهندس"), ("assistant", "assistante", "مساعد"),
+        ("coiffeur", "coiffeuse", "hairdresser", "hairstylist", "barbier", "barber", "visagiste", "حلاق", "حلاقه"), ("plombier", "plumber", "سباك"), ("electricien", "electrician", "كهربايي"), ("menuisier", "carpenter", "joiner", "نجار"), ("macon", "mason", "bricklayer", "بناء"), ("mecanicien", "mechanic", "ميكانيكي"), ("peintre", "painter", "دهان"), ("chauffeur", "driver", "سايق"),
+        ("dentiste", "dentist", "اسنان"), ("medecin", "doctor", "physician", "docteur", "طبيب", "طبيبه"), ("batiment", "construction", "building", "builder", "travaux", "بناءات"), ("entreprise", "company", "societe", "firm", "شركه"), ("client", "cliente", "customer", "حريف", "زبون"), ("locataire", "tenant", "متسوغ"), ("proprietaire", "owner", "landlord", "مالك"), ("gerant", "gerante", "patron", "صاحب"), ("photographe", "photographer", "مصور"), ("couturiere", "couturier", "seamstress", "tailor", "tailleur", "خياط", "خياطه"), ("boulanger", "baker", "خباز")]
 SAME = {w: l[0] for l in SAME for w in l}
 FILL = set("""who whom whose what which where when how is are was the a an of at in for to and or do does did can could you i me my we our us give tell show find know please have has there about with it he she they him her his their s
  qui que quoi quel quelle quels quelles est sont le la les l un une des du de d au aux en et ou a ai je tu il elle me moi mon ma mes nous notre vous peux pouvez donne dis trouve cherche svp avec sur son sa ses c ce cette s occupe
@@ -62,7 +64,7 @@ LIST = re.compile(r"^(?:please )?(?:list|name|show(?: me)?|give me|which|liste|q
 FILL |= set("""join get hold should must shall need want speak talk ask dois doit faut parler demander adresser list name all every everybody everyone show know knows knew known among else other others same together colleague colleagues before previous previously former formerly old earlier predecessor used ex was were been now today currently still
  since long become became last time ever tell more everything something about liste tous toutes tout toute connais connait autre autres meme ensemble collegue collegues avant ancien ancienne anciens precedent precedente etait etaient maintenant actuel actuelle actuellement depuis quand
  parle sais tell current present montre nom noms names comment used working travaillent sont يعمل يعملون كان سابق السابق قبل الان من هم زملاء""".split())
-GROUP = [("student", {"etudiant", "etudiante", "student", "eleve", "طالب", "طلبة", "طلاب", "طلبه"}), ("doc", {"doctorant", "doctorante", "phd", "student", "doctoral"}), ("tech", {"ingenieur", "technicien", "technician"}), ("press", {"editeur", "redacteur"}), ("health", {"medecin", "doctor"}), ("law", {"avocat", "lawyer"})]
+GROUP = [("client", {"client", "patient"}), ("owner", {"proprietaire", "locataire"}), ("student", {"etudiant", "etudiante", "student", "eleve", "طالب", "طلبة", "طلاب", "طلبه"}), ("doc", {"doctorant", "doctorante", "phd", "student", "doctoral"}), ("tech", {"ingenieur", "technicien", "technician"}), ("press", {"editeur", "redacteur"}), ("health", {"medecin", "doctor"}), ("law", {"avocat", "lawyer"})]
 THING = {"professeur", "responsable", "module", "exam", "examen", "cour", "course"}
 
 
@@ -164,7 +166,7 @@ def asked(out, text: str, flat: str) -> dict | None:
     if one and len(one) == 1 and HEARD.search(bare):
         return {**told, "way": "heard", "cards": one}
     field = next((k for k, rule in ASKS if rule.search(bare)), "")
-    who = bool(re.match(r"^(?:(?:and|et|please|tell me|dis moi|do you know|sais tu|و) )*(?:who|whom|qui|c est qui|من(?! (?:فضلك|اجل))|شكون|اشكون)\b", bare))
+    who = bool(re.match(r"^(?:(?:and|et|please|tell me|dis moi|do you know|sais tu|و) )*(?:who|whom|qui|c est qui|من(?! (?:فضلك|اجل))|شكون|اشكون)\b", bare)) or bool((m := re.fullmatch(r"(?:my|our|mon|ma|notre) (.{3,30})", bare)) and (trades.CRAFT.search(m[1]) or re.search(r"dentist|doctor|medecin|landlord|proprietaire|client", m[1])))
     if re.search(r"\b(?:write|ecris|redige|send|envoie|draft|translate|traduis|remind|rappelle)\b|\b(?:last|latest|new|unread|dernier|derniers|nouveaux?|show|open|montre|ouvre|lis|sum up|summari[sz]e|resume)\b.*\bmails?\b|\b(?:wrote|cites?|cited|invented|won|painted)\b|اكتب|ارسل|ترجم", bare):
         return None
     past, tells, lists = bool(BEFORE.search(bare)), bool(ABOUT.search(bare)), bool(LIST.search(bare))

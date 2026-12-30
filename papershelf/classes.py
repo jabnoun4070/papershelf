@@ -7,6 +7,7 @@ from __future__ import annotations
 import itertools
 import re
 from difflib import SequenceMatcher
+from functools import lru_cache
 from pathlib import Path
 
 from . import contacts as C
@@ -106,6 +107,7 @@ def of(out, p: dict) -> list[dict]:
 
 
 # ---------- one student, written by different hands ----------
+@lru_cache(100_000)
 def close(a: str, b: str) -> float:
     """How much two names are the same, whatever the order and the spelling: Tarnnow Abderrazek and TARNOW ABED RAZEK."""
     if C.alike(a, b) == 2:

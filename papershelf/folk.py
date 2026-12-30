@@ -16,7 +16,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import bonds, terms, vault
+from . import bonds, terms, trades, vault
 from . import contacts as C
 from .contacts import AR, SHARED, _flat, _key, acronym, alike, number, same_house, tail
 
@@ -380,7 +380,7 @@ def _papers(out) -> dict:
 def _stamp(p: dict):
     """Which reading a file had. A picture has one of its own, so that the others are not read again when the eyes learn something."""
     from . import posted
-    return C.READ + posted.READ / 10 if "picture" in (p.get("what") or "").lower() else C.READ
+    return C.READ + posted.READ / 10 * ("picture" in (p.get("what") or "").lower()) + trades.READ / 100 * (p.get("kind") in C.trades_of)
 
 
 def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
@@ -444,18 +444,22 @@ def reread(out, pid: str) -> None:
 
 # ---------- posts, by what they mean ----------
 RANKS = [       # (group, order, one holder at a time?, words). The first that fits is taken
+    ("client", 52, 0, r"^(?:client\w*|customer|buyer|patiente?|acheteu\w+|(?:ال)?(?:حريف|زبون|عميل|مشتري))$"),
+    ("owner", 46, 0, r"^(?:proprietaire|bailleu\w+|owner|landlord|landlady|locataire|preneu\w+|tenant|(?:ال)?(?:مالك|موجر|متسوغ))$"),
     ("tech", 30, 0, r"^مهندس"),
     ("conf", 60, 0, r"\b(?:chairs?|chairman|chairwoman|program committee)\b"),
     ("press", 62, 0, r"\b(?:editor\w*|editeur|editrice|redact\w+|publish\w+|journalist\w*)\b"),
     ("doc", 45, 0, r"\b(?:doctorant\w*|phd (?:student|candidate|researcher)|doctoral (?:student|candidate|researcher)|stagiaire|intern)\b"),
     ("student", 70, 0, C.STUDY.pattern + r"|\b(?:etudiante?s?|student|eleve|undergraduate)\b(?! (?:recruit|affairs|service|success|union))"),
     ("lead", 2, 0, r"\bvice[ -]?(?:president|doyen|rect|dean|chancellor)\w*|\b(?:deputy|assistant|associate|adjoint\w*) (?:director|dean|head|directeur|directrice|president)\b|direct(?:eur|rice)(?: general\w*)? (?:adjoint|delegue|des etudes|des stages)\w*|نايب"),
+    ("lead", 1, 0, r"^صاحب[هة]? (?:ال)?(?:محل|شركه|مطعم|ورشه|موسسه|مغازه)"),
     ("lead", 1, 1, r"\b(?:president\w*|rect(?:eur|or|rice)|chancellor|doyen(?:ne)?|dean|ministre|minister|maire|mayor|headmaster|proviseure?|principal(?! \w)|gerante?|ceo|chief executive|managing director|founder|director general|direct(?:eur|rice) general\w*)\b|رييس|عميد"),
     ("lead", 1, 1, r"^\W*(?:le |la |the )?(?:direct(?:eur|rice|or))\W*(?:$|,)|^(?:ال)?مدير[هة]?$|^(?:ال)?مدير (?:ال)?عام"),
     ("lead", 1, 0, r"\bdirect(?:eur|rice|or)\b|\bc[a-z]o\b|\bchief\b.*officer|مدير"),
     ("general", 5, 1, r"\bsecretaire general\w*|\bsecretary general\b|\bregistrar\b|(?:ال)?كاتب (?:ال)?عام"),
     ("head", 10, 0, r"\bchef(?:fe)?s? (?:de|du|d)\b|\bhead\b|\bresponsables?\b|\bmanager\b|\blead(?:er)?\b|\bsupervisor\b|\bcoordinat\w+|\bcharge\w* (?:de|des|du)\b|مسوول|منسق|رييس مصلحه"),
     ("teach", 20, 0, r"\bprofess\w+|\blecturer\b|\bmaitres?\b|\benseign\w+|\bteacher\b|\btutor\b|\bassistante? (?:professor|contract\w+|technolog\w+|hospital\w*)|\bpost ?-?doc\w*|\bcherche\w+|\bresearch\w*|\bscientist\b|\binvestigator\b|\bfellow\b|\bdoct(?:eur|or)\b|استاذ|باحث|محاضر"),
+    ("craft", 44, 0, trades.CRAFT.pattern),
     ("tech", 30, 0, r"\bingenieu\w+|\bengineer\w*|\btechnicien\w*|\btechnician\b|\bdevelop\w+|\barchitect\w*|\bdata\b|\banalyst\w*|\bdesigner\b|مهندس|تقني"),
     ("health", 32, 0, r"\bmedecin\w*|\bphysician\b|\bsurgeon\b|\binfirmi\w+|\bnurse\b|\bpharmac\w+|\bpsycholog\w+|\bdentist\w*|طبيب"),
     ("law", 34, 0, r"\bavocat\w*|\blawyer\b|\battorney\b|\bcounsel\b|\bnotaire\b|\bhuissier\b|\bgreffi\w+|محام"),
@@ -834,10 +838,27 @@ def _apart(p: dict, short: set) -> str | None:
     return " ".join(left) if sum(len(x) > 2 for x in left) > 1 else ""
 
 
+_LOGOS: dict = {}
+
+
+def _logos(out) -> int:
+    """What the logos say about names. Their file changes with every page that is looked at, and that is no reason to make everything again."""
+    from . import logos
+    try:
+        s = (Path(out) / "logos" / "logos.json").stat()
+    except OSError:
+        return 0
+    now = (str(out), s.st_mtime_ns, s.st_size)
+    if _LOGOS.get("at") != now:
+        _LOGOS.update(at=now, sign=hash(str([(k, i["name"], i["guess"], i["yours"], i["own"]) for k, i in logos.load(out)["items"].items()])))
+    return _LOGOS["sign"]
+
+
 def about(out) -> dict:
     """Everybody, and every house, as the page shows them. Made again only when the book, the shelves, the mail or the day changed."""
     key = [int(time.time() // 21600)]
-    for f in (FILE, "data/library.js", "me.json", "mail.json", "people.json", "calendar.json", "logos/logos.json"):
+    key.append(_logos(out))
+    for f in (FILE, "data/library.js", "me.json", "mail.json", "people.json", "calendar.json"):
         try:
             key.append((s := (Path(out) / f).stat()).st_mtime_ns + s.st_size)
         except OSError:
@@ -940,9 +961,13 @@ def _about(out) -> dict:
     s = post.state(out)
     here = {c["id"] for c in near}
     names = {_key(n): c for c in who for n in [c["name"], *c.get("also", [])]}
-    places, items = _places(near, houses), logos.load(out)["items"]
+    places, items, said = _places(near, houses), logos.load(out)["items"], bonds.longs(out, papers)
     for x in places:
         n = [x["name"], x.get("short", ""), *x.get("also", [])]
+        if l := [y for k in (x["name"], x.get("short", "")) for y in said.get(k, [])[:4]]:
+            n += l
+            if len(x["name"].split()) == 1:     # ISMBR, and what it stands for
+                x["long"] = min(l, key=lambda t: (t.isupper(), len(t)))
         if (k := next((d["logo"][_flat(m)] for m in n if m and _flat(m) in d["logo"]), None)) is not None:      # the reader chose it, or said that there is none
             x["logo"] = k if k in items else ""
         else:

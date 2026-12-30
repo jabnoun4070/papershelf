@@ -1,5 +1,27 @@
 # What changed
 
+## 2.21.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.21.0-parts1.zip`.
+
+**The whole library in a second place**
+- **Safety and updates** has a backup of everything Papershelf knows, in the folder of Google Drive, OneDrive or Dropbox, on a USB disk, or in two places at once. It is locked with your password.
+- Only what is new is sent. The first backup is large, the next ones are small, and each one alone brings everything back.
+- **Bring a library back** puts it on a new computer as a whole: people, mails, dates, notes and texts, and your own files too when you chose so.
+- It makes itself every 1, 2, 3 or 7 days while Papershelf is open.
+
+**Smoother**
+- The page of people was made again every twenty seconds because the list of logos was written again without a reason. Both are gone, and making the page takes a small part of the time it took.
+- Reading pictures in the background leaves half of the computer to you.
+
+**Logos from new documents**
+- A small picture that a PDF puts on a cover or a letterhead is taken as a logo, whole, also when no word in it can be read. Until now a long document such as a thesis lost most of them. Portraits and figures stay out.
+- The name is read in Latin and Arabic letters. A short name such as ISMBR finds its logo through what a text says it stands for.
+
+**People outside of institutes**
+- Bills, quotes, leases, prescriptions and cards of shops are read: the shop is a place, and the client, the owner, the tenant or the hairdresser is a person with their own number.
+- Ask “Who is my hairdresser?” or “the number of the plumber”.
+
 ## 2.20.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.1-parts1.zip`.

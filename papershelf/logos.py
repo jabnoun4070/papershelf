@@ -3,7 +3,7 @@
 How they are found, without any model:
 1. Panels: equal light or dark panels in rows, one logo in each. A line of words that stands at the same height in most panels is a caption and is cut off; it gives the name.
 2. Groups: four or more marks of about the same size that stand apart from each other, such as "Our partners".
-3. The head and the foot of a letter: compact marks that are not words.
+3. The head and the foot of a letter: compact marks that are not words. A PDF says itself where a picture was put: on a cover or in a letterhead such a small picture is a logo as a whole, with the words in it.
 4. A picture that is nothing but one logo.
 What is written in or under a logo gives its name; round seals are unrolled first. The models for pictures, when they are here, only suggest a name. The reader has the last word.
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -26,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-RULE = 3        # what counts as a logo; a new rule looks at the files again
+RULE = 4        # what counts as a logo; a new rule looks at the files again
 SMALL = {"of", "the", "de", "du", "des", "la", "le", "les", "et", "and", "for", "d", "l", "in", "sa", "del", "di"}
 NOISE = re.compile(r"^(www\.|https?:|@)|\.(com|org|net|gov|edu|tn|fr|ph)\b|^\W*$|^[\d\W]+[BMK%€$]?$", re.I)
 
@@ -214,13 +215,23 @@ def spots(im: Image.Image, page=False) -> list[dict]:
     if min(H, W) > 250 and (g := _group(marks)) and (not page or all(b[2] < .3 * W and b[3] < .2 * H for b in g)):
         out += [{"box": b, "name": "", "how": "group"} for b in g]
     if page:
+        put = im.info.get("put") or []
+        out = [o for o in out if not any(_over(o["box"], b) for b in put)] + [{"box": b, "name": "", "how": "put"} for b in put]
         for b in marks:
+            if any(_over(b, c) for c in put):
+                continue
             if b not in [o["box"] for o in out] and (b[1] + b[3] < .24 * H or b[1] > .86 * H) and b[2] < .4 * W and b[3] < .2 * H:
                 out.append({"box": b, "name": "", "how": "head"})
     if not out and not page and reads and _alone(a, words):
         x, y, w, h = _tight(a, (0, 0, W, H), inset=0) or (0, 0, W, H)
         out.append({"box": (x, y, w, h), "name": "", "how": "alone"})
     return out
+
+
+def _over(a, b) -> bool:
+    """Does one box lie on the other for the most part?"""
+    u, v = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    return u > 0 and v > 0 and u * v > .4 * min(a[2] * a[3], b[2] * b[3])
 
 
 def _emblem(a: np.ndarray, box) -> float:
@@ -367,6 +378,38 @@ def written(cut: np.ndarray) -> str:
                         e[1] += 1
     good = [e for e in seen.values() if len(e[0]) > 1 and e[1] > 2]
     return _plain(" ".join(e[4] for e in sorted(good, key=lambda e: (round(e[3] * 6), e[2]))))
+
+
+def read_(cut: np.ndarray) -> str:
+    """The name in a logo as the eyes read it, when they are here: the line that names a house, else the largest words."""
+    from . import eyes
+    if not eyes.ready():
+        return ""
+    from .contacts import AR
+    im = Image.fromarray(cut)
+    k = max(1.0, 900 / max(im.size))
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    quads = eyes.find(im)
+    crops = [eyes.take(im, q) for q in quads]
+    far = eyes.arabic(crops) if crops and eyes.arabic_there() else [("", 0.0)] * len(crops)
+    rows = []
+    for q, l, (a, p) in zip(quads, eyes.words(crops) if crops else [], far):
+        t, sure = (a, p) if len(AR.findall(a)) > 4 and p > .7 and p > l["sure"] - .1 else (l["text"], l["sure"])
+        t = " ".join(t.split()).strip(" -–_,;:|«»\"'“”")
+        if sure > (.64 if AR.search(t) and len(t) > 14 else .82) and len(re.findall(r"[^\W\d_]", t)) > 2:
+            rows.append((float(q[:, 1].min()), float(q[:, 1].max() - q[:, 1].min()), t))
+    rows.sort()
+    t = ""
+    for n, (_, _, x) in enumerate(rows):
+        if HOUSE.match(x) and len(x.split()) > 1:
+            t = x + (" " + rows[n + 1][2] if n + 1 < len(rows) and (AR.search(x) and AR.search(rows[n + 1][2]) or re.match(r"(?i)(?:et|de|du|des|of|and|for)\s", rows[n + 1][2])) else "")
+            break
+    if not t and rows:
+        high = max(h for _, h, _ in rows)
+        t = " ".join(x for _, h, x in rows if h > .55 * high and not AR.search(x)) or rows[0][2]
+    if sum(c.isupper() for c in t) > .4 * sum(c.isalpha() for c in t) and len(t.split()) > 1:
+        t = " ".join(w if len(w) < 5 and w.isupper() and w.lower() not in SMALL | {"on"} or "@" in w else w.lower() if n and w.lower() in SMALL | {"on"} else w.capitalize() for n, w in enumerate(t.split()))
+    return t[:80].strip()
 
 
 def under(cut: np.ndarray) -> str:
@@ -562,8 +605,67 @@ def views(f: Path):
                     continue
             for i in first + more[:9]:
                 w, h = pdf[i].get_size()
-                im = pdf[i].render(scale=min(2.6, 2400 / max(w, h, 1))).to_pil().convert("RGB")
+                k_ = min(2.6, 2400 / max(w, h, 1))
+                im = pdf[i].render(scale=k_).to_pil().convert("RGB")
+                im.info["put"] = _put(pdf[i], np.asarray(im), k_, i, w, h) if h > w else []
                 yield im, i + 1, h > w or i not in more
+
+
+def _put(page, a: np.ndarray, k: float, n: int, w: float, h: float) -> list[tuple[int, int, int, int]]:
+    """The small pictures that were put on a cover, on a letterhead or at the foot of a page, as (x, y, width, height)."""
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+    got: list = []
+    try:
+        if page.get_rotation():
+            return []
+        text = page.get_textpage().get_text_range() if n < 2 else ""
+        words = len(text.split())
+        cover = n == 0 and 12 < words < 330 or n == 1 and 12 < words < 200 and bool(COVER.search(text))
+        deep = .46 if cover else .2 if n == 0 else .13
+        for o in itertools.islice(page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_FORM], max_depth=1), 400):
+            x0, y0, x1, y1 = o.get_bounds()
+            x0, x1, y0, y1 = max(0, x0), min(w, x1), max(0, h - y1), min(h, h - y0)
+            u, v = x1 - x0, y1 - y0
+            if u > .55 * w and 20 < v < .2 * h and y1 < .26 * h and n == 0:      # the whole head is one picture: the logos stand in it
+                x, y, p, q = (round(z * k) for z in (x0, y0, u, v))
+                c = a[y:y + q, x:x + p]
+                got += [(x + b[0], y + b[1], b[2], b[3]) for b in _marks(c, _read(c, "11")) if _emblem(c, b) > .5 and _solid(c, b) and b[2] < .4 * p] if min(c.shape[:2]) > 40 else []
+                continue
+            if u < 18 or v < 14 or u > .46 * w or v > .2 * h or not .22 < u / v < 7 or y1 > deep * h and y0 < .88 * h:
+                continue
+            got.append(tuple(round(q * k) for q in (x0, y0, u, v)))
+    except (pdfium.PdfiumError, OSError, ValueError):
+        return []
+    for b in list(got):                             # a picture on a picture: the outer one counts
+        if any(c != b and c[0] <= b[0] + 2 and c[1] <= b[1] + 2 and c[0] + c[2] >= b[0] + b[2] - 2 and c[1] + c[3] >= b[1] + b[3] - 2 for c in got):
+            got.remove(b)
+    got = [b for b in dict.fromkeys(got) if _drawn(a, b)]
+    return got if len(got) < 9 else []
+
+
+def _drawn(a: np.ndarray, box) -> bool:
+    """A logo, and no portrait, no photo and no signature: flat colours, or a calm ground with something solid on it."""
+    import cv2
+    x, y, w, h = box
+    c = a[y:y + h, x:x + w]
+    if min(c.shape[:2]) < 20:
+        return False
+    edge = np.concatenate([c[:2].reshape(-1, 3), c[-2:].reshape(-1, 3), c[:, :2].reshape(-1, 3), c[:, -2:].reshape(-1, 3)]).astype(int)
+    calm = max((np.abs(edge - np.median(edge, axis=0)).max(1) < 24).mean(), (edge.min(1) > 228).mean())
+    if .6 < w / h < 1.2:                                # a portrait: skin in the upper middle
+        r, g, b = (c[int(.08 * h):int(.6 * h), int(.25 * w):int(.75 * w), i].astype(int) for i in range(3))
+        d = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
+        if ((r > 95) & (g > 50) & (b > 40) & (r - g > 15) & (r - g < 80) & (r >= b) & (d > 15) & (d < 110) & (r < 250)).mean() > .45:
+            return False
+    s = cv2.resize(c, (72, max(8, min(200, int(72 * h / w)))), interpolation=cv2.INTER_AREA)
+    m = _ink(s)
+    if not .06 < m.mean() < .985 and calm > .9:         # nothing, or a pen
+        return False
+    q = cv2.bilateralFilter(s, 5, 30, 3).reshape(-1, 3).astype(int) // 36
+    n = np.sort(np.unique(q[:, 0] * 64 + q[:, 1] * 8 + q[:, 2], return_counts=True)[1])[::-1]
+    flat = n[:8].sum() / n.sum()
+    return bool(calm > .8 and flat > .5 or calm > .25 and flat > .7 or flat > .82)
 
 
 def _flat_white(im: Image.Image) -> Image.Image:
@@ -734,17 +836,24 @@ def proof(im: Image.Image, got: list, title="", few=False) -> list[tuple[dict, s
             out.append((o, o["name"], True, wall))
             continue
         t = ring(cut)
-        t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else written(cut)
+        t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else (read_(cut) if o["how"] == "put" else "") or written(cut)
         if not t and wall and o in crowd:               # it stands among logos, so a less certain reading may be proposed
             t = inside(cut)
         if o["how"] == "head" and t.islower() and len(t) < 5:       # the crumbs of two titles printed over each other
             t = ""
-        ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head"
+        if o["how"] == "put" and (re.match(r"(?i)page \d", t) or not t and re.search(r"(?i)\bcv\b|curriculum|r[ée]sum[ée]", title)):
+            continue
+        ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head" or o["how"] == "put"
         out.append((o, t, bool(o["name"]) and t.lower() == o["name"].lower() and len(t) > 3, ok))
+    said = [t.casefold() for o, t, _, _ in out if o in crowd and o["how"] == "group" and t]
+    if said and max(map(said.count, said)) > 2:         # LSTM, LSTM, LSTM: the boxes of a drawing
+        out = [x for x in out if x[0] not in crowd]
+        crowd = []
     most = crowd and sum(bool(t) and not o.get("under") for o, t, _, _ in out if o in crowd) >= .5 * len(crowd)       # most of a wall can be read: the others are logos too
     return [(o, t, sure) for o, t, sure, ok in out if ok or most and o in crowd]
 
 
+COVER = re.compile(r"(?i)\b(?:th[eè]se|thesis|dissertation|m[ée]moire|rapport|report|projet|project|universit|facult|institut|minist|pr[ée]sent[ée]|submitted|jury)|جامعة|وزارة|أطروحة|مذكرة")
 HOUSE = re.compile(r"(?i)^\W*((?:universit[éey]|facult[éey]|institut|[ée]cole|centre|center|laborato|minist|academy|acad[ée]mie|college|coll[èe]ge|school|department of|société|association|fondation|foundation)\w*\b.*)|((?:جامعة|كلية|المعهد|معهد|المدرسة|وزارة|مركز|مخبر)\s.*)")
 
 
@@ -769,12 +878,15 @@ def propose(out, stop=lambda: False) -> int:
     """A question for every logo without a name: what a like one is called, what stands along its foot, or the only institution in the head of a page with only this logo. The reader says if it is right."""
     n = 0
     d = load(out)
+    known = sum(bool(j["yours"] and j["name"]) for j in d["items"].values())
     alone: dict = {}
     for k, i in d["items"].items():
         for w in i["from"]:
             alone.setdefault((w["pid"], w["page"]), set()).add(k)
     for k, i in d["items"].items():
         if i["name"] or i["guess"] or i["own"]:
+            continue
+        if i.get("asked") == RULE and i.get("near") == known:      # asked before, and nothing new was named since: the file stays as it is
             continue
         near = max(((_same(i["look"], j["look"]), j["name"]) for j in d["items"].values() if j["yours"] and j["name"]), default=(0, ""))
         t = near[1] if near[0] > .75 else ""
@@ -786,7 +898,7 @@ def propose(out, stop=lambda: False) -> int:
         with _L:
             e = load(out)
             if k in e["items"] and not e["items"][k]["name"]:
-                e["items"][k].update(asked=RULE, **({"guess": t} if t else {}))
+                e["items"][k].update(asked=RULE, near=known, **({"guess": t} if t else {}))
                 _keep(out, e)
                 n += bool(t)
     return n
@@ -799,7 +911,7 @@ def search(out, f: Path, pid: str, title="", stop=lambda: False) -> int:
         for im, page, sheet in views(f):
             if stop():
                 break
-            for o, name, sure in proof(im, spots(im, sheet)[:60], f"{title} {f.stem}" if f.suffix.lower() in PICTURES else "", few):
+            for o, name, sure in proof(im, spots(im, sheet)[:60], f"{title} {f.stem}" if f.suffix.lower() in PICTURES or re.search(r"(?i)\bcv\b|curriculum", f"{title} {f.stem}".replace("_", " ")) else "", few):
                 n += bool(add(out, cut_out(im, o["box"]), name, sure, {"pid": pid, "page": page, "title": title[:120]}))
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, Image.DecompressionBombError):
         pass                                             # a damaged file has no logos

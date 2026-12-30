@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, backup, bundles, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -330,6 +330,8 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self._desk())
         if path == "/api/mail":
             return self._json(self.server.post.about())
+        if path == "/api/backup":
+            return self._json({"work": self.server.saver.work.state} if "work" in ask else {**self.server.saver.about(), "work": self.server.saver.work.state, "can": bool(self.server.desk)})
         if path == "/api/pen":
             m = self.server.spirit.about()
             return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "box": wishes.gmail(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
@@ -1860,6 +1862,20 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": str(e)}, 400)
         return self._json(self._care_state())
 
+    def _backup(self, d):
+        """The library in another place, and bringing it back."""
+        try:
+            if d.get("do") == "again":          # close and open, so that what was brought back takes its place
+                if not self.server.desk:
+                    raise ValueError("Close Papershelf and start it again. Then your library is there.")
+                backup.again(self.server.server_address[1], self.out, self.server.desk.quit)
+                return self._json({"ok": True})
+            if (r := backup.do(self.out, d, self.server.saver.work)) is not None:
+                return self._json(r)
+        except (ValueError, OSError) as e:
+            return self._json({"error": str(e) if isinstance(e, ValueError) else "This folder could not be used."}, 400)
+        return self._json({**self.server.saver.about(), "work": self.server.saver.work.state, "can": bool(self.server.desk)})
+
     def _update(self):
         """An update the reader has as a file."""
         size = int(self.headers.get("Content-Length") or 0)
@@ -1948,7 +1964,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -1970,6 +1986,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._phone(d)
             if self.path == "/api/care":
                 return self._care(d)
+            if self.path == "/api/backup":
+                return self._backup(d)
             if self.path == "/api/quick":
                 return self._quick(d)
             if self.path == "/api/aide":
@@ -2181,5 +2199,6 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.getter = ready.Getter(out, srv.spirit)
     srv.looker = sight.Looker(out, srv.spirit, *_looks(out, srv, watcher))
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
+    srv.saver = backup.Keeper(out, keeper.Work(), lambda: bool(WORK.state.get("busy") or watcher and watcher.state.get("busy")))
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv

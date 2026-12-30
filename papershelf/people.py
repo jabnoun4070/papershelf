@@ -10,6 +10,7 @@ import difflib
 import re
 import secrets
 import time
+from functools import lru_cache
 from pathlib import Path
 
 from . import vault
@@ -138,6 +139,12 @@ _FAR = str.maketrans("łŁøØđĐıħŧĸ", "llooddihtk")     # letters that ha
 
 
 def _flat(s: str) -> str:
+    """The same names and houses are compared again and again: short words are remembered."""
+    return _bare(s) if len(s) < 200 else _bare.__wrapped__(s)
+
+
+@lru_cache(60_000)
+def _bare(s: str) -> str:
     return " ".join(fold(s).translate(_FAR).replace("’", "'").replace("‐", "-").split())
 
 

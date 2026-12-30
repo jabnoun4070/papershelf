@@ -129,6 +129,7 @@ def _door(out, port, watch=True, locked=True):
                 srv.bell.start()
                 srv.post.start()
                 _after(30, srv.looker.start)
+                srv.saver.start()
                 _after(20, srv.getter.go)       # what the reader asked for and did not get yet
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
@@ -156,6 +157,9 @@ def _app(a):
             return desk.window(address(url, key(out), "quick.html") + "#do=" + ",".join(_point(url, out, files) if files else []), desk.SMALL)
         if url:
             return a.hidden or desk.window(address(url, key(out), "quick.html" if a.search else ""), desk.SMALL if a.search else None)
+        from .backup import land
+        if land(out):                           # a library that was brought back takes its place before anything is opened
+            known = read_json(out / "source.json", {}).get("folder")
         folder = a.folder or (Path(known) if known else _choose())
         if not folder:
             return desk.tell("No folder was chosen. Start Papershelf again when you know which folder holds your files.")
@@ -237,7 +241,10 @@ def _log(out):
 
 
 def _serve(out, port, browser, watch, locked=True):
+    from .backup import land
     from .gate import address
+    if not _running(Path(out), port):
+        land(out)
     srv = _door(out, port, watch, locked)
     url = address(f"http://127.0.0.1:{srv.server_address[1]}/", srv.gate.key, seconds=86400)
     print(f"Library open at {url}\n{'This address opens one window, once. ' if locked else ''}Keep this window open while you use it. Close it, or press Ctrl+C, to stop.", flush=True)

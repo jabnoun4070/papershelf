@@ -4,9 +4,11 @@ Everything comes from what the library has already read: the covers, the authors
 """
 from __future__ import annotations
 
+import json
 import re
 import time
 import unicodedata
+from functools import lru_cache
 from pathlib import Path
 
 from .contacts import AR, _flat, _key, acronym, alike, same_house
@@ -14,9 +16,9 @@ from .contacts import AR, _flat, _key, acronym, alike, same_house
 BIG_ = re.compile(r"\buniversit|minist|جامعه|وزاره")
 
 # ---------- posts, sorted twice: the family, and the kind inside it ----------
-TREE = {"run": ("lead", "general", "head", "office"), "teach": ("prof", "mc", "ma", "assist", "teach", "res"), "study": ("doc", "intern", "student"), "tech": ("tech",), "care": ("health", "law"), "world": ("press", "conf", "trade"), "none": ("other",)}
+TREE = {"run": ("lead", "general", "head", "office"), "teach": ("prof", "mc", "ma", "assist", "teach", "res"), "study": ("doc", "intern", "student"), "tech": ("tech",), "care": ("health", "law"), "world": ("press", "conf", "trade"), "life": ("craft", "owner", "client"), "none": ("other",)}
 HOME = {s: c for c, l in TREE.items() for s in l}
-_G = "head lead general office press conf trade health law tech".split()
+_G = "head lead general office press conf trade health law tech craft owner client".split()
 SUB = [         # inside teaching and studies, the first that fits
     ("intern", r"\bstagiaire|\bintern\b|\binternship\b"),
     ("doc", r"\bdoctorante?\b|\bphd (?:student|candidate|researcher)|\bdoctoral (?:student|candidate|researcher)|طالب[هة]? دكتوراه"),
@@ -193,6 +195,11 @@ def works(rows: list, papers: dict) -> list:
 # ---------- who cites whom ----------
 def _low(t: str) -> str:
     """Without accents, and as long as before, so that a place in it is a place in the text."""
+    return _low_(t) if len(t) < 120 else _low_.__wrapped__(t)
+
+
+@lru_cache(30_000)
+def _low_(t: str) -> str:
     return "".join((unicodedata.normalize("NFKD", c)[:1] or c).lower()[:1] or c for c in t)
 
 
@@ -225,7 +232,35 @@ def _given(cards: list) -> set:
     return {w for w, l in n.items() if len(l) > 1}
 
 
+_KEPT: dict = {}
+
+
+def _once(what: str, out, cards: list, papers: dict, files: str, make) -> list:
+    """Worked out again only when the people, their works or the files changed. It is the slow part of the page."""
+    sign = [(c["id"], c["ring"], c["name"], *c.get("also", []), *[(w["b"], w["role"]) for w in c.get("works", [])], *[(r["c"], r["s"]) for r in c.get("roles", [])]) for c in cards]
+    for i in papers:
+        try:
+            sign.append((i, (Path(out) / "papers" / i / files).stat().st_mtime_ns))
+        except OSError:
+            continue
+    sign = hash(str(sign))
+    old = _KEPT.get((what, str(out)))
+    if not old or old[0] != sign:
+        if len(_KEPT) > 8:
+            _KEPT.clear()
+        old = _KEPT[what, str(out)] = (sign, make(out, cards, papers))
+    return json.loads(json.dumps(old[1]))
+
+
 def cited(out, cards: list, papers: dict) -> list:
+    return _once("cited", out, cards, papers, "refs.json", _cited)
+
+
+def in_cv(out, cards: list, papers: dict) -> list:
+    return _once("in_cv", out, cards, papers, "text.json", _in_cv)
+
+
+def _cited(out, cards: list, papers: dict) -> list:
     """[{from: a book here, who: a person, t: what is cited}]: each work of the library that cites somebody of the book."""
     from .library import read_json
     near = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])]
@@ -267,7 +302,7 @@ def cited(out, cards: list, papers: dict) -> list:
     return got
 
 
-def in_cv(out, cards: list, papers: dict) -> list:
+def _in_cv(out, cards: list, papers: dict) -> list:
     """Who is named with somebody in their list of publications: a co-author, even when the paper itself is not here."""
     from .library import read_json
     near, given, got = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])], _given(cards), []
@@ -319,6 +354,40 @@ def logo_for(names: list, items: dict, words) -> str:
             v = v * 10 + 6 * bool(i.get("yours")) + 3 * bool(i.get("sure")) + 2 * bool(i.get("name")) + min(max(i.get("px") or [0]), 400) / 400 - bool(i.get("plain"))
             best = max(best, (v, k))
     return best[1]
+
+
+_LONG = re.compile(r"((?:Institut|Facult[ée]|[ÉE]cole|Universit[ée]|Laborato\w+|Centre|Center|Higher|Faculty|School|College|Department|D[ée]partement|Agence|Office|Soci[ée]t[ée]|Association)\b[^()\[\]:;|]{8,110}?)\s?\(\s?([A-Z][A-Za-z]{2,9})\s?\)")
+_SAID: dict = {}
+
+
+def longs(out, papers: dict) -> dict:
+    """{ISMBR: [Institut Supérieur des Mousses de Belle Rive]}: what a short name stands for, where a text of the library says it."""
+    from .library import read_json
+    got: dict = {}
+    for i, m in papers.items():
+        if m.get("private"):
+            continue
+        f = Path(out) / "papers" / i / "text.json"
+        try:
+            at = f.stat().st_mtime_ns
+        except OSError:
+            continue
+        if _SAID.get(str(f), (0,))[0] != at:
+            text = " ".join(l[4] for t in read_json(f, [])[:6] for l in t["l"])[:40_000]
+            l = []
+            for q in _LONG.finditer(text):
+                long, short = " ".join(q[1].split()).strip(" ,-–"), q[2]
+                long = next((x for x in re.split(r"\s[-–]\s|, ", long)[::-1] if len(x.split()) > 2), long)      # Université …, Institut … (ISMBR)
+                up, n = [c for c in short if c.isupper()], 0
+                for w in re.findall(r"\w+", _low(long)):      # its capitals stand at the beginnings of the words, in this order
+                    n += n < len(up) and w[0] == up[n].lower()
+                if len(up) > 2 and n >= len(up) - 1:
+                    l.append((short, long))
+            _SAID[str(f)] = (at, l)
+        for short, long in _SAID[str(f)][1]:
+            if long not in got.setdefault(short, []):
+                got[short].append(long)
+    return got
 
 
 def together(works_: dict, places: list) -> dict:

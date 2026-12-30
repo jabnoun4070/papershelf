@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import re
+from functools import lru_cache
 from pathlib import Path
 
 from .people import AR, NOT, SMALL, _flat, _key, alike, person
@@ -384,11 +385,17 @@ def _put(row: dict, k: dict) -> None:
 
 GLOSS = {"معهد": "institut", "عالي": "superieur", "اعلاميه": "informatique", "رياضيات": "mathematiques", "منستير": "monastir", "جامعه": "universite", "كليه": "faculte", "علوم": "sciences", "طب": "medecine", "وزاره": "ministere", "تعليم": "enseignement", "بحث": "recherche", "علمي": "scientifique", "مدرسه": "ecole", "وطنيه": "nationale", "مهندسين": "ingenieurs",
          "university": "universite", "faculty": "faculte", "institute": "institut", "higher": "superieur", "school": "ecole", "mathematics": "mathematiques", "mathematique": "mathematiques", "engineering": "ingenieurs", "engineers": "ingenieurs", "medicine": "medecine", "ministry": "ministere", "education": "enseignement", "research": "recherche", "national": "nationale", "science": "sciences", "technology": "technologie", "laboratory": "laboratoire",
-         "تونس": "tunis", "سوسه": "sousse", "صفاقس": "sfax", "قابس": "gabes", "قيروان": "kairouan", "مهديه": "mahdia", "بنزرت": "bizerte", "تكنولوجيا": "technologie", "تكنولوجيه": "technologiques", "دراسات": "etudes", "اداب": "lettres", "حقوق": "droit", "اقتصاديه": "economiques", "تصرف": "gestion", "صيدله": "pharmacie", "تطبيقيه": "appliquees", "انسانيه": "humaines", "لغات": "langues", "فنون": "arts"}
+         "تونس": "tunis", "سوسه": "sousse", "صفاقس": "sfax", "قابس": "gabes", "قيروان": "kairouan", "مهديه": "mahdia", "بنزرت": "bizerte", "تكنولوجيا": "technologie", "تكنولوجيه": "technologiques", "دراسات": "etudes", "اداب": "lettres", "حقوق": "droit", "اقتصاديه": "economiques", "تصرف": "gestion", "صيدله": "pharmacie", "تطبيقيه": "appliquees", "انسانيه": "humaines", "لغات": "langues", "فنون": "arts",
+         "اتصال": "communication", "اتصالات": "communication", "تكنولوجيات": "technologie", "technologies": "technologie", "communications": "communication", "computer": "informatique", "مركز": "centre", "center": "centre", "مخبر": "laboratoire"}
 
 
 def _words(name: str) -> set:
     """The words of a house that count, in French also when it is written in Arabic."""
+    return set(_words_(name))
+
+
+@lru_cache(20_000)
+def _words_(name: str) -> frozenset:
     out = set()
     for w in re.findall(r"[\w\u0620-\u064a]+", _flat(name).replace("'", " ")):
         if AR.search(w):
@@ -397,9 +404,10 @@ def _words(name: str) -> set:
         w = GLOSS.get(w, w)
         if w not in NOISE and len(w) > 1:
             out.add(w)
-    return out
+    return frozenset(out)
 
 
+@lru_cache(100_000)
 def same_house(a: str, b: str) -> bool:
     x, y = _flat(a).strip(" .,"), _flat(b).strip(" .,")
     if not x or not y:
@@ -409,7 +417,7 @@ def same_house(a: str, b: str) -> bool:
     for p, q in ((a, b), (b, a)):               # FSM is the Faculté des Sciences de Monastir, also when it is written behind it
         if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", p.strip()) and sum(c.isupper() for c in p) > 2 and (p.strip().upper() == acronym(re.sub(r"\([^)]*\)", "", q)) or len(q) > 12 and re.search(rf"\({re.escape(p.strip())}\)|[-–] ?{re.escape(p.strip())}$", q)):
             return True
-    u, v = _words(a), _words(b)
+    u, v = _words_(a), _words_(b)
     if bool(AR.search(a)) != bool(AR.search(b)):
         return len(u) > 1 and u == v
     if u == v and len(u) > 1:                   # University of Monastir, Université de Monastir
@@ -1048,6 +1056,9 @@ def _photo(out, m: dict) -> list[str]:
     return got
 
 
+trades_of = ("Document", "Administrative", "Invoice", "Unknown", "Picture", "Email", "Slides")
+
+
 def of_file(out, m: dict, own=()) -> list[dict]:
     """The rows of one file of the library, each with its page."""
     from . import agenda, people
@@ -1094,7 +1105,8 @@ def of_file(out, m: dict, own=()) -> list[dict]:
     if sum(bool(_FROM.match(t) or _TO.match(t)) and "@" in " ".join(l[n:n + 2]) for _, l in pages[:3] for n, t in enumerate(l)):      # a mail that was printed or photographed
         return [{**r, "p": 1} for r in of_mail({"text": "\n".join(t for _, l in pages[:8] for t in l), "kind": "work"}, own)]
     seen, house = set(), ""
-    of = {p: of_page(l) for p, l in pages}
+    from . import trades
+    of = {p: trades.better(of_page(l), l) if m.get("kind") in trades_of and n < 3 else of_page(l) for n, (p, l) in enumerate(pages)}
     if len(pages) > 3:                          # a head that stands on many pages is read best by the most of them
         count: dict = {}
         for l in of.values():
