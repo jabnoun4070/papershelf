@@ -4,9 +4,9 @@
 const NS = "http://www.w3.org/2000/svg";
 const s = (t, a, ...k) => { const e = document.createElementNS(NS, t); for (const [n, v] of Object.entries(a || {})) if (v != null && v !== false) e.setAttribute(n, v); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
 const h = (t, a, ...k) => { const e = document.createElement(t); for (const [n, v] of Object.entries(a || {})) if (v != null && v !== false) n === "style" ? Object.assign(e.style, v) : e.setAttribute(n, v); e.append(...k.flat(3).filter(x => x != null && x !== false)); return e; };
-const FAMILY = {"newsreader": "Newsreader", "newsreader-display": "Newsreader Display", "tinos": "Tinos", "caladea": "Caladea", "eb-garamond": "EB Garamond", "gelasio": "Gelasio", "playfair-display": "Playfair Display", "source-sans-3": "Source Sans 3", "arimo": "Arimo", "carlito": "Carlito", "montserrat": "Montserrat", "caveat": "Caveat"};
+const FAMILY = {"newsreader": "Newsreader", "newsreader-display": "Newsreader Display", "tinos": "Tinos", "caladea": "Caladea", "eb-garamond": "EB Garamond", "gelasio": "Gelasio", "playfair-display": "Playfair Display", "source-sans-3": "Source Sans 3", "arimo": "Arimo", "carlito": "Carlito", "montserrat": "Montserrat", "caveat": "Caveat", "noto-naskh-arabic": "Noto Naskh Arabic"};
 const CTX = document.createElement("canvas").getContext("2d");
-const wide = (font, r, t) => { CTX.font = `${r.i ? "italic " : ""}${r.b ? "700 " : "400 "}100px '${FAMILY[font] || font}'`; return CTX.measureText(t).width / 100; };
+const wide = (font, r, t) => { CTX.font = `${r.i ? "italic " : ""}${r.b ? "700 " : "400 "}100px '${FAMILY[font] || font}', 'Tinos', serif`; return CTX.measureText(t).width / 100; };
 
 /* ---------- a rebuilt page ---------- */
 const round = i => { const [a, b, c, d] = (i.r || [0, 0, 0, 0]).map(v => Math.min(v, i.w / 2, i.h / 2)), {x, y, w, h: t} = i; return `M${x + a} ${y}H${x + w - b}${b ? `A${b} ${b} 0 0 1 ${x + w} ${y + b}` : ""}V${y + t - c}${c ? `A${c} ${c} 0 0 1 ${x + w - c} ${y + t}` : ""}H${x + d}${d ? `A${d} ${d} 0 0 1 ${x} ${y + t - d}` : ""}V${y + a}${a ? `A${a} ${a} 0 0 1 ${x + a} ${y}` : ""}Z`; };
@@ -14,6 +14,8 @@ const look = r => ({"font-weight": r.b ? 700 : null, "font-style": r.i ? "italic
 const words = l => l.runs.flatMap(r => r.f != null ? [["", r]] : r.t.split(/\s+/).filter(Boolean).map(w => [w, r]));
 /* A formula is measured once, in units of its own size. Large signs or small ones: as the paper had it. */
 const EM = new Map(), KATEX = ["20px KaTeX_Main", "bold 20px KaTeX_Main", "italic 20px KaTeX_Main", "italic 20px KaTeX_Math", "20px KaTeX_AMS", "20px KaTeX_Size1", "20px KaTeX_Size2", "20px KaTeX_Size3", "20px KaTeX_Size4", "20px KaTeX_Caligraphic", "20px KaTeX_Fraktur", "20px KaTeX_Script"];
+/* The fonts of the words too, before anything is measured with them: an unloaded bold is measured as something else. */
+const letters = pages => Promise.all([...new Set((pages || []).flatMap(m => m.items.flatMap(i => i.lines ? [i.font] : i.say ? ["noto-naskh-arabic"] : [])))].filter(f => FAMILY[f]).flatMap(f => ["", "700 ", "italic ", "italic 700 "].map(k => document.fonts.load(`${k}20px '${FAMILY[f]}'`).catch(() => {}))));
 const fonts = () => Promise.all(KATEX.map(f => document.fonts.load(f).catch(() => {})));
 const big = t => /\\(lim|sum|int|frac|prod|begin)(?![a-z])/.test(t);
 function katex(tex) { const e = h("div", {class: "fset"}); try { window.katex.render(tex, e, {throwOnError: true, trust: false, strict: "ignore"}); } catch { e.textContent = tex; e.className = "fset wrong"; } return e; }
@@ -41,8 +43,8 @@ function mixed(i, l) {
   const close = w.map(([t, r], n) => n && r.f == null && /^[.,;:)?!]/.test(t) && w[n - 1][1].f != null), own = each.reduce((a, b) => a + b, 0) + close.slice(1).filter(c => !c).length * gap, rest = !put && l.w && w.length > 1 ? (l.w - own) / (w.length - 1) : 0, more = rest > -.3 * gap && rest < 1.5 * gap ? rest : 0; let x = l.x, free = -1e9;
   w.forEach(([t, r], n) => {
     if (n && !put) x += each[n - 1] + more + (close[n] ? 0 : gap); let a = put ? l.at[n][0] : x;
-    if (put && n && (r.f != null || w[n - 1][1].f != null)) a = Math.max(a, free + (close[n] ? 0 : .2 * i.size)); else if (put && n) a = Math.max(a, free + .14 * i.size);
-    free = a + (put && r.f == null && !/^[.,;:?!)]+$/.test(t) ? Math.min(each[n], (l.at[n][2] ?? 1e9) - l.at[n][0]) : each[n]);
+    if (put && n && (r.f != null || w[n - 1][1].f != null)) a = Math.max(a, free + (close[n] ? 0 : .2 * i.size)); else if (put && n) a = Math.max(a, free + .22 * i.size);
+    free = a + each[n] + (put && r.f == null ? (l.at[n][1] || 0) * k * (t.length - 1) : 0);      /* where the word really ends, its letters set apart or closer */
     if (r.f != null) { const side = put && r.w ? Math.max(0, (r.w - each[n]) / 2) : 0; free += side; out.push(formula(r, i.size, i.colour, a + side, l.y)); return; }
     out.push(s("text", {transform: `translate(${a.toFixed(2)} ${l.y}) scale(${k} 1)`, "font-family": `'${FAMILY[i.font] || i.font}', 'Tinos', serif`, "font-size": i.size, fill: i.colour || "#161616", ...look(r), "letter-spacing": put && Math.abs(l.at[n][1]) > .004 * i.size ? l.at[n][1] : null, "xml:space": "preserve"}, t + " "));
   });
@@ -50,6 +52,10 @@ function mixed(i, l) {
 }
 function text(i) {
   const k = i.stretch || 1, out = [];
+  if (i.dir === "rtl") {                       /* letters that join: a line is one piece, and starts at its right end */
+    for (const l of i.lines) { const own = l.runs.reduce((a, r) => a + wide(i.font, r, r.t), 0) * i.size, gaps = (l.runs.map(r => r.t).join("").trim().match(/ /g) || []).length, rest = l.w && gaps ? (l.w - own) / gaps : 0; out.push(s("text", {x: (l.x + l.w).toFixed(2), y: l.y, direction: "rtl", "text-anchor": "start", "font-family": `'${FAMILY[i.font] || i.font}', 'Tinos', serif`, "font-size": i.size, fill: i.colour || "#161616", "xml:space": "preserve", "word-spacing": gaps && rest > -.12 * i.size && rest < .9 * i.size ? rest.toFixed(3) : null}, l.runs.map(r => s("tspan", look(r), r.t)))); }
+    return out;
+  }
   for (const l of i.lines) {
     if (l.runs.some(r => r.f != null)) { out.push(...mixed(i, l)); continue; }
     const w = words(l), head = {transform: `translate(${l.x} ${l.y}) scale(${k} 1)`, "font-family": `'${FAMILY[i.font] || i.font}', 'Tinos', serif`, "font-size": i.size, fill: i.colour || "#161616", "xml:space": "preserve"};
@@ -61,6 +67,7 @@ function text(i) {
 }
 function draw(i) {
   if (i.type === "text") return text(i);
+  if (i.type === "image" && i.say?.length) return [...i.say.map(l => { const [a, b, c, d] = l.b, w = c * i.w, z = Math.min(d * i.h * .8, w / Math.max(.1, wide("noto-naskh-arabic", {}, l.t))); return s("text", {x: (i.x + (a + c) * i.w).toFixed(2), y: (i.y + (b + .75 * d) * i.h).toFixed(2), direction: "rtl", "text-anchor": "start", "font-family": "'Noto Naskh Arabic', 'Tinos', serif", "font-size": z.toFixed(2), fill: "#ffffff", "aria-hidden": "true"}, l.t); }), draw({...i, say: null})].flat();      /* the words lie under their picture: they can be found and copied */
   if (i.type === "image") return s("image", {x: i.x, y: i.y, width: i.w, height: i.h, preserveAspectRatio: "none", href: i.src});
   if (i.type === "table") return i.cells.map(([a, b, c, d], n) => s("rect", {x: i.x + i.xs[b], y: i.y + i.ys[a], width: i.xs[d] - i.xs[b], height: i.ys[c] - i.ys[a], fill: i.tints?.[n] || i.fill || "none", stroke: i.stroke, "stroke-width": i.sw}));
   if (i.type === "line") return s("line", {x1: i.x0, y1: i.y0, x2: i.x1, y2: i.y1, stroke: i.stroke, "stroke-width": i.sw, "stroke-dasharray": i.dots ? `0 ${+(i.sw * 2.1).toFixed(2)}` : null, "stroke-linecap": i.dots ? "round" : null});
@@ -103,6 +110,7 @@ function clean(pages, keep = true) {
       const p = last, joined = p && !cap && !title && !head && !dot && p.at === at && p.size === i.size && p.kind === i.kind && !/^(\d{1,2}|[a-hA-H]|[ivx]{1,4})\s*[)/.°-]/.test(text) && !["figure_title", "footnote"].includes(i.kind) && (Math.abs(y0 - p.y - (i.lead || i.size * 1.2)) < .35 * i.size && Math.abs(i.lines[0].x - (i.lines[1]?.x ?? i.lines[0].x)) < i.size * .6 || !/[.!?:»”)]$/.test(p.text) && /^\p{Ll}/u.test(text)); cap = null;
       if (joined) { put(p.e, w, true); p.y = i.lines[i.lines.length - 1].y; p.text = text; continue; }
       let e; if (title) e = art.querySelector("h1") ? h("p", {class: "sub"}) : h("h1"); else if (head) e = h("h2"); else if (i.kind === "figure_title" || i.kind === "vision_footnote") { const f = art.lastElementChild; e = h("figcaption"); f?.tagName === "FIGURE" ? f.append(e) : art.append(e); put(e, w); last = null; continue; } else if (dot) { let l = at.lastElementChild; if (l?.tagName !== "UL") at.append(l = h("ul")); e = h("li"); put(e, w); l.append(e); last = null; continue; } else if (i.kind === "footnote" || i.kind === "reference") { for (const l of i.lines) { const q = h("p"); put(q, spans({...i, lines: [l]})); small.push(q); } last = null; continue; } else e = h("p", {class: i.align === "center" && i.lines.length < 4 ? "mid" : null});
+      if (i.dir === "rtl") e.dir = "rtl";
       put(e, w); at.append(e); last = title || head ? null : {e, at, size: i.size, kind: i.kind, y: i.lines[i.lines.length - 1].y, text};
     }
     for (const i of m.items) if (i.t && seen(i, keep) && by(i) === "hand") notes.push(i);
@@ -144,7 +152,7 @@ function flow(i, runs) {
   for (const para of lines) {
     const list = para.flatMap(r => r.f != null ? [r] : r.t.split(/\s+/).filter(Boolean).map(t => ({...r, t}))); let cur = [], w = 0;
     const put = end => {
-      const n = out.length, o = old[n], x = o && i.align !== "center" ? o.x : x0, room = right - x, r = [];
+      const n = out.length, o = old[n], x = o && i.align !== "center" && i.dir !== "rtl" ? o.x : x0, room = right - x, r = [];
       for (const q of cur) { const p = r[r.length - 1]; if (q.f != null || p && p.f != null) { if (p && p.f == null) p.t += " "; r.push({...q}); continue; } if (p && !p.b === !q.b && !p.i === !q.i && !p.u === !q.u) p.t += " " + q.t; else { if (p) p.t += " "; r.push({...q}); } }
       out.push({x: i.align === "center" ? (x0 + right) / 2 - w / 2 : x, y: +(o && old.length === lines.length && single ? o.y : old[0].y + n * lead).toFixed(2), w: i.align === "justify" && !end ? room : w, runs: r.length ? r : [{t: ""}]});
       if (r.some(q => q.f != null)) {             // each piece keeps a place, for the paper and for the other program
@@ -152,10 +160,11 @@ function flow(i, runs) {
         l.at = cur.map((q, m) => { if (m) a += shut(q, m) ? 0 : gap + more; const from = a; a += long(i, q, q.t); return [+from.toFixed(2), 0, +a.toFixed(2)]; }); l.w = +(a - l.x).toFixed(2);
       }
     };
-    const room = () => { const o = old[out.length]; return right - (o && i.align !== "center" ? o.x : x0); };
+    const room = () => { const o = old[out.length]; return right - (o && i.align !== "center" && i.dir !== "rtl" ? o.x : x0); };
     for (const q of list) { const a = long(i, q, q.t), b = wide(i.font, q, " ") * i.size * k; if (cur.length && !single && w + b + a > room() * 1.004) { put(false); cur = [q]; w = a; } else { w += (cur.length ? b : 0) + a; cur.push(q); } }
     put(true);
   }
+  if (i.dir === "rtl") for (const l of out) { delete l.at; if (i.align !== "center") l.x = +(right - l.w).toFixed(2); }
   i.lines = out; if (single) i.w = Math.max(i.w, out[0].w); i.lead = lead; void last; return i;
 }
 /* Another word in the place of the one that was read, nearest to x. */
@@ -212,7 +221,7 @@ window.Paper = {key, page, order, clean, by, seen, sheet, flow, box, move, maths
 
 /* ---------- printing ---------- */
 if (window.DATA) (async () => {
-  const D = window.DATA; if (D.pages?.some(m => m.items.some(i => i.lines?.some(l => l.runs.some(r => r.f != null))))) await fonts(); document.title = D.title || "Papershelf";
+  const D = window.DATA; await letters(D.pages); if (D.pages?.some(m => m.items.some(i => i.lines?.some(l => l.runs.some(r => r.f != null))))) await fonts(); document.title = D.title || "Papershelf";
   if (D.clean) document.body.append(clean(D.pages, D.notes));
   else if (D.pages) { const css = D.pages.map((m, n) => `@page p${n}{size:${m.w}pt ${m.h}pt;margin:0}.p${n}{page:p${n};width:${m.w}pt;height:${m.h}pt;overflow:hidden}`).join(""); document.head.append(h("style", {}, css)); D.pages.forEach((m, n) => document.body.append(h("div", {class: `p${n}`}, page(m, D.notes)))); }
   else if (D.key) document.body.append(key(D.key));

@@ -18,7 +18,7 @@ MAKE = r"(?:write|draft|prepare|compose|make|create|send|type|ecris|ecrire|redig
 MAILS = r"(?:e ?mails?|mails?|messages?|courriels?|letters?|lettres?|رساله|ايميل|بريد|بريدا|مايل)"
 TONE = r"(?:(?:short|quick|formal|polite|nice|friendly|professional|new|small|simple|warm) )*"
 EMAIL = re.compile(rf"^{P}(?:{MAKE}(?: me| moi| for me| pour moi| لي)?|(?:reply|answer))? ?(?:an?|the|un|une|l|la|le)? ?{TONE}{MAILS}(?: (?:court|courte|formel|formelle|poli|polie|professionnel|professionnelle|رسميه|قصيره))*\b(?: (.*))?$")
-REPLY = re.compile(rf"^{P}(?:reply|answer|respond|write back|reponds|repondre|repond|جاوب|اجب|رد|ردي) (?:to |on |a |au |aux |على )?(?:the |my |le |la |l |son |ce |cet |this |that )?(?:last |latest |dernier |derniere |اخر )?(?:{MAILS} )?(?:(?:from|of|by|de|du|d|من) )?(.{{0,120}})$")
+REPLY = re.compile(rf"^{P}(?:reply|answer|respond|write back|reponds|repondre|repond|جاوب|اجب|رد|ردي) (?:to |on |a |au |aux |على |علي )?(?:the |my |le |la |l |son |ce |cet |this |that )?(?:last |latest |dernier |derniere |اخر )?(?:{MAILS} )?(?:(?:from|of|by|de|du|d|من) )?(.{{0,120}})$")
 CHECK = re.compile(rf"^{P}(?:check|verify|proofread|correct|review|fix|verifie|verifier|corrige|corriger|relis|relire|controle|تحقق من|صحح|صححي|راجع|راجعي)(?: the| my| this| that| le| la| les| l| mon| ma| mes| ce| cet| cette)?(?: (?:grammar|spelling|mistakes|errors|language|fautes|orthographe|grammaire|language|english|french|anglais|francais)(?: and (?:grammar|spelling))?(?: (?:of|in|de|du|dans))?(?: the| my| this| le| la| l| mon| ma| ce| cet| cette)?)? ?({MAILS}|texts?|textes?|paragraphs?|paragraphes?|drafts?|brouillons?|letter|lettre|writing|it|sentence|phrase|نص|النص|نصي|رسالتي|الرساله|هذا النص)\b(.*)$")
 TRANSLATE = re.compile(rf"^{P}(?:translate|traduis|traduire|traduit|ترجم(?:ي|ه|ها|يه|يها)?)\b(.*)$")
 CHANGE = re.compile(rf"^{P}(?:make|rends|rend|اجعل|اجعله|اجعلها)(?: it| this| that| the text| the {MAILS}| le| la| l| ce texte| cet {MAILS}| النص| الرساله)? ?(?:more |much |a bit |plus |un peu plus |اكثر )?(shorter|short|longer|formal|polite|clearer|clear|simpler|simple|friendly|warmer|warm|court|courte|long|longue|formel|formelle|poli|polie|clair|claire|simples?|chaleureux|اقصر|اطول|رسميه|رسميا|اوضح|ابسط|لطفا)$|^{P}(shorten|simplify|raccourcis|simplifie|اختصر(?:ه|ها)?|بسط(?:ه|ها)?)(?: it| this| the text| the {MAILS}| le| la| ce texte| النص)?$")
@@ -65,7 +65,7 @@ def understand(text: str, flat: str) -> dict | None:
     if m and not re.search(r"\b(?:references?|citations?|keys?|code)\b", bare) and (given or len(m[2].split()) < 12):
         return {"act": "check", "text": given, "last": m[1] in ("it",) or bool(re.search(r"\b(?:this|that|it|ce|cet|cette|هذا|هذه)\b", bare))}
     m = REPLY.match(bare)
-    if m and re.search(rf"\b(?:{MAILS})\b|\b(?:to|a|au|على) \w", bare) and not re.search(r"\bquestion", bare):
+    if m and re.search(rf"\b(?:{MAILS})\b|\b(?:to|a|au|على|علي) \w", bare) and not re.search(r"\bquestion", bare):
         who, say = _parts(m[1])
         return {"act": "reply", "to": who, "text": given or say}
     m = EMAIL.match(bare)
@@ -157,7 +157,8 @@ papers: search for scientific papers on the internet. text = subject.
 language: change the language of the app. to = English, French or Arabic.
 figure: draw an electric circuit, logic gates, a finite automaton, a graph or a binary tree for an exam or a course. text = the full request.
 go: open a page of the app. to = one of: today, files, mail, calendar, reminders, writing, research, code, settings, minds, templates, quick tasks, exercise sheets, duplicates, disk space.
-talk: small talk, or a general question that has nothing to do with the reader's files. text = your friendly answer in one to three sentences, in the reader's language."""
+mails: read or sum up mails that came. to = who wrote them, or empty for the newest. text = empty.
+talk: small talk, or a general question that has nothing to do with the reader's files. text = your answer in the reader's language: warm, lively and complete, like a clever friend, in one to five sentences."""
 NAMES = [x.split(":")[0] for x in ACTS.splitlines()]
 STEP = {"type": "object", "properties": {"act": {"type": "string", "enum": NAMES}, "to": {"type": "string"}, "text": {"type": "string"}}, "required": ["act", "to", "text"], "additionalProperties": False}
 SHAPE = {"type": "object", "properties": {"steps": {"type": "array", "items": STEP}, "question": {"type": "string"}}, "required": ["steps", "question"]}
@@ -285,6 +286,8 @@ def steps_of(p: dict, text: str) -> list[dict]:
             got.append({"act": "summary", "text": t or "this"})
         elif a == "talk":
             got.append({"act": "said", "text": t})
+        elif a == "mails":
+            got.append({"act": "mails", "n": 1 if to else 3, "who": to, "new": False})
         elif a in ("email", "reply"):
             got.append({"act": a, "to": to, "text": t, "wish": text})
         elif a in ("check", "write", "quiz"):

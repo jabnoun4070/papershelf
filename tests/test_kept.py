@@ -137,3 +137,36 @@ def test_a_figure_is_taken_as_it_lies_in_the_pdf(tmp_path):
     assert got and abs(got.width - 1600) < 3 and got.getpixel((400, 400)) == (29, 78, 216)
     assert studio._inside(f, 2, [95, 95, 505, 305]) is None      # then the page itself is looked at
     assert studio._inside(f, 1, [95, 400, 505, 700]) is None
+
+
+def heard(rows):
+    """Words as the Arabic reader gives them: each row from right to left, [(word, how sure)]."""
+    out = []
+    for n, r in enumerate(rows):
+        x = 900
+        for t, sure in r:
+            out.append([x - 14 * len(t), 40 + 60 * n, x, 70 + 60 * n, t, sure, 30, 0, n])
+            x -= 14 * len(t) + 10
+    return out
+
+
+def test_the_words_of_an_arabic_piece_go_with_it():
+    got = kept.told(heard([[("بريد", 95), ("في", 93), ("28", 97), ("أكتوير", 90), ("2031", 95)], [("قي", 88), ("آجال", 60), ("العمل", 95)]]), (0, 0, 1000, 300))
+    assert [x["t"] for x in got] == ["بريد في 28 أكتوبر 2031", "في آجال العمل"]       # a month with one wrong letter, and a word that is none
+    assert [w[0] for w in got[1]["weak"]] == ["آجال"]                                     # it is shown for checking
+    x, y, w, h = got[0]["b"]
+    assert .85 < x + w <= .91 and .1 < y < .2 and .05 < h < .15
+
+
+@pytest.mark.parametrize("row,left", [
+    ([("0202020002", 91)], True), ([("2031/14/03", 95)], True), ([("2031/11/03", 95)], False), ([("2031/11/03", 65)], True), ([("ام", 10), ("سلم", 20), ("لعي", 12)], True), ([("العطلة", 92), ("00000", 90)], True)])
+def test_a_doubtful_number_stays_a_picture(row, left):
+    assert (kept.told(heard([row]), (0, 0, 1000, 300)) == []) == left
+
+
+def test_columns_of_an_arabic_table_are_not_one_sentence():
+    a, b = heard([[("انطلاق", 95), ("الدروس", 95)]]), heard([[("2031/09/12", 96)]])
+    for w in b:
+        w[0] -= 500
+        w[2] -= 500
+    assert sorted(x["t"] for x in kept.told(a + b, (0, 0, 1000, 300))) == ["2031/09/12", "انطلاق الدروس"]
