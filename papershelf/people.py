@@ -399,6 +399,12 @@ def look(out, m: dict, again=False, quick=False) -> dict | None:
     if old and old.get("v") == READ and not again:
         return old
     many, best = len(m.get("pages") or [1]), None
+    if "picture" in (m.get("what") or "").lower():      # a cover that was photographed
+        from . import posted
+        if best := posted.read(out, m).get("cover"):
+            many = 0
+        elif m.get("kind") == "Picture":
+            return None
     for page in range(1, min(3, many) + 1):
         if page > 1 and "picture" in (m.get("what") or ""):
             break

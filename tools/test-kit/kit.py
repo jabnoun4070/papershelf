@@ -24,7 +24,7 @@ from pathlib import Path
 
 import numpy as np
 
-KIT, FOR = "5", "2.20.0"
+KIT, FOR = "5", "2.20.1"
 HERE = Path(__file__).resolve().parent
 WIN = sys.platform == "win32"
 REAL = Path(os.environ.get("LOCALAPPDATA") or Path.home() / ".local" / "share")

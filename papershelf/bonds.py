@@ -139,7 +139,7 @@ def _exam(out, p: dict) -> dict | None:
 
 def rows_of(out, p: dict, was: list) -> list:
     """The rows of one file for the book of people: who wrote it, who supervised it, who sat in the jury."""
-    from . import classes, people, signoff
+    from . import classes, people, posted, signoff
     from .library import read_json
     if p.get("private") or p.get("kind") in ("Code", "Data", "Email", "Magic book", "Archive"):
         return was
@@ -151,7 +151,7 @@ def rows_of(out, p: dict, was: list) -> list:
         got = {**b, "rows": [{**r, "name": by[r["who"]]} for r in b.get("rows", []) if r["who"] in by]}
     elif (f := read_json(Path(out) / "papers" / p["id"] / "cover.json", None)) and f.get("v") == people.READ:
         got = f
-    elif p.get("kind") in ("Book", "Research paper", "Document", "Course", "Administrative", "Slides"):
+    elif p.get("kind") in ("Book", "Research paper", "Document", "Course", "Administrative", "Slides", "Picture"):
         try:
             got = people.look(out, p, quick=True)
         except (OSError, RuntimeError, ValueError, KeyError):
@@ -165,6 +165,7 @@ def rows_of(out, p: dict, was: list) -> list:
         new.append(x)
     for x in signoff.read(out, p):              # who signed it, and as what
         new.append({k: x[k] for k in ("name", "title", "post", "unit", "org", "p") if x.get(k)} | {"signed": 1, "on": _when(x.get("day"))})
+    new += posted.rows(out, p)                  # a post on a phone: “my promotion to …”
     new += classes.of(out, p)                   # a list of a class: students, their class and their marks
     if p.get("kind") in classes.LOADED:
         new += classes.loads(out, p, classes.known(out))

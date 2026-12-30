@@ -377,6 +377,12 @@ def _papers(out) -> dict:
     return {p["id"]: p for p in _script(Path(out), "library.js").get("papers", [])}
 
 
+def _stamp(p: dict):
+    """Which reading a file had. A picture has one of its own, so that the others are not read again when the eyes learn something."""
+    from . import posted
+    return C.READ + posted.READ / 10 if "picture" in (p.get("what") or "").lower() else C.READ
+
+
 def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
     """Read the files that are new in the library."""
     try:
@@ -389,7 +395,7 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
     with LOCK:
         d = load(out)
         old = d.get("v") not in (None, C.READ)
-        wait = [p for i, p in papers.items() if (old or d["file"].get(i) != C.READ) and not p.get("private") and not p.get("edition_of")]
+        wait = [p for i, p in papers.items() if (old or d["file"].get(i) != _stamp(p)) and not p.get("private") and not p.get("edition_of")]
         if not wait:
             _SEEN[str(out)] = now
             return 0
@@ -410,8 +416,8 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
         for i, rows in got.items():
             p = papers[i]
             pic = "picture" in (p.get("what") or "").lower()
-            enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
-            d["file"][i] = C.READ
+            enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic and not any(r.get("said") or r.get("work") for r in rows) else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
+            d["file"][i] = _stamp(p)
         for k in [k for k in d.get("was") or {} if k[0] == "f" and k[1:] in got]:
             d["was"].pop(k)
         scripts(d)
@@ -432,7 +438,7 @@ def reread(out, pid: str) -> None:
         d = load(out)
         old = d["src"].pop("f" + pid, {})
         enter(d, Index(d), "f" + pid, {**{k: v for k, v in old.items() if k not in ("rows", "first")}, "at": int(old.get("at") or p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120]}, rows)
-        d["file"][pid] = C.READ
+        d["file"][pid] = _stamp(p)
         _save(out, d)
 
 
@@ -608,6 +614,15 @@ def card(p: dict, rows: list, d: dict, now: float, sent=()) -> dict:
     return {k: v for k, v in out.items() if v not in ([], "", 0, None)}
 
 
+LADDER = ("assist", "ma", "mc", "prof")
+
+
+def step_(x: dict) -> int:
+    """The place of a grade on the ladder of a university, 0 when it stands on none."""
+    k = bonds.sub(x["post"], "", rank(x["post"])[0]) if x["post"] else ""
+    return LADDER.index(k) + 1 if k in LADDER else 0
+
+
 def _posts(p, rows, odd, hid, own, left, now) -> list:
     posts, alone = [], []
     shut = lambda t: t.rsplit("(", 1)[0].strip(" ,-–") if t.count("(") > t.count(")") and len(t.rsplit("(", 1)[0]) > 8 else t      # a line that was cut in a bracket
@@ -626,7 +641,7 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
         if (m := re.match(r"(.{6,}), ([A-Z][A-Za-z]{2,9})$", post)) and sum(x.isupper() for x in m[2]) > 2 and (not org or BIG.search(_flat(org))) and acronym(unit) != m[2]:
             post, org = m[1], m[2]              # Maître de conférences, ISITCom
         ask = s.get("addr") in odd
-        e = {"post": post[:1].upper() + post[1:], "unit": unit, "org": calm(org), "first": s["first"], "last": s["at"], "s": s["id"], "p": r.get("p", 1), "n": s.get("n", 1), "ask": ask, **{f: s["at"] for f in ("own", "named") if r.get(f)}, **({"since": r["since"]} if r.get("since") else {})}
+        e = {"post": post[:1].upper() + post[1:], "unit": unit, "org": calm(org), "first": s["first"], "last": s["at"], "s": s["id"], "p": r.get("p", 1), "n": s.get("n", 1), "ask": ask, **{f: s["at"] for f in ("own", "named", "said") if r.get(f)}, **({"since": r["since"]} if r.get("since") else {})}
         if not post and not unit:
             alone.append(e)
             continue
@@ -635,7 +650,7 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
             continue                            # says nothing without its place
         x = next((x for x in posts if x["ask"] == ask and post and x["post"] and (len(w) > 1 and same(x) == w or min(len(w), len(same(x))) > 6 and len(w & same(x)) > .7 * min(len(w), len(same(x))))), None)
         if x:                                   # the same words in another order, or “at” instead of a comma: one post, and the clearer writing stays
-            x.update(first=min(x["first"], e["first"]), last=max(x["last"], e["last"]), n=x["n"] + e["n"], **{f: max(x.get(f, 0), e[f]) for f in ("own", "named") if e.get(f)})
+            x.update(first=min(x["first"], e["first"]), last=max(x["last"], e["last"]), n=x["n"] + e["n"], **{f: max(x.get(f, 0), e[f]) for f in ("own", "named", "said") if e.get(f)})
             if clear(e) > clear(x) or clear(e) == clear(x) and len(w) > len(same(x)):
                 x.update(post=e["post"], unit=unit, org=e["org"])
             continue
@@ -648,7 +663,7 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
             x.update(first=min(x["first"], e["first"]), last=max(x["last"], e["last"]), n=x["n"] + e["n"], post=fuller(x["post"], e["post"]), unit=fuller(x["unit"], unit))
             if org and (not x["org"] or BIG.search(_flat(x["org"])) and not BIG.search(_flat(org))):
                 x["org"] = org
-            for f in ("own", "named"):
+            for f in ("own", "named", "said"):
                 if e.get(f):
                     x[f] = max(x.get(f, 0), e[f])
         else:
@@ -660,6 +675,11 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
                 x["old"] = min(x.get("old") or y["first"], y["first"])
         if left and x["last"] <= left:
             x["old"] = min(x.get("old") or left, left)
+        up = [y for y in posts if y.get("said") and not y["ask"] and 0 < step_(x) < step_(y) and not (x.get("own") and x["own"] > y["last"])]
+        if up:                                  # “my promotion to full professor”: the grade before it is history, whatever day its file was copied
+            x["old"] = min(y["first"] for y in up)
+            for y in up:
+                y["org"] = y["org"] or x["org"]
         if not x.get("old") and x["last"] < now - AGED:
             x["aged"] = 1
     for x in sorted(alone, key=lambda e: -e["last"]):      # only a house, without a post

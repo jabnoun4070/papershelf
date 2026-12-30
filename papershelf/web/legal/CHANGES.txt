@@ -1,5 +1,14 @@
 # What changed
 
+## 2.20.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.1-parts1.zip`.
+
+**Pictures from a phone**
+- A screenshot of a post in which somebody says “my promotion to Full Professor” changes their grade in People. The grade before it moves to **Before**, the house stays, and a name that the screen cut off is completed from the people you know. A post about somebody else changes nothing.
+- A thesis cover that was photographed gives its author, its supervisor and its jury, with their grades, like a cover in a PDF. The picture is called like the thesis.
+- Only pictures are read again after this update, not the whole library.
+
 ## 2.20.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.0-parts1.zip`.
