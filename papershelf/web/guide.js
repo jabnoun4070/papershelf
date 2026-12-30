@@ -10,6 +10,7 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.16, "people", "Your people, with what changed", "New posts, numbers and addresses find you, and the old ones are kept with their dates. There is a map of relations and a timeline. Ask me: who was the director before? Whose number is this? How do I know …?", "people"],
   [2.15, "people", "Your address book fills itself", "I read who is who in the signatures of your mails and in your files: post, institute, phone, e-mail. Ask me: what is the number of …? Who is the director of …?", "people"],
   [2.14, "people", "Who wrote it, who supervised it", "I read the names on the covers of your theses, reports and CVs, and ask you what is right. Then ask me: who was in the jury?", "people"],
   [2.13, "chat", "I keep you company", "I stay awake while you are here, I remember our talk, I answer more than questions about your files, and I tell you when something comes. In my settings you choose how lively I am.", "spirit"],

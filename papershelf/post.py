@@ -1131,9 +1131,9 @@ class Post:
             self.news(new)
 
     def signatures(self):
-        from . import contacts
+        from . import folk
         try:
-            contacts.from_mail(self.out, self.end.is_set)
+            folk.from_mail(self.out, self.end.is_set)
         except Exception as e:                  # the address book must never stop the mail
             print(f"The signatures could not be read: {type(e).__name__}", flush=True)
 

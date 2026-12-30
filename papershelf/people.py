@@ -134,8 +134,11 @@ def lines(out, m: dict, page: int, quick=False) -> list | None:
 
 
 # ---------- names ----------
+_FAR = str.maketrans("łŁøØđĐıħŧĸ", "llooddihtk")     # letters that have no accent to take off
+
+
 def _flat(s: str) -> str:
-    return " ".join(fold(s).replace("’", "'").replace("‐", "-").split())
+    return " ".join(fold(s).translate(_FAR).replace("’", "'").replace("‐", "-").split())
 
 
 def person(text: str) -> tuple[str, str] | None:
@@ -154,11 +157,11 @@ def person(text: str) -> tuple[str, str] | None:
         if not 2 <= len(parts) <= 7 or re.search(r"[A-Za-z]", t) or any(_flat(w) in NOT for w in parts) or max(len(w) for w in parts) < 3:
             return None
         return t, before
-    if not 1 < len(parts) <= 7 or any(re.sub(r"^[dl]'|\W", "", _flat(w)) in NOT for w in parts):
+    if not 1 < len(parts) <= 7 or any(re.sub(r"^[dl]'|\W", "", _flat(w)) in NOT and not (w == "Du" and 0 < n < len(parts) - 1) for n, w in enumerate(parts)):      # Marc Du Plessis
         return None
-    if sum(len(re.sub(r"\W", "", w)) > 2 for w in parts) < 1 or not all(re.match(r"[A-ZÀ-ÞŒŠŽ]", w) or w.lower().strip(".'’") in SMALL for w in parts):
+    if sum(len(re.sub(r"\W", "", w)) > 2 for w in parts) < 1 or not all(w[0].isupper() or w[:2] in ("d'", "d’", "l'", "l’") and w[2:3].isupper() or w.lower().strip(".'’") in SMALL for w in parts):
         return None
-    return (t, before) if any(re.match(r"[A-ZÀ-ÞŒŠŽ]", w) and len(w) > 1 for w in parts) else None
+    return (t, before) if any(w[0].isupper() and len(w) > 1 for w in parts) else None
 
 
 def names(text: str) -> list[tuple[str, str, str]]:

@@ -37,6 +37,9 @@ const ALL = [
   ["Research and code", [
     ["Find papers, or all papers of a person", "Research asks several open sources at once.", "research", 1],
     ["Find the number or the address of somebody", "Inside them, then People. It fills itself from your mails and files. Or ask Warqa.", "people", 1],
+    ["See what changed around you: posts, numbers, addresses", "Inside them, then People, then Worth knowing or Timeline.", "people", 1],
+    ["Find out whose number or address it is", "Ask Warqa: whose number is …? She says it, too, when it comes from a trap.", "spirit", 1],
+    ["See how people are linked", "Inside them, then People, then Relations. Every line names its reason.", "people/map", 1],
     ["See who wrote, supervised or examined a thesis", "Inside them, then People. The names come from the covers, and you confirm them.", "people", 1],
     ["Check whether my references are real", "Research, Check references.", "research/check", 1],
     ["Run a notebook or a script", "Code. Unknown code runs in a closed room.", "code", 1]]],

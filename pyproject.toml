@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "papershelf"
-version = "2.15.0"
+version = "2.16.0"
 description = "A library with real shelves, built from any messy folder: documents, data, code, pictures and archives."
 readme = "README.md"
 license = { text = "MIT" }

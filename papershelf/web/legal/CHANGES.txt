@@ -1,5 +1,34 @@
 # What changed
 
+## 2.16.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.16.0-parts1.zip`.
+
+**People: a book that knows the date**
+- **Nothing is for ever.** Each post, number, address and institute has the first and the last day on which it was read. When somebody signs with something new, the old value moves to “Earlier”, with its dates.
+- **Changes find you.** A new post, a new number, a new address that was announced, an address that does not work any more, somebody who left, somebody who was appointed in the place of another: all of it stands under **Worth knowing**.
+- **Is this really them?** When a name that you know writes from an address that was never seen, you are asked. Until you answer, the numbers in that mail are not mixed with theirs.
+- **Set aside.** Traps, unasked offers, journals that hunt for papers and names in unrelated pictures have a place of their own. They are in no answer and in no contact file. **Bring in** takes one of them back.
+- Several people who sign with the same single post, two things at the same time in your days, and people who wait for an answer are shown too.
+
+**Six ways to look at people**
+- **Worth knowing,** in words. **People,** as cards or as a table of contacts, in groups by place, post, last mail or letter. **Places and posts.** **Relations,** a map on which every line names its reason. **Timeline.** **Set aside.**
+- **The page of a person:** how to reach them, with web pages such as LinkedIn and ORCID, a short text, what held when, your mails month by month, and what links them to others.
+
+**Ask Warqa about people,** in English, French or Arabic, without a mind
+- “Who was the director before?”, “What was the old number of …?”, “Since when is … director?”, “What changed?”, “Who left?”
+- “Whose number is …?”, “Who is x@y?”. She says it, too, when the number comes from a trap.
+- “How do I know …?”, “What links … and …?”, “Who works at …?”, “Who else teaches …?”, “When did I last hear from …?”, “Who has no phone number?”, “Who waits for my answer?”
+
+**Read better**
+- Signatures are read by their layout and not only by known words: unusual trades, one-line signatures, tables, names from many countries, signatures in capitals or small letters.
+- The same post written in several ways stays one post.
+
+**Repaired**
+- The passcode of a Zoom or Teams meeting was taken for a secret code, and the mail was hidden.
+- A sender such as “PayPaI”, with a letter exchanged, is now seen as a trap.
+- Names with ł, ø, đ or ı were not recognised as names.
+
 ## 2.15.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.15.0-parts1.zip`.

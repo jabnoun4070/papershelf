@@ -578,11 +578,13 @@ def _respond(sp, out, ask, text):
             wish = {"act": w["act"], "to": w.get("to", ""), "text": text, "wish": f"{w.get('wish', '')}: {text}"}
     if wish == {"act": "go", "to": "mail"} and re.match(r"(?:please )?(?:check|verify|correct|verifie|corrige|راجع|صحح) (?:my|the|mon|le|l) ?", flat) and talk.draft(out):
         wish = {"act": "check", "text": "", "last": True}      # the one that was just written, not the inbox
-    from . import contacts, people
-    if not w and (not wish or wish["act"] in ("ask", "find", "go", "mails")):      # from the address book and the covers: no mind is needed, and nothing is guessed
-        who, book = people.asked(out, text, flat) if not wish or wish["act"] != "mails" else None, contacts.asked(out, text, flat)
+    from . import folkask, people
+    if not w and (not wish or wish["act"] in ("ask", "find", "go", "mails", "have", "brief")):      # from the address book and the covers: no mind is needed, and nothing is guessed
+        own = wish and wish["act"] in ("have", "brief")      # “do I have a clash?”, “what is new with my contacts?”
+        who, book = people.asked(out, text, flat) if not wish or wish["act"] not in ("mails", "have", "brief") else None, folkask.asked(out, text, flat)
+        book = None if own and book and book["way"] not in ("clash", "news", "nophone", "fresh") else book
         if book and (book["field"] or not who or not who.get("kind")):
-            yield from contacts.answer(book, T)
+            yield from folkask.answer(book, T)
             if not book["field"] and who:
                 yield {"say": "\n"}
                 yield from people.answer(who, T)

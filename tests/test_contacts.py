@@ -6,6 +6,7 @@ import pytest
 from fake_mail import Server, mail
 
 from papershelf import contacts as C
+from papershelf import folk as F, folkask as Q
 from papershelf import post, vault
 from papershelf.spirit import _flat
 
@@ -18,7 +19,7 @@ read = lambda text, name="", addr="", kind="work", too=(): C.of_mail({"name": na
 # ---------- numbers ----------
 @pytest.mark.parametrize("line,tel,fax", [
     ("Tél: 70111222", ["70 111 222"], []), ("Tel : 00(216)70111222", ["+216 70 111 222"], []), ("21670111222", ["+216 70 111 222"], []), ("Tél. : 216 70 111.222/ 225 – Fax : 216 70 111.333", ["+216 70 111 222", "+216 70 111 225"], ["+216 70 111 333"]),
-    ("T: +44 1865 353 000", ["+44 1865 353 000"], []), ("الهاتف : 70 111 222", ["70 111 222"], []), ("الهاتف: 111-222 70 (216)", ["+216 70 111 222"], []), ("Fax: 70 111 333", [], ["70 111 333"]), ("06 12 34 56 78", ["06 12 34 56 78"], []),
+    ("T: +44 1632 960 000", ["+44 1632 960 000"], []), ("الهاتف : 70 111 222", ["70 111 222"], []), ("الهاتف: 111-222 70 (216)", ["+216 70 111 222"], []), ("Fax: 70 111 333", [], ["70 111 333"]), ("06 12 34 56 78", ["06 12 34 56 78"], []),
     ("Année universitaire 2030-2031", [], []), ("Le 12/05/2031", [], []), ("20310512", [], []), ("CIN 07123456", [], []), ("Grant 12345678 was given to the authors of this long sentence in spring", [], []), ("https://x.org/70111222", [], []), ("a70111222@x.org", [], [])])
 def test_numbers(line, tel, fax):
     assert C.phones(line) == (tel, fax)
@@ -74,7 +75,7 @@ Côme Daravel
 def test_the_mails_inside_a_forwarded_mail():
     rows = read(FORWARD, "secretariat.mo", "secretariat.mo@belle-rive.example")
     q = one(rows, "Anselme Ben Quirou")
-    assert q["post"] == "Directeur" and q["unit"] == "école doctorale Mousses et Techniques des Toits EDMT" and q["phones"] == ["+216 70 111 444"] and q["mails"] == ["quirou@gmail.com"]
+    assert q["post"] == "Directeur" and q["unit"] == "école doctorale Mousses et Techniques des Toits EDMT; Laboratoire de Recherche Lichens, Pierres et Applications LPLab LR99ES16" and q["phones"] == ["+216 70 111 444"] and q["mails"] == ["quirou@gmail.com"]
     assert one(rows, "Côme DARAVEL")["mails"] == ["come.daravel@pierre.example"]
 
 
@@ -87,7 +88,7 @@ def test_a_service_in_an_arabic_mail_and_a_box_for_information():
 
 
 def test_a_line_with_bars_in_an_answer_and_no_invented_names():
-    rows = read("Merci, je confirme.\nBest Regards\nYoris\n+216 70 111 777\n\nOn Mon, 4 Jan 2031 at 10:00, Sarah Leaf <sarah@press.example> wrote:\n> Dear Yoris,\n> Sarah Leaf | Senior Editor | Oxbow University Press\n> T: +44 1865 353 000", "Yoris Belou", "yoris@x.example", too=[["Orlane Vastel", "orlane@x.example"]])
+    rows = read("Merci, je confirme.\nBest Regards\nYoris\n+216 70 111 777\n\nOn Mon, 4 Jan 2031 at 10:00, Sarah Leaf <sarah@press.example> wrote:\n> Dear Yoris,\n> Sarah Leaf | Senior Editor | Oxbow University Press\n> T: +44 1632 960 000", "Yoris Belou", "yoris@x.example", too=[["Orlane Vastel", "orlane@x.example"]])
     assert one(rows, "Yoris Belou")["phones"] == ["+216 70 111 777"] and one(rows, "Sarah Leaf")["post"] == "Senior Editor" and one(rows, "Sarah Leaf")["org"] == "Oxbow University Press" and one(rows, "Orlane Vastel")["cc"]
     assert {r.get("name") for r in rows} == {"Yoris Belou", "Sarah Leaf", "Orlane Vastel"}
     assert [r.get("name") for r in read("Dear All,\nPlease Find The Agenda\nMonday Morning Session\nKind Regards\nThe Team", "Yoris Belou", "yoris@x.example")] == ["Yoris Belou"]
@@ -117,8 +118,8 @@ def box(tmp_path, monkeypatch):
     s.post = post.Post(s.out, lambda *a: None, lambda: None)
     s.look = lambda: s.post.look(post.state(s.out)["accounts"][0])
     s.join = lambda: (post.add(s.out, "nora@gmail.com", "abcd efgh ijkl mnop"), s.look())
-    s.card = lambda n: next(c for c in C.about(s.out)["cards"] if n in [c["name"], *c.get("also", [])])
-    s.ask = lambda t: "".join(e.get("say", "") for e in C.answer(q, E)) if (q := C.asked(s.out, t, _flat(t))) else ""
+    s.card = lambda n: next(c for c in F.about(s.out)["cards"] if n in [c["name"], *c.get("also", [])])
+    s.ask = lambda t: "".join(e.get("say", "") for e in Q.answer(q, E)) if (q := Q.asked(s.out, t, _flat(t))) else ""
     yield s
     s.shutdown()
 
@@ -138,51 +139,51 @@ def test_the_mail_fills_the_book(box):
     # the same signature again adds nothing; a new post makes the old one history
     box.put(mail(FROM, ME, "Encore", SIGN.format("Secrétaire générale", "70111222")), days=59)
     box.look()
-    assert box.card("Orlane Vastel")["n"] == 1
+    assert len(box.card("Orlane Vastel")["src"]) == 1 and box.card("Orlane Vastel")["n"] == 2
     box.put(mail(FROM, ME, "Nouveau", SIGN.format("Directrice", "70111888")), days=0)
     box.look()
     c = box.card("Orlane Vastel")
     assert [(p["post"], bool(p.get("old"))) for p in c["posts"]] == [("Directrice", False), ("Secrétaire générale", True)] and [x["v"] for x in c["phones"]] == ["70 111 888", "70 111 222"]
-    assert "Orlane" not in box.ask("who is the secretary general of ISMT?")
+    assert "until" in box.ask("who is the secretary general of ISMT?") and box.ask("who is the director of ISMT?").split("\n")[0].count("Directrice") == 1 and "Secrétaire générale" in box.ask("what was the old post of Orlane Vastel?")
     assert "contacts.json" in vault.FILES
     m = next(m for m in post.listing(box.out)["rows"] if m["subj"] == "Nouveau")
-    assert C.beside(box.out, m["id"], m["addr"])[0]["name"] == "Orlane Vastel"
+    assert F.beside(box.out, m["id"], m["addr"])[0]["name"] == "Orlane Vastel"
 
 
 def test_what_the_reader_corrects_stays(box):
     box.put(mail(FROM, ME, "Liste", SIGN.format("Secrétaire générale", "70111222")), days=60)
     box.join()
     c = box.card("Orlane Vastel")
-    C.do(box.out, {"do": "edit", "who": c["id"], "name": "Orlane Vastel", "post": "Doyenne", "unit": "", "org": c["posts"][0]["org"], "phones": "70999888", "mails": "o.vastel@ismt.example", "note": "Call after ten"})
+    F.do(box.out, {"do": "edit", "who": c["id"], "name": "Orlane Vastel", "post": "Doyenne", "unit": "", "org": c["posts"][0]["org"], "phones": "70999888", "mails": "o.vastel@ismt.example", "note": "Call after ten"})
     box.put(mail(FROM, ME, "Encore", SIGN.format("Secrétaire générale", "70111222") + "\nFax: 70111333"), days=1)
     box.look()
     c = box.card("Orlane Vastel")
     assert [x["v"] for x in c["phones"]] == ["70 999 888"] and c["posts"][0]["post"] == "Doyenne" and c["note"] == "Call after ten" and c["fax"][0]["v"] == "70 111 333"
-    C.do(box.out, {"do": "forget", "who": c["id"]})
-    assert not C.about(box.out)["cards"] and C.about(box.out)["gone"][0]["name"] == "Orlane Vastel"
-    C.do(box.out, {"do": "back", "who": c["id"]})
-    a = C.do(box.out, {"do": "edit", "who": "", "name": "Basile Ornant", "phones": "+33 6 12 34 56 78\n70111000"})
+    F.do(box.out, {"do": "forget", "who": c["id"]})
+    assert not F.about(box.out)["cards"] and F.about(box.out)["gone"][0]["name"] == "Orlane Vastel"
+    F.do(box.out, {"do": "back", "who": c["id"]})
+    a = F.do(box.out, {"do": "edit", "who": "", "name": "Basile Ornant", "phones": "+33 6 12 34 56 78\n70111000"})
     assert [x["v"] for x in next(c for c in a["cards"] if c["name"] == "Basile Ornant")["phones"]] == ["+33 6 12 34 56 78", "70 111 000"]
-    card = C.cards(box.out).decode()
+    card = F.cards(box.out).decode()
     assert card.count("BEGIN:VCARD") == 2 and "TEL;TYPE=VOICE:+33612345678" in card and "TITLE:Doyenne" in card and card.endswith("END:VCARD\r\n")
     with pytest.raises(ValueError):
-        C.do(box.out, {"do": "edit", "who": "", "name": ""})
+        F.do(box.out, {"do": "edit", "who": "", "name": ""})
 
 
 def test_one_person_in_two_scripts_and_two_that_only_look_alike(tmp_path):
-    d = C.load(tmp_path)
-    ix = C._Index(d)
-    C._enter(d, ix, "f1", {"at": 1, "t": "a"}, [{"name": "Karim SALHI", "phones": ["70 111 222"], "org": "Université de Sousse"}, {"name": "Orlane VASTEL"}, {"name": "Raik ABELOU"}])
-    C._enter(d, ix, "f2", {"at": 2, "t": "b"}, [{"name": "كريم الصالحي", "org": "جامعة سوسة"}, {"name": "Orlane VASTEL BELOU"}, {"name": "Rafik BELOU"}])
-    C.scripts(d)
+    d = F.load(tmp_path)
+    ix = F.Index(d)
+    F.enter(d, ix, "f1", {"at": 1, "t": "a"}, [{"name": "Karim SALHI", "phones": ["70 111 222"], "org": "Université de Sousse"}, {"name": "Orlane VASTEL"}, {"name": "Raik ABELOU"}])
+    F.enter(d, ix, "f2", {"at": 2, "t": "b"}, [{"name": "كريم الصالحي", "org": "جامعة سوسة"}, {"name": "Orlane VASTEL BELOU"}, {"name": "Rafik BELOU"}])
+    F.scripts(d)
     k = next(p for p in d["who"] if p["name"] == "Karim Salhi")
     assert k["also"] == ["كريم الصالحي"] and len(d["who"]) == 5 and {r["w"] for s in d["src"].values() for r in s["rows"] if "alhi" in r["name"] or C.AR.search(r["name"])} == {k["id"]}
-    t = C.twins(d, {p["id"] for p in d["who"]})
+    t = F.twins(d, {p["id"] for p in d["who"]})
     assert len(t) == 1 and {next(p["name"] for p in d["who"] if p["id"] == i) for i in t[0]} == {"Orlane Vastel", "Orlane Vastel Belou"}
-    C._save(tmp_path, d)
-    C.do(tmp_path, {"do": "split", "who": k["id"], "name": "كريم الصالحي"})
-    d = C.load(tmp_path)
-    C.scripts(d)
+    F._save(tmp_path, d)
+    F.do(tmp_path, {"do": "split", "who": k["id"], "name": "كريم الصالحي"})
+    d = F.load(tmp_path)
+    F.scripts(d)
     assert len(d["who"]) == 6                   # and they are not joined again
 
 
@@ -191,18 +192,18 @@ def test_a_trap_teaches_nothing(box):
     box.join()
     i = post.listing(box.out)["rows"][0]["id"]
     post.teach(box.out, i, "doubt")
-    C.once_more(box.out, [i])
-    assert not C.about(box.out)["cards"]
+    F.once_more(box.out, [i])
+    assert not F.about(box.out)["cards"]
     post.teach(box.out, i, "work")
-    C.once_more(box.out, [i])
+    F.once_more(box.out, [i])
     assert box.card("Orlane Vastel")["phones"]
 
 
 def test_who_teaches_what(tmp_path):
-    d = C.load(tmp_path)
-    C._enter(d, C._Index(d), "m1", {"at": 1, "t": "Timetable"}, [{"name": "Yoris Belou", "does": ["Programmation C++ (M1)"], "phones": ["70 111 222"]}, {"name": "Orlane Vastel", "does": ["Algèbre 1 (L1)"]}])
-    C._save(tmp_path, d)
-    said = "".join(e.get("say", "") for e in C.answer(C.asked(tmp_path, "Who teaches C++?", _flat("Who teaches C++?")), E))
+    d = F.load(tmp_path)
+    F.enter(d, F.Index(d), "m1", {"at": 1, "t": "Timetable"}, [{"name": "Yoris Belou", "does": ["Programmation C++ (M1)"], "phones": ["70 111 222"]}, {"name": "Orlane Vastel", "does": ["Algèbre 1 (L1)"]}])
+    F._save(tmp_path, d)
+    said = "".join(e.get("say", "") for e in Q.answer(Q.asked(tmp_path, "Who teaches C++?", _flat("Who teaches C++?")), E))
     assert "Yoris Belou" in said and "Programmation C++ (M1)" in said and "Orlane" not in said
 
 

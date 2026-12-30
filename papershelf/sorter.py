@@ -19,6 +19,7 @@ FREE = {"gmail.com", "googlemail.com", "yahoo.com", "yahoo.fr", "ymail.com", "ho
 BRANDS = {"paypal": "paypal", "amazon": "amazon", "apple": "apple", "microsoft": "microsoft|office|outlook", "google": "google|youtube|gmail", "netflix": "netflix", "facebook": "facebook|facebookmail|meta", "instagram": "instagram|meta", "whatsapp": "whatsapp|meta|facebook", "dhl": "dhl", "fedex": "fedex", "aramex": "aramex", "linkedin": "linkedin", "ebay": "ebay",
           "biat": "biat", "attijari": "attijari", "amen bank": "amenbank", "poste tunisienne": "poste", "d17": "poste", "la poste": "laposte|poste", "ameli": "ameli", "impots": "gouv|impots|finances"}
 CODE = re.compile(r"\b(verification code|security code|one.time (?:code|password|pass)|login code|sign.?in code|confirmation code|passcode|\botp\b|2fa|code de (?:verification|securite|confirmation|connexion|validation)|code a usage unique|votre code)\b|رمز (?:التحقق|الامان|الدخول|التاكيد)|كود التحقق", re.I)
+MEET = re.compile(r"zoom\.\w+/|meet\.google|teams\.(?:microsoft|live)|webex|meeting id|join (?:the |zoom )?meeting|rejoindre la reunion|id de (?:la )?reunion|jitsi", re.I)      # its passcode opens a meeting, no account
 DIGITS = re.compile(r"(?<![\w.,:/-])(?:[A-Z]{1,3}-)?(\d{4,8}|\d{3}[ -]\d{3})(?![\w.,:/-]*\w)")
 ALERT = re.compile(r"(new sign.?in|new login|new device|security alert|unusual (?:activity|sign)|password (?:was |has been )?(?:changed|reset)|suspicious (?:activity|login)|recovery (?:e-?mail|phone)|nouvelle connexion|alerte de securite|activite (?:inhabituelle|suspecte)|mot de passe (?:a ete )?(?:modifie|change|reinitialise)|connexion (?:inhabituelle|suspecte)|تنبيه امان|تسجيل دخول جديد|تغيير كلمه (?:السر|المرور))", re.I)
 FAIL = re.compile(r"\b(?:run|runs|build|deploy(?:ment)?|pipeline|workflow|job|backup|sync|synchroni[sz]ation|test|tests|check|checks)\b.{0,40}\b(?:failed|failing|failure)\b|\b(?:failed|broken) (?:run|build|deployment|pipeline|workflow|job|backup)\b|\bechec (?:de |du |d.)(?:la |l.)?(?:build|compilation|deploiement|pipeline|sauvegarde|synchronisation|tache)", re.I)
@@ -131,7 +132,7 @@ def judge(m: dict, ctx: dict) -> tuple[str, bool, list[str]]:
         doubt = suspicious(m, both, known, base)
         if len(doubt) > 1:
             return "doubt", False, doubt
-        if CODE.search(both) and len(t) < 3500 and DIGITS.search(f"{m.get('subj')}\n{body}"):
+        if CODE.search(both) and not MEET.search(both) and len(t) < 3500 and DIGITS.search(f"{m.get('subj')}\n{body}"):
             return "code", False, ["It holds a code to sign in or confirm"]
         if ALERT.search(s) or ALERT.search(t[:600]) and (robot or bulk):
             return "alert", True, ["It speaks of a sign-in or a password"]
@@ -199,6 +200,14 @@ def suspicious(m: dict, both: str, known: int, base: str) -> list[str]:
             break
     if BAIT.search(both):
         out.append("It asks for your account, your card or a prize")
+        if not known and URGENT.search(both):
+            out.append("It presses you to act at once")
+    bent = lambda x: x.replace("1", "l").replace("0", "o").replace("5", "s").replace("vv", "w").replace("rn", "m")
+    raw = (m.get("name") or "").replace("I", "l").lower() + " " + base
+    for brand, real in BRANDS.items():          # PayPaI with a large i, paypa1 with a one
+        if len(brand) > 4 and not re.search(real, base) and brand in bent(raw) and brand not in f"{who} {base}":
+            out.append("It imitates the name of a company with other letters")
+            break
     if any(f.get("state") == "never" for f in m.get("files") or []):
         out.append("It carries a program")
     return [] if known > 1 and len(out) < 2 else out

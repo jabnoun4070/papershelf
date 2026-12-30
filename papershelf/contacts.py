@@ -1,41 +1,34 @@
-"""The address book that fills itself: who holds which post, where, and how to reach them.
+"""Reading people out of mails and pages: who holds which post, where, and how to reach them. folk.py keeps what is found here.
 
 It reads what people write about themselves: the signature under a mail, a box “for information, contact”, the mails inside a forwarded mail, the head and the foot of a letter, a CV, the column “in charge” of a table. French, English and Arabic.
-Every line remembers the mail or the page where it was read. What the reader corrects stands above what was read, and stays.
-A mail that looks like a trap teaches nothing here: a signature is easily invented. Everything stays on this computer, in contacts.json.
+A signature is read by its layout: the name, then what somebody does, then where. Known words help, but an unknown trade or company is read too, from the place where it stands.
 """
 from __future__ import annotations
 
 import json
 import re
-import secrets
-import threading
-import time
 from pathlib import Path
 
-from . import vault
-from .people import AR, NOT, _flat, _key, alike, person
+from .people import AR, NOT, SMALL, _flat, _key, alike, person
 
-READ = 1                                        # raise it to have everything read again
-FILE = "contacts.json"
-LOCK, _SEEN, _MADE = threading.RLock(), {}, {}
+READ = 2                                        # raise it to have everything read again
 
 # ---------- the words ----------
 _AR = r"[\u0620-\u064a]"
 POST = re.compile(r"\b(?:vice[ -]?)?(?:president|presidente|chancellor|rector|recteur|rectrice)\b(?! du jury)|\bsecretaires?\b(?: general\w*)?|\bsecretary(?: general)?\b|\b(?:co[ -]?)?(?:direct(?:eur|rice|or)|managing director)\b|\bdoyen(?:ne)?\b|\bdean\b|\bchef(?:fe)? (?:de|du|d)\b|\bhead of\b|\bresponsables?\b|\b(?:\w+ )?managers?\b"
                   r"|\bchief \w+(?: \w+)? officer\b|\b(?:ceo|cto|cfo|coo|cio)\b|\bprofesse?ure?\b(?! \w+ [A-Z])|\bprofessor\b|\bmaitre[ -](?:assistante?|de conferences)\b|\bassistante? (?:professor|contractuel\w*|technolog\w*|direct\w+)|\blecturer\b|\benseignante?(?:[ -]chercheur\w*)?\b|\bteacher\b|\bingenieure?\b|\bengineer\b|\bdoctorante?\b|\b(?:phd|doctoral) (?:student|candidate)\b"
                   r"|\bpost ?-?doc\w*\b|\bcherche(?:ur|use)\b|\bresearch(?:er| fellow| assistant| associate)\b|\bcoordinat(?:eur|rice|or)\b|\bcharge(?:e)? (?:de|d)\b|\bconseill(?:er|ere)\b|\b(?:\w+[ -])?editor(?:[ -]in[ -]chief)?\b|\b(?:general |program |programme |conference |technical |publication |local |publicity )?(?:co-?)?chairs?\b|\bavocate?\b|\blawyer\b|\bcomptable\b|\baccountant\b|\bgerante?\b"
-                  r"|\badministrat(?:eur|rice|or)\b|\btechnicien(?:ne)?\b|\b(?:software |web )?developer\b|\bdeveloppeu(?:r|se)\b|\bconsultante?\b|\b(?:co-?)?found(?:er|ing)\b|\bcommercial\b|\bdocteur en\b|\bphysician\b|\bmedecin\b|\bpharmacien(?:ne)?\b|\barchitecte?\b|\bofficer\b|\btreasurer\b|\btresori(?:er|ere)\b"
-                  rf"|(?<!{_AR})(?:ال)?(?:(?:كاتب|كاتبه) (?:ال)?عام[هة]?|مدير[هة]?(?: (?:ال)?عام[هة]?)?|(?:نايب|نايبه) (?:ال)?رييس[هة]?|رييس[هة]?|عميد[هة]?|منسق[هة]?|استاذ[هة]?|مهندس[هة]?|مسوول[هة]?|مستشار[هة]?|سكرتير[هة]?|باحث[هة]?)(?!{_AR})")
+                  r"|\badministrat(?:eur|rice|or)\b|\btechnicien(?:ne)?\b|\b(?:software |web )?developer\b|\bdeveloppeu(?:r|se)\b|\bconsultante?\b|\b(?:co-?)?found(?:er|ing)\b|\bcommercial\b|\bdocteur en\b|\bphysician\b|\bmedecin\b|\bpharmacien(?:ne)?\b|\barchitecte?\b|\bofficer\b|\bscientist\b|\bleade?r?\b(?! to\b)|\bpartner\b|\banalyste?\b|\bspecialiste?\b|\bassistante? (?:de|to|a la|du|of)\b|\bassistante?$|\brepresentative\b|\brepresentante?\b|\bstagiaire\b|\bintern\b|\bdesigner\b|\binfirmi(?:er|ere)\b|\bnurse\b|\blibrarian\b|\bbibliothecaire\b|\bjournaliste?\b|\btranslator\b|\btraduct(?:eur|rice)\b|\bacheteu(?:r|se)\b|\bbuyer\b|\bdeleguee?\b|\binspect(?:eur|rice|or)\b|\battachee?\b|\bnotaire\b|\bhuissier\b|\bformat(?:eur|rice)\b|\btrainer\b|\bproviseure?\b|\bheadmaster\b|\badvisor\b|\badviser\b|\bvp\b|\bexecutive\b|\bsupervis(?:or|eur)\b|\bstrategist\b|\bauditor\b|\bauditeur\b|\b(?:econom|statistic|biolog|physic|chem|psycholog)ist\b|\bsurgeon\b|\bchirurgien(?:ne)?\b|\bdentiste?\b|\bpsychologue\b|\bveterinaire\b|\badjointe?\b|\bchefs?\b|\bcurator\b|\btreasurer\b|\breader in\b|\btresori(?:er|ere)\b"
+                  rf"|(?<!{_AR})(?:ال)?(?:(?:كاتب|كاتبه) (?:ال)?عام[هة]?|كاتبه|مدير[هة]?(?: (?:ال)?عام[هة]?)?|(?:نايب|نايبه) (?:ال)?رييس[هة]?|رييس[هة]?|عميد[هة]?|منسق[هة]?|استاذ[هة]?|مهندس[هة]?|مسوول[هة]?|مستشار[هة]?|سكرتير[هة]?|باحث[هة]?)(?!{_AR})")
 GRADE = re.compile(r"professe?ur|professor|maitre|assistante? (?:prof|contr|tech)|lecturer|enseignant|teacher|doctora|phd|docteur en|استاذ|باحث")      # a grade, beside which a post may stand
-UNIT = re.compile(r"\b(?:service|departe?ment|division|direction|bureau|office|unite|unit|cellule|laboratoire|laboratory|lab|research group|equipe|team|ecole doctorale|doctoral school|secretariat|bibliotheque|library|decanat)\b"
+UNIT = re.compile(r"\b(?:service|departe?ment|division|direction|bureau|office(?! (?:national|municipal|regional|central|for|of the))|unite|unit|cellule|laboratoire|laboratory|lab|research group|equipe|team|ecole doctorale|doctoral school|secretariat|bibliotheque|library|decanat)\b"
                   rf"|(?<!{_AR})(?:ال)?(?:مصلحه|قسم|اداره|مكتب|مخبر|وحده|مدرسه الدكتوراه|كتابه)(?!{_AR})")
-ORG = re.compile(r"\b(?:institut(?:es?|s|ions?)?|universit(?:e|es|y|ies|at|a)|univ|facult(?:e|es|y|ies)|ecole|school|college|academy|academie|minist(?:ere|ry)|societe|company|entreprise|hopital|hospital|clinique|clinic|chu|banque|bank|fondation|foundation|association|agence|agency|centre|center|polytechni\w+|lycee|commissariat|municipalite|cabinet|groupe|group|press|publishing|conference)\b"
+ORG = re.compile(r"\b(?:institut(?:es?|s|ions?)?|universit(?:e|es|y|ies|at|a)|univ|facult(?:e|es|y|ies)|ecole|school|college|academy|academie|minist(?:ere|ry)|societe|company|entreprise|hopital|hospital|clinique|clinic|chu|banque|bank|fondation|foundation|association|agence|agency|centre|center|polytechni\w+|lycee|commissariat|municipalite|cabinet|groupe|group|press|publishing|labs|laboratories|technolog(?:y|ies)|systems|robotics|museum|musee|mairie|council|trust|pharmac(?:y|ie)|theatre|travel|syndicat|federation|cooperative|tribunal|rectorat|prefecture|observato(?:ry|ire)|software|industries|studios?|ventures|partners|consulting|solutions|holdings?|conference|office (?:national|municipal|regional|central)|chambre (?:de|d|des)|chamber of)\b"
                  r"|\b(?:sarl|suarl|s\.a\.?|sas|ltd|limited|llc|gmbh|kgaa|inc|corp|plc|b\.v|spa|srl|ag & co)\b\.?"
                  rf"|(?<!{_AR})(?:ال)?(?:معهد|جامعه|كليه|وزاره|مدرسه|شركه|مستشفي|بنك|مركز|جمعيه|بلديه|مندوبيه)(?!{_AR})")
 LEGAL = re.compile(r"\b(?:sarl|suarl|sas|ltd|limited|llc|gmbh|kgaa|inc|corp|plc|b\.v|srl|ag)\b\.?")
 STREET = re.compile(r"\b(?:avenue|av\.?|rue|route|boulevard|bd|street|st\.|road|rd\.?|\w*strasse|\w*straße|str\.|\w*platz|plaza|place|b ?\.? ?p ?\.? ?\d+|bp|p\.? ?o\.? ?box|cedex|zone industrielle|immeuble|campus|cite)\b(?=.*\d)|(?:شارع|نهج|ص ?\. ?ب|طريق)(?=.*\d)")
-CLOSE = re.compile(r"^\W*(?:-- ?$|cordialement|bien (?:cordialement|a vous)|(?:tres )?cordialement|crd(?:l?t)?\b|sinceres? salutations|salutations|respectueusement|amicalement|merci|(?:best|kind|warm|with best|with kind) regards|regards|sincerely|yours|thanks|thank you|cheers|best,?$|mit freundlichen|veuillez agreer|مع (?:فايق )?(?:التقدير|الشكر|التحيه|خالص)|وتفضلوا|تحياتي|والسلام|شكرا)")
+CLOSE = re.compile(r"^\W*(?:-- ?$|cordialement|bien (?:cordialement|a vous)|(?:tres )?cordialement|crd(?:l?t)?\b|sinceres? salutations|salutations|respectueusement|amicalement|merci|(?:(?:very |with )?(?:best|kind|warm)(?:est)?(?: personal)?|with) regards|all the best|many thanks|bonne (?:journee|soiree|reception|continuation)|au plaisir|regards|sincerely|yours|thanks|thank you|cheers|best,?$|mit freundlichen|veuillez agreer|مع (?:فايق )?(?:التقدير|الشكر|التحيه|خالص)|وتفضلوا|تحياتي|والسلام|شكرا)")
 CALL = re.compile(r"pour (?:toute|plus d.?) ?(?:information|renseignement|question)|(?:please )?contact(?:er|ez)?\b|for (?:any |more |further )?(?:information|questions?|enquir)|للاستفسار|للاتصال|لمزيد")
 SAID = set("best kind warm regards dear hello bonjour bonsoir cher chere salut hi forwarded message original reply forward unsubscribe privacy policy support portal update preferences important dates click here read more thank thanks cordialement merci objet object subject sujet sent envoye date copyright rights reserved view browser web version download app store google play new today tomorrow monday tuesday wednesday thursday friday saturday sunday lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre january february march april june july august september october november december terms conditions help center newsletter follow facebook linkedin instagram twitter youtube tunisie tunisia france germany monastir tunis sousse sfax paris london berlin challenge session examen calendrier module year annee call papers paper special issue open access journal volume machine learning deep data artificial intelligence workshop congress symposium proceedings track keynote confirmation order account security".split())
 SAID_AR = set("تفضلوا بقبول فايق عبارات التقدير الاحترام خلوا السيدات الساده السيد السيده روساء عمداء مديرو مديري الجامعات الموضوع المرجع المصاحيب تحيه طيبه وبعد شكرا الشكر الجزيل اللازم الاجراء بلاغ اعلام دعوه الدعوه ورشه برنامج البرنامج دوره الدوره مشروع النظام الاساسي الخاص السنه يوم الاثنين الثلاثاء الاربعاء الخميس الجمعه السبت الاحد جانفي فيفري مارس افريل ماي جوان جويليه اوت سبتمبر اكتوبر نوفمبر ديسمبر المنستير تونس الهاتف الفاكس العنوان البريد الموقع".split())
@@ -45,9 +38,9 @@ FREE = re.compile(r"^(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|ic
 NOISE = set("de du des la le les l d et en a au aux of the and for in at to sur pour".split())
 
 # ---------- numbers and addresses ----------
-_LABEL = r"(?:t[ée]l[ée]?(?:phone)?s?|phone|mobile|mob|gsm|portable|port|cell(?:ulaire|ular)?|whats ?app|fax|t[ée]l[ée]copie|standard|direct|num[ée]ro|appel|call|هاتف|الهاتف|جوال|الجوال|المحمول|فاكس|الفاكس|واتساب|نقال)"
+_LABEL = r"(?:t[ée]l[ée]?(?:phone)?s?|phone|mobile|mob|gsm|portable|port|cell(?:ulaire|ular)?|whats ?app|fax|t[ée]l[ée]copie|standard|direct|num[ée]ro|appel|call|service client|customer service|accueil|r[ée]ception|hotline|infos?|livraison|urgences?|r[ée]servations?|support|هاتف|الهاتف|جوال|الجوال|المحمول|فاكس|الفاكس|واتساب|نقال)"
 LABEL = re.compile(rf"(?<!\w)({_LABEL})\b(?:\s*(?:n°|no)\.?)?(?:\s*/\s*{_LABEL})?[\s.:：)\-–]*(?=[+(\d])", re.I)
-NUMBER = re.compile(r"(?<![\w@./:#-])(\+|00)?\s?(\(?\+?\d{1,4}\)?(?:[ .\-–/]{0,3}\(?\d{1,4}\)?){1,7})(?![\w@]|[-/]\d|\.\d)")
+NUMBER = re.compile(r"(?<![\w@./#-])(?<!\d:)(\+|00)?\s?(\(?\+?\d{1,4}\)?(?:[ .\-–/]{0,3}\(?\d{1,4}\)?){1,7})(?![\w@]|[-/]\d|\.\d)")
 EMAIL = re.compile(r"(?<![\w.+-])([\w.+-]{1,64}@[\w-]+(?:\.[\w-]+)+)(?<![.-])")
 WEB = re.compile(r"(?<![\w@./])((?:https?://|www\.)[^\s<>()،,;]+)", re.I)
 FLIP = re.compile(r"(?<!\d)(\d{3})[- ](\d{3})\s*(?:\(?(\d\d)\)?\s*\(?216\)?|\(?216\)?\s?\(?(\d\d)\)?|(7\d)(?=\W*$))(?!\d)")        # an Arabic line that was read from the wrong side: 462-907 73 (216)
@@ -60,7 +53,7 @@ def number(raw: str) -> str:
     far = raw.lstrip(" (").startswith("+")
     if d.startswith("00"):
         d, far = d[2:], True
-    if not 6 < len(d) < 16 or re.fullmatch(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:[0-3]\d)|(?:19|20)\d\d(?:19|20)\d\d|(\d)\1+", d):
+    if not 6 < len(d) < 16 or re.fullmatch(r"(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:[0-3]\d)|(?:19[5-9]|20[0-4])\d(?:19[5-9]|20[0-4])\d|(\d)\1+", d):
         return ""
     if not far and d.startswith("216") and len(d) == 11:
         far = True
@@ -85,6 +78,7 @@ def tail(n: str) -> str:
 def phones(line: str) -> tuple[list, list]:
     """(phones, faxes) of a line. A number without a word before it counts only when the line is little else."""
     line = FLIP.sub(lambda m: f"+216 {m[3] or m[4] or m[5]} {m[1]} {m[2]} ", re.sub(r"\(?\+?21[68]\)?\s?\(?(\d\d)\)?\s?-\s?(\d{3})[- ](\d{3})", r"+216 \1 \2 \3 ", line)) if AR.search(line) or "216)" in line or re.fullmatch(r"\W*\d{3}-\d{3} 7\d\W*", line) else line
+    line = re.sub(r"(?<=\d)[ .-]?\(0\)[ .-]?", " ", line)      # +44 (0)20
     tel, fax, marks = [], [], list(LABEL.finditer(line))
     plain = WEB.sub(" ", EMAIL.sub(" ", line))
     for m in NUMBER.finditer(plain):
@@ -102,7 +96,8 @@ def phones(line: str) -> tuple[list, list]:
         if not sure:
             rest = re.sub(r"[\W\d_]", "", plain[:m.start()] + plain[m.end():])
             d = re.sub(r"\D", "", raw)
-            if not (len(d) == 8 or raw.startswith(("+", "00", "(+")) or d.startswith("216") and len(d) == 11 or len(d) == 10 and (d[0] == "0" or re.fullmatch(r"\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}", raw))) or re.search(r"\d/\d{1,2}/\d", raw) or len(rest) > 34 or len(rest) > 3 and not re.search(r"[:：]\s*$", plain[:m.start()]) or len(d) == 8 and re.search(r"\b(?:cin|id|ref|n°|code|cnss|rib|iban|matricule)\b", _flat(line)):
+            own = len(b := BAR.split(plain)) > 2 and re.search(r"[|/•·–-]\s*$", plain[:m.start()]) and re.match(r"\s*(?:$|[|/•·–-]\s)", plain[m.end():]) and named(b[0])      # “name / post / place / number” on one line
+            if not (len(d) == 8 or raw.startswith(("+", "00", "(+")) or d.startswith("216") and len(d) == 11 or len(d) == 10 and (d[0] == "0" or re.fullmatch(r"\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}", raw))) or re.search(r"\d/\d{1,2}/\d", raw) or not own and (len(rest) > 34 or len(rest) > 3 and not re.search(r"[:：]\s*$", plain[:m.start()])) or len(d) == 8 and re.search(r"\b(?:cin|id|ref|n°|code|cnss|rib|iban|matricule)\b", _flat(line)):
                 continue
         into = fax if sure and FAX.search(word[-1][1]) else tel
         for x in [n, *(number(re.sub(r"\D", "", n)[:-len(e)] + e) for e in more)]:
@@ -156,6 +151,8 @@ def acronym(name: str) -> str:
     return "".join(w[0] for w in re.findall(r"[a-z]+", _flat(name).replace("'", " ")) if w not in NOISE).upper()
 
 
+WEAK = set("systems software labs laboratories robotics travel services solutions partners studio studios ventures consulting holding holdings industries technologies technology trust council conference press publishing group groupe cabinet".split())      # these name a house only with a capital
+TAIL = re.compile(r"(?:[a-z&/-]+ ){0,4}(?:secretary|assistant|consultant|accountant|attendant|advis[eo]r|fellow|nurse|officer|curator|keeper|librarian|clerk|intern|trainee|student|candidate|coordinator|technician|designer|developer|engineer|specialist|analyst|manager|director|editor|producer|organi[sz]er|lecturer|tutor|scientist|surgeon|counsel|supervisor|programmer|architect|planner|inspector|translator|registrar|receptionist)")      # an English post ends with what somebody is
 VIA = re.compile(r"^\W*(?:ع ?/ ?ط|s ?/ ?c\b|sous couvert)")
 
 
@@ -166,13 +163,24 @@ def _cut(line: str) -> dict:
     if len(f) != len(t):
         f = "".join(_flat(c) or c for c in t)
         f = f if len(f) == len(t) else t.lower()
+    if TAIL.fullmatch(f):                       # Conference Secretary, Museum Curator: what stands before the trade says only of what
+        return {"post": t}
+    if (m := re.fullmatch(r"([^,|:]{4,60}?)\s(?:at|chez|à|@)\s(?:the )?(.{3,90})", t)) and (TAIL.fullmatch(_flat(m[1])) or POST.match(_flat(m[1]))) and m[2][0].isupper() and not (UNIT.match(_flat(m[2])) or "," in m[2]):      # Dean of Students at Moss University
+        return {"post": m[1], "org": m[2].strip(" .")}
     p = POST.search(f)
-    free = lambda m: not (p and p.start() <= m.start() < p.end()) and not (m[0] in ("universites", "universities") and re.search(r"\bdes $", f[:m.start()]))
+    free = lambda m: not (m[0] in WEAK and not t[m.start()].isupper()) and not (p and p.start() <= m.start() < p.end()) and not (m[0] in ("universites", "universities") and re.search(r"\bdes $", f[:m.start()]))
     u, o = (next((m for m in rule.finditer(f) if free(m)), None) for rule in (UNIT, ORG))
+    if p and u and u.start() >= p.end() and re.fullmatch(r"\s*(?:de |du |d.|de la |of |to )?\s*", f[p.end():u.start()]) and re.match(r"\s*(?:$|[,;:|(–-]|(?:a|au|at|chez|in|of|de|du) (?!\w+$))", f[u.end():]) and not re.fullmatch(r"\s*of (?:the )?", f[p.end():u.start()] if False else ""):      # Chef de service, Assistante de direction
+        class _P:                               # the post is longer than its first word
+            start, end = staticmethod(lambda a=p.start(): a), staticmethod(lambda b=u.end(): b)
+        first = p[0]
+        p, u = _P, next((m for m in UNIT.finditer(f, u.end())), None)
+    else:
+        first = p[0] if p else ""
     if o and LEGAL.fullmatch(o[0].strip()):     # Verdex SARL: the name stands before the word
-        a = max([p.end() if p and p.end() <= o.start() else 0, *(x.end() for x in re.finditer(r"[,|:(]\s*|\s[-–—]\s", f[:o.start()]))])
+        a = max([p.end() if p and p.end() <= o.start() else 0, *(x.end() for x in re.finditer(r"[,|:(]\s*|\s[-–—@]\s|\s(?:a|at|chez|with)\s", f[:o.start()]))])
         if re.search(r"\w", f[a:o.start()]):
-            k = _cut(t[:a]) if a else {}
+            k = _cut(re.sub(r"[\s,|:(@–-]*(?:\s(?:à|a|at|chez|with))?\s*$", "", t[:a])) if a else {}
             return {**{x: v for x, v in k.items() if x != "org"}, "org": re.split(r",\s", t[a:])[0].strip(" ,;:|(-–/")}
     if VIA.match(f):                            # sent by way of the director: neither a post nor the head of the letter
         k = _cut(t[p.end():]) if p else {}
@@ -183,7 +191,7 @@ def _cut(line: str) -> dict:
         p = None
     if u and o and o.start() < u.start() and not (o[0].startswith(("ecole", "school")) and "doctora" in u[0]):
         u = None if not re.search(r"[,;:–-]\s*$", f[:u.start()]) else u
-    if p and re.match(r"\s*of ", f[p.start():].replace(p[0], "", 1)) or p and p[0].endswith(" of"):      # Head of the Moss Lab: the lab is the Moss Lab
+    if p and re.match(r"\s*of ", f[p.start():].replace(first, "", 1)) or p and first.endswith(" of"):      # Head of the Moss Lab: the lab is the Moss Lab
         x = next((m for m in (u, o) if m and m.start() > p.end()), None)
         gap = re.match(r"\s*(?:of )?(?:the )?((?:[\w-]+ ){1,3})$", f[p.end():x.start()]) if x else None
         if gap and gap[1] != "the " and " of " not in gap[1]:
@@ -191,7 +199,8 @@ def _cut(line: str) -> dict:
             l = [x.strip(" ,;:|(-–/") for x in t[a:].split(",")]
             more = {k: v for y in l[1:] for k, v in _cut(y).items() if k != "post"}
             return {**more, "post": re.sub(r" of$", "", t[:p.end()].strip()), ("unit" if x is u else "org"): l[0]}
-    marks = sorted([(m.start(), k) for m, k in ((p, "post"), (u, "unit"), (o, "org")) if m and not (k == "org" and u and u.start() <= m.start() < u.end())])
+    back = lambda m: m.start() - len(q[0]) if m and (q := re.search(r"(?:(?<![^\s,;|(–-])[A-ZÀ-Þ][\w&'’.-]* )+$", t[p.end() if p else 0:m.start()])) and re.match(r"(?:press|labs|laboratories|studio|ventures|partners|consulting|solutions|holding|hospital|college|school|academy|bank|foundation|group|agency|center|centre|clinic|company|university|institute|lab|department|office|library|team|unit)\b", f[m.start():]) else m.start()      # Oakhurst Press, Greenhaven General Hospital
+    marks = sorted([(back(m) if k != "post" else m.start(), k) for m, k in ((p, "post"), (u, "unit"), (o, "org")) if m and not (k == "org" and u and u.start() <= m.start() < u.end())])
     if p and marks[0][1] == "post" and (left := t[:p.start()].strip(" ,;:-–")) and "post" in dict((k, 1) for _, k in marks):
         marks[0] = (0, "post")                  # “MOSS 2031 General Chairs”
     elif marks and marks[0][0] > 0:
@@ -208,7 +217,7 @@ def _cut(line: str) -> dict:
         out["post"] = re.sub(r"^(?:current (?:job|position)|poste?(?: actuel)?|fonction|titre|position|job title|grade|qualite)\s*:\s*", "", re.sub(r"\s*[—–]\s.*$|\s*[\[\]].*$", "", out["post"].strip(" []")), flags=re.I).strip()
     for k in ("org", "unit"):
         if k in out:
-            out[k] = re.sub(r"^the ", "", out[k], flags=re.I)
+            out[k] = re.sub(r"^the ", "", out[k])
     if "post" in out:
         if re.fullmatch(r"(?:les )?responsables?", _flat(out["post"])):
             out["post"] = "Responsable"
@@ -244,6 +253,8 @@ def kind(line: str) -> dict:
     words = f.split()
     if len(words) > 9 and not (tel or fax) and re.search(r"\b(?:sent|send|envoye|adresse a|message|write|ecrire|vous|you|your|votre)\b", f):
         return {}
+    if len(words) > 11 and re.search(r"\b(?:if|please|may|this|your|vous|votre|veuillez|si|contient|contains)\b", f):
+        return {}                               # “if you are not the intended recipient, call …”
     if len(words) > 16 and ORG.search(f) and not POST.search(f):
         return out
     bare = EMAIL.sub(" ", WEB.sub(" ", LABEL.split(t)[0] if tel or fax else t)).strip(" :-–|<>()")
@@ -268,7 +279,7 @@ def joined(lines: list[str]) -> list[str]:
         if re.fullmatch(r"(?:[A-Z]{2,5}[ -]){1,3}\d{1,4}(?: V\d+)?|V\.? ?\d{1,2}", t):       # the code of a form
             continue
         if out and out[-1] and t and len(out[-1]) + len(t) < 180 and not EMAIL.search(t) and not phones(t)[0] and not CLOSE.match(_flat(t)) and not named(out[-1]):
-            if re.search(r"\S\s*[·•&]\s*[A-ZÀ-Þ]\w+$", out[-1]) and re.fullmatch(r"(?:[A-ZÀ-Þ][\w'’-]+\s?){1,3}", t):
+            if re.search(r"\S\s*[·•&]\s*[A-ZÀ-Þ]\w+$", out[-1]) and named(re.split(r"\s*[·•&]\s*", out[-1])[0]) and re.fullmatch(r"(?:[A-ZÀ-Þ][\w'’-]+\s?){1,3}", t):
                 out[-1] = f"{out[-1]} {t}"
                 continue
             k = _cut(out[-1])
@@ -283,6 +294,9 @@ def joined(lines: list[str]) -> list[str]:
 _FROM = re.compile(r"^\W*(?:de|from|von|من)\s?:\s*(.+)$", re.I)
 _TO = re.compile(r"^\W*(?:à|a|to|cc|إلى|الى)\s?:\s*(.+)$", re.I)
 _WROTE = re.compile(r"^\W*(?:on|le|am|el|في)\b.{6,90}?[,،\d]\s*(?:à \d+[:h]\d+,?\s*)?([^,،<]{3,60}?)\s*<?([\w.+-]+@[\w.-]+)?>?\s*(?:wrote|a [ée]crit|schrieb|كتب)\s*:?\s*$", re.I)
+
+
+_WROTE_AR = re.compile(r"^\W*(?:في|بتاريخ)\s.{6,60}?\s?كتبت?\s+([^<:]{3,60}?)\s*<?([\w.+-]+@[\w.-]+)?>?\s*:?\s*$")
 
 
 def heads(v: str) -> list[tuple[str, str]]:
@@ -302,6 +316,7 @@ def cuts(text: str, who=("", "")) -> list[dict]:
         nxt = lines[n + 1].strip() if n + 1 < len(lines) else ""
         two = f"{x} {nxt}"
         m = _WROTE.match(x) or (_WROTE.match(two) if re.match(r"^\W*(?:on|le)\b", x, re.I) and len(x) > 12 else None)
+        m = m or _WROTE_AR.match(x)
         if m and (named(m[1]) or m[2]):
             n += 1 if _WROTE.match(x) else 2
             out.append({"who": (m[1].strip(), (m[2] or "").lower()), "lines": [], "to": []})
@@ -334,11 +349,271 @@ def _put(row: dict, k: dict) -> None:
                 row[x] += ", " + k[x][:90]
 
 
+GLOSS = {"معهد": "institut", "عالي": "superieur", "اعلاميه": "informatique", "رياضيات": "mathematiques", "منستير": "monastir", "جامعه": "universite", "كليه": "faculte", "علوم": "sciences", "طب": "medecine", "وزاره": "ministere", "تعليم": "enseignement", "بحث": "recherche", "علمي": "scientifique", "مدرسه": "ecole", "وطنيه": "nationale", "مهندسين": "ingenieurs",
+         "تونس": "tunis", "سوسه": "sousse", "صفاقس": "sfax", "قابس": "gabes", "قيروان": "kairouan", "مهديه": "mahdia", "بنزرت": "bizerte", "تكنولوجيا": "technologie", "تكنولوجيه": "technologiques", "دراسات": "etudes", "اداب": "lettres", "حقوق": "droit", "اقتصاديه": "economiques", "تصرف": "gestion", "صيدله": "pharmacie", "تطبيقيه": "appliquees", "انسانيه": "humaines", "لغات": "langues", "فنون": "arts"}
+
+
+def _words(name: str) -> set:
+    """The words of a house that count, in French also when it is written in Arabic."""
+    out = set()
+    for w in re.findall(r"[\w\u0620-\u064a]+", _flat(name).replace("'", " ")):
+        if AR.search(w):
+            bare = next((x for x in (w, re.sub(r"^و?(?:ال|بال|لل)", "", w), re.sub(r"^[وبل]", "", w)) if x in GLOSS), w)
+            w = GLOSS.get(bare, bare)
+        if w not in NOISE and len(w) > 1:
+            out.add(w)
+    return out
+
+
+def same_house(a: str, b: str) -> bool:
+    x, y = _flat(a).strip(" .,"), _flat(b).strip(" .,")
+    if not x or not y:
+        return False
+    if x == y or min(len(x), len(y)) > 19 and re.match(rf"{re.escape(min(x, y, key=len))}(?: ?[,;(–-]| (?:de|d|et|of|and)\b)", max(x, y, key=len)):
+        return True
+    for p, q in ((a, b), (b, a)):               # FSM is the Faculté des Sciences de Monastir
+        if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", p.strip()) and sum(c.isupper() for c in p) > 2 and p.strip().upper() == acronym(q):
+            return True
+    u, v = _words(a), _words(b)
+    if bool(AR.search(a)) != bool(AR.search(b)):
+        return len(u) > 1 and u == v
+    return len(u & v) > 2 and len(u & v) >= .8 * max(len(u), len(v))
+
+
 def place(l: list) -> str:
     """The nearest house of a letterhead: the institute, not the university or the ministry above it."""
     l = [x for x in l if 3 < len(x) < 110 and not re.search(r"\)\w|\w\(\S*$|[©%{}]", x) and not (AR.search(x) and " " not in x.strip()) and not (AR.search(x) and (m := ORG.search(_flat(x))) and m.start() > 4) and not re.search(r"[:?!]|\b(?:annee|session|calendrier)\b", _flat(x)) and not re.match(r"[a-zà-ÿ]['’]?\w* .*\b(?:lance|organise)", x)]
     rank = lambda x: (2 if re.search(r"minist|وزاره", f := _flat(x)) else 1 if re.search(r"\buniversit|جامعه", f) and not re.search(r"institut|facult|ecole|معهد|كليه|مدرسه", f) else 0)
     return min(l, key=rank, default="")
+
+
+# ---------- a signature, read by its layout ----------
+DOES = re.compile(r"(?:(?<!i)eure?|euse|rice|iere?|iste|logue|ien|ienne|(?<!nd)aire|iatre)$")         # Greffière, Conservateur: the first word in French
+AGENT = re.compile(r"(?:eure?|euse|rice|iere?|iste|logue|ien|ienne|(?<!nd)aire|ante?|iatre|or|er|ist|ian|ar|eer|sel|yst)$")
+FIELD = re.compile(r"^\W*(?:(?P<name>nom(?: et pr[ée]nom)?|name|full name|الاسم)|(?P<post>fonction|title|job title|poste?|position|qualit[ée]|grade|r[ôo]le|الوظيفة|الصفة|الخطة)|(?P<org>[ée]tablissement|company|organi[sz]ation|soci[ée]t[ée]|entreprise|employer|institution|affiliation|المؤسسة)|(?P<unit>d[ée]partement|department|service|laboratoire|unit|القسم))\s*[:：]\s*(?P<say>.+)$", re.I)
+BAR = re.compile(r"\s*[|•·~\t‖▪■◆►»]\s*|\s+[-–—/]\s+")
+SKIP = re.compile(r"\b(?:envoye (?:de|depuis)|sent from|get outlook|telecharger outlook|unsubscribe|se desabonner|follow us|suivez|linkedin|facebook|twitter|instagram|youtube|website|site web|visit(?:ez)?|think before|avant d.imprimer|please consider|pensez a)\b|^\W*[“\"«].*[”\"»]\W*$")
+LAND = re.compile(r"^[^,|:]{2,40}(?:, ?| [-–] ?)(?:tunisi[ea]|france|algeri[ea]|algerie|maroc|morocco|libya|libye|egypte?|germany|deutschland|allemagne|italy|italie|italia|spain|espagne|portugal|belgi(?:um|que)|suisse|switzerland|netherlands|pays-bas|turkey|turquie|turkiye|canada|quebec|usa|united states|uk|u\.k\.|united kingdom|england|scotland|ireland|india|china|japan|qatar|ksa|saudi arabia|uae|oman|kuwait|تونس|الجزاير|المغرب|ليبيا|مصر)\W*$")
+DEGREE = re.compile(r"^(?:Ph\.?\s?D\.?|D\.?Sc\.?|M\.?Sc\.?|B\.?Sc\.?|MBA|M\.?D\.?|HDR|HdR)(?=\s*(?:$|,))|(?<=,)\s*(?:Ph\.?\s?D\.?|D\.?Sc\.?|M\.?Sc\.?|B\.?Sc\.?|MBA|HDR|HdR)\s*(?=$|,)")      # a degree is no post
+CAPS = re.compile(r"[A-Z][A-Z\d&-]{2,10}")
+
+
+def _agent(t: str) -> bool:
+    """Does it sound like somebody who does something? Registrar, Greffière, Customer Success Manager."""
+    w = re.findall(r"[^\W\d_]+", _flat(t))
+    return bool(w) and len(w) < 9 and (len(w[0]) > 4 and bool(DOES.search(w[0])) or len(w[-1]) > 4 and bool(AGENT.search(w[-1])) or any(len(a) > 4 and AGENT.search(a) and b in ("of", "to", "for", "de", "du", "en") for a, b in zip(w, w[1:]))) and not CAPS.fullmatch(t.strip())
+
+
+def _like(t: str, domain: str) -> int:
+    """How much these words look like a house: 3 when the address of the sender says the same."""
+    f, d = _flat(t), re.sub(r"[^a-z]", "", _flat(domain))
+    if d and (len(a := acronym(t)) > 2 and d.startswith(a.lower()) or any(len(w) > 4 and w in d for w in re.findall(r"[a-z]+", f)) or CAPS.fullmatch(t.strip()) and t.strip().lower() in d):
+        return 3
+    if ORG.search(f) or LEGAL.search(f):
+        return 3
+    if CAPS.fullmatch(t.strip()):
+        return 2
+    if AR.search(t):
+        return int(len(t.split()) > 1)
+    w = [x for x in re.findall(r"[^\W\d_][\w'’.-]*", t) if x.lower() not in SMALL and _flat(x) not in NOISE]
+    return int(bool(w) and all(x[0].isupper() for x in w))
+
+
+def _generic(x: str) -> bool:
+    """School and musée alone name no house."""
+    w = [a for a in re.findall(r"[^\W\d_]+", x) if _flat(a) not in NOISE]
+    return len(w) < 2 and not CAPS.fullmatch(x.strip())
+
+
+def roles(pieces: list[str], domain="") -> dict:
+    """Which piece is the post, which the service, which the house. Known words help; where there are none, the order decides."""
+    out, open_ = {}, []
+
+    def put(k, v):
+        v = v.strip(" ,;:.|(-–/")
+        if not v:
+            return
+        if k == "post" and out.get("post") and _flat(v) not in _flat(out["post"]) and len(out["post"]) < 70:
+            out["post"] += ", " + v
+        elif k == "unit" and out.get("unit") and _flat(v) not in _flat(out["unit"]) and len(out["unit"]) < 90:
+            out["unit"] += "; " + v             # the school that somebody heads, and their laboratory
+        else:
+            out.setdefault(k, v)
+    for n, x in enumerate(pieces):
+        x = DEGREE.sub("", x).strip(" ,;-–")
+        if not x:
+            continue
+        if (m := re.fullmatch(r"([^()]{4,60}?)\s*\(([^()]{3,80})\)", x.strip())) and not re.search(r"\d", m[2]) and not (CAPS.fullmatch(m[2]) and ORG.search(_flat(m[1]))) and (_cut(m[1]).get("post") or _agent(m[1]) or _like(m[2], domain) > 2):      # Pharmacienne (Hôpital …)
+            x = f"{m[1]}, {m[2]}"
+        bits = [b for b in re.split(r"\s*[,;]\s+", x) if b]
+        for i, b in enumerate(bits):
+            k = _cut(b)
+            w = re.findall(r"[^\W\d_]+", _flat(b))
+            if k and not k.get("post") and w and len(w) < 6 and (len(w[0]) > 5 and DOES.search(w[0]) and not UNIT.match(_flat(b)) and not ORG.match(_flat(b)) or len(w) < 4 and re.search(r"(?:er|or|ist|ian|eer)$", w[-1]) and w[-1] not in ("superior", "center", "tower", "water") and not ORG.search(w[-1])):
+                k = {"post": b}                 # Conservateur de musée, Lab Technician
+            for u in ("unit", "org"):           # Deputy Head of School, Conservateur de musée
+                if k.get("post") and k.get(u) and _generic(k[u]) and _like(k[u], domain) < 4 and not (u == "org" and domain and _flat(k[u]) in _flat(domain)):
+                    k = {"post": b}
+            if k.get("org") and not k.get("post") and _agent(b.split()[0]) and _flat(b.split()[0]) not in _flat(domain) and re.search(r"\s(?:à|a|at|chez|@)\s", b):
+                a, c = re.split(r"\s(?:à|a|at|chez|@)\s", b, maxsplit=1)
+                k = {"post": a, "org": c}
+            if (not k or set(k) == {"org"}) and (m := re.match(r"(.{4,60}?)\s(?:at|chez|@|à|a(?=\s[A-ZÀ-Þ]))\s(.{2,})$", b)) and not ORG.search(_flat(m[1])) and not UNIT.search(_flat(m[1])) and (m[2][:1].isupper() or m[2].startswith(("the ", "la ", "le ", "l'", "l’"))) and (not k or _like(m[2], domain)):
+                k = {"post": m[1], "org": re.sub(r"^the ", "", m[2], flags=re.I) if k else m[2]}
+            if not k and i and out.get("unit") and not out.get("org") and _like(b, domain) < 2 and (len(b.split()) > 2 or re.search(r"\d", b)):
+                out["unit"] += ", " + b         # Laboratoire Lichens, Pierres et Applications LPLab
+                continue
+            if k:
+                for a, v in k.items():
+                    put(a, v)
+            else:
+                open_.append((n, i, b))
+    for n, i, b in open_:
+        like = _like(b, domain)
+        if like > 2 and not out.get("org"):
+            put("org", b)
+        elif i and out.get("post") and (like < 1 or _generic(b) and like < 2 or out.get("org")):
+            if len(b.split()) < 5:              # Vice President, Sales
+                out["post"] += ", " + b
+        elif _agent(b) or not out.get("post") and not out.get("org") and len(open_) > 1 and n < open_[-1][0] or not out.get("post") and out.get("org"):
+            put("post", b)
+        elif not out.get("org") and like:
+            put("org", b)
+        elif not out.get("post") and len(b.split()) < 7:
+            put("post", b)
+    return out
+
+
+def signature(lines: list[str], sender=("", "")) -> tuple[dict, set] | None:
+    """The signature of the one who writes: (its row, the lines it stands on)."""
+    flat, last = [_flat(t) for t in lines], len(lines)
+    who, addr = (named(sender[0]) or ("",))[0] if sender[0] else "", sender[1]
+    house = bool(sender[0]) and not who or bool(addr) and bool(ROBOT.search(addr) or SHARED.search(addr) and not who)      # an office writes: whoever signs is taken by name
+    known = {w for w in _key(who) if len(w) > 1} | ({w for w in re.findall(r"[a-z]{3,}", _flat(addr.split("@")[0]))} if not house else set())
+    domain = addr.split("@")[-1] if "@" in addr and not FREE.search(addr.split("@")[-1]) else ""
+
+    def me(t):
+        """(name, title) when these words are the sender's own name, in any order, and in small letters too."""
+        w = re.findall(r"[^\W\d_]+", t)
+        if who and re.fullmatch(r"(?:[^\W\d_]\.? ?-?){1,2} ?[^\W\d_][\w'’ -]{2,40}", t) and len(w[0]) == 1 and [a for a in _key(t) if len(a) > 1] and all(a in _key(who) for a in _key(t) if len(a) > 1) and any(a[:1] == _flat(w[0]) for a in re.findall(r"\w+", _flat(who))):
+            return who, ""                      # B. Marivaudin, when the mail says who that is
+        if (n := named(t)):
+            return n if who and alike(who, n[0]) or not who and known & {w for w in _key(n[0]) if len(w) > 2} else None
+        w = re.findall(r"[^\W\d_]+", t)
+        if 1 < len(w) < 7 and len(t) < 50 and not re.search(r"[@\d|/:]", t) and known and all(_flat(x) in known or len(x) < 4 and x.lower() in SMALL or any(_flat(x) in k for k in known if len(x) > 3) for x in w):
+            return named(" ".join(x[:1].upper() + x[1:] for x in t.split()))
+        return None
+
+    def split(t):
+        """The name at the start of a line, and what stands behind it."""
+        t = tidy(t)
+        if who and "," in t and me(t.split(",")[0]):       # the sender's own name, then a comma: what follows is no first name
+            return me(t.split(",")[0]), t.split(",", 1)[1].strip()
+        if m := FIELD.match(t):
+            return (named(m["say"]) or me(m["say"]) if m["name"] else None), ""
+        if n := me(t) or named(t):
+            return n, ""
+        for rule in (BAR, re.compile(r"\s*,\s+")):
+            a = rule.split(t, maxsplit=1)
+            if len(a) == 2 and (n := me(a[0]) or named(a[0])):
+                return n, a[1]
+        return None, t
+    close = [j for j in range(last) if CLOSE.match(flat[j]) or lines[j].strip() in ("--", "—", "__")]
+    start = None
+    for j in reversed(close):
+        after = [n for n in range(j + 1, min(last, j + 9)) if lines[n]]
+        if after and not (len(after) == 1 and len(flat[after[0]].split()) > 9 and len(BAR.split(lines[after[0]])) < 3):
+            start = j + 1
+            break
+    if start is None or not any(split(lines[n])[0] for n in [n for n in range(start, min(last, start + 9)) if lines[n]][:4]):
+        own = [j for j in range(last) if lines[j] and me(split(lines[j])[0][0] if split(lines[j])[0] else lines[j])]
+        ok = next((j for j in reversed(own) if any(kind(lines[n]).keys() & {"phones", "mails", "web", "street", "post", "org", "unit", "fax"} or FIELD.match(lines[n]) for n in range(j, min(last, j + 5)))), None)
+        if ok is not None:
+            start = ok - 1 if ok and lines[ok - 1] and len(flat[ok - 1].split()) < 9 and kind(lines[ok - 1]).keys() & {"post", "org", "unit"} else ok
+    if start is None:
+        return None
+    region, gap = [], 0
+    for j in range(start, min(last, start + 26)):
+        t = lines[j]
+        if not t:
+            gap += 1
+            if gap > 2 and region:
+                break
+            continue
+        k = kind(t)
+        if not region and re.fullmatch(r"\W{3,}", t):      # a line of strokes above the name
+            continue
+        if CLOSE.match(flat[j]) and not k or re.match(r"^\W*[-_=*]{3,}|^\W*(?:de|from)\s?:", t):
+            break
+        prose = len(flat[j].split()) > 11 and not k or re.search(r"\b(?:confidential\w*|disclaimer|intended recipient|destinataire|vie privee|privacy)\b", flat[j])
+        if prose and region or region and gap and k.get("street") and k.get("org") and LEGAL.search(flat[j]):
+            break
+        if not prose:
+            region.append(j)
+        gap = 0
+        if len(region) > 13:
+            break
+    if not region:
+        return None
+    # the name: the sender's own, or the first line that is a name
+    spot = next(((j, *split(lines[j])) for j in region[:4] if (n := split(lines[j])[0]) and (me(n[0]) or not who and house)), None)
+    if not spot and not who:
+        spot = next(((j, *split(lines[j])) for j in region[:3] if split(lines[j])[0] and not _agent(lines[j]) and _like(split(lines[j])[0][0], domain) < 2), None)
+    if spot and several(tidy(lines[spot[0]])):
+        return None
+    if not spot:
+        first = region[0]
+        if not who or named(lines[first]) and not alike(who, named(lines[first])[0]) and not any(x in known for x in _key(lines[first])) and len(region) > 1 and house:
+            return None
+        spot = (first, (who, ""), "") if all(_flat(w) in " ".join(known) for w in re.findall(r"[^\W\d_]+", lines[first])) and len(lines[first].split()) < 3 else (None, (who, ""), "")
+        others = [j for j in region if j != spot[0]]
+        if not others or spot[0] is None and not any(kind(lines[j]) for j in others) or spot[0] is None and named(lines[first]):
+            return None
+    row, pieces = {"name": spot[1][0], "title": spot[1][1]}, []
+    if spot[0] is not None and spot[0] - (region[0]) > 3:
+        region = [j for j in region if j >= spot[0]]
+    for j in region:
+        t = tidy(lines[j]) if j != spot[0] else spot[2]
+        if not t:
+            continue
+        if (m := FIELD.match(t)) and not m["name"]:
+            key = next(x for x in ("post", "org", "unit") if m[x])
+            row[key] = m["say"].strip(" .")
+            continue
+        if j != spot[0] and named(t) and not _agent(t) and split(lines[j])[0] and j > spot[0] if spot[0] is not None else False:
+            n = split(lines[j])[0][0]
+            nxt = next((lines[x] for x in region if x > j), "")
+            if not me(n) and _like(n, domain) < 2 and kind(nxt).get("post") and (row.get("phones") or pieces and kind(pieces[0]).get("post")):
+                region = [x for x in region if x < j]
+                break                           # somebody else signs too
+        if LAND.search(_flat(t)) and len(t) < 60 and j != spot[0]:      # Port-Clair, Tunisie: where the house stands, not its name
+            row.setdefault("street", t)
+            continue
+        k = kind(t)
+        got = {x: k[x] for x in ("phones", "fax", "mails", "web", "street") if x in k}
+        if k.get("street"):
+            _put(row, got)
+            if k.get("org"):
+                pieces.append(k["org"])
+            continue
+        rest = WEB.sub(" ", EMAIL.sub(" ", t))
+        if not got.get("phones") and not got.get("fax"):
+            for x in BAR.split(rest):           # Harbourlight Foundation – +1 (618) 063-0414
+                a, b = phones(x)
+                if a or b:
+                    _put(got, {"phones": a, "fax": b})
+        _put(row, got)
+        if got.get("phones") or got.get("fax"):
+            rest = re.sub(r"(?:\+|00)?\s?\(?\+?\d[\d\s().\-–/]{5,}\d", " ", rest)
+            rest = re.sub(rf"(?<!\w)(?:{_LABEL}|[tmfpcd])(?: bureau| office| mobile| fixe)?\s*[.:：]*(?=\s*$|\s*[|•·,/–]|\s)", " ", rest, flags=re.I)
+        rest = re.sub(r"(?<!\w)(?:e-?mail|courriel|mail|web|site|البريد(?: الإلكتروني)?)\s*[:：]?\s*$|[☎✉📞📱🌐✆📧]", " ", rest, flags=re.I)
+        for x in BAR.split(tidy(rest)):
+            x = tidy(x).strip(" ,;:|-–/")
+            if len(re.sub(r"[\W\d_]", "", x)) > 2 and not SKIP.search(_flat(x)) and len(x.split()) < 15:
+                pieces.append(x)
+    for a, v in roles(pieces, domain).items():
+        row.setdefault(a, v[:160])
+    row["told"] = False
+    return row, set(region)
 
 
 def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
@@ -349,7 +624,23 @@ def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
     mine = (named(sender[0]) or ("",))[0] if sender[0] else ""
     hint = {w for w in re.findall(r"[a-z]{3,}", _flat(sender[1].split("@")[0]))}
     is_sender = lambda n: bool(mine and alike(mine, n)) or not mine and bool(hint & {w for w in _key(n) if len(w) > 2})
+    signs = {i for i in range(last) if lines[i] and any(CLOSE.match(flat[j]) for j in range(max(0, i - 3), i))}
     pair = {i: who for i, t in enumerate(lines) if kinds[i].get("phones") and (m := re.match(r"^(.{5,70}?)\s*[:：–-]\s*(?=[+(\d])", t)) and (who := named(m[1]))}      # Dr. Côme DARAVEL : 70111666
+    known = hint | {w for w in _key(sender[0]) if len(w) > 1}
+
+    def self_(t):
+        """The sender's own name, also in small letters."""
+        w = re.findall(r"[^\W\d_]+", t)
+        if 1 < len(w) < 6 and len(t) < 50 and not re.search(r"[@\d|/:]", t) and known and all(_flat(x) in known or len(x) < 4 and x.lower() in SMALL or any(_flat(x) in k for k in known if len(x) > 3) for x in w):
+            return named(" ".join(x[:1].upper() + x[1:] for x in t.split()))
+        return None
+    if not letter and (sender[0] or sender[1]) and (sig := signature(lines, sender)):
+        if len([v for a, v in sig[0].items() if v and a not in ("told", "title")]) > 1:
+            out.append(sig[0])
+            mine = mine or sig[0]["name"]
+            if not named(sender[0]) and ROBOT.search(sender[1] or "") or sender[0] and not named(sender[0]):
+                sig[0]["office"] = 1
+        used |= sig[1]
     for i, t in enumerate(lines):
         if i in used or not t:
             continue
@@ -366,12 +657,13 @@ def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
             used.add(i)
             continue
         parts = re.split(r"\s*(?:[|•·,]|\s[-–—]\s)\s*", t, maxsplit=1)
-        who, tailed = [w for w in [named(t)] if w] or several(t), ""
+        who, tailed = [w for w in [named(t) or self_(t)] if w] or several(t), ""
         if not who and len(parts) == 2 and (w := named(parts[0])) and (kind(parts[1]).keys() & {"post", "unit", "org", "phones", "mails"}):
             who, tailed = [w], parts[1]
         if not who:
             continue
         row, miss, end, score = {}, 0, i, 0
+        own_ = len(who) == 1 and is_sender(who[0][0])
         if tailed:
             for x in re.split(r"\s*[|•·]\s*", tailed):
                 _put(row, kind(x))
@@ -381,10 +673,15 @@ def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
                 if miss > 1.5:
                     break
                 continue
+            if (mine_ := own_ or i in signs) and not row.get("org") and j not in used and j not in pair and (named(lines[j]) or re.fullmatch(r"[A-ZÀ-Þ][\w&’'.-]{2,}", lines[j])) and not kinds[j] and not self_(lines[j]) and not (kinds[j + 1].get("post") if j + 1 < last else False) and (row or j == i + 1) and any(kinds[n].keys() & {"phones", "mails", "web", "street"} for n in range(j + 1, min(last, j + 4))):
+                row["org"], miss, end = lines[j], 0, j      # Lantern Labs, below a name and a post, is no second person
+                continue
             if j in used or j in pair or named(lines[j]) and not kinds[j].keys() & {"post", "unit"} or several(lines[j]) or re.match(r"^\W*-{3,}|^\W*(?:de|from)\s?:", flat[j]):
                 break
+            if CLOSE.match(flat[j]) and not kinds[j]:
+                break                           # nobody signs above “Best regards” and goes on below it
             k = kinds[j]
-            if row and miss and k.get("org") and LEGAL.search(flat[j]):
+            if row and miss and k.get("org") and (k.get("street") or LEGAL.search(flat[j]) and row.get("org") and not same_house(row["org"], k["org"])):
                 break                           # the foot of the company, not of the person
             if not k or k.keys() == {"web"} and miss:
                 miss += 1
@@ -403,6 +700,8 @@ def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
             for x in ("unit", "org"):
                 if kinds[above].get(x) and not row.get(x):
                     row[x] = kinds[above][x]
+        if above is not None and not row.get("org") and above not in used and above == i - 1 and (own_ or i in signs) and kinds[above].keys() <= {"org", "unit"} and kinds[above]:
+            row.update({x: v for x, v in kinds[above].items() if not row.get(x)})
         signed = above is not None and any(CLOSE.match(flat[j]) for j in range(max(0, i - 4), i))
         own = len(who) == 1 and is_sender(who[0][0])
         near = next((kinds[j] for j in range(i + 1, min(last, i + 2)) if lines[j]), {}).keys() & {"phones", "mails"}
@@ -440,12 +739,103 @@ def blocks(lines: list[str], sender=("", ""), letter=False) -> list[dict]:
     for r in out:
         if "name" in r and not r.get("org") and not r.get("unit") and (h := next((x["house"] for x in out if x.get("house")), "")) and not r.get("told"):
             r["org"] = h
-    return [{k: v for k, v in r.items() if v not in ("", [], None, False) and k != "tailed"} for r in out]
+    return [{k: v for k, v in r.items() if v not in ("", [], None, False) and k not in ("tailed", "office")} for r in out]
 
 
-def of_mail(m: dict, own=()) -> list[dict]:
-    """The rows of one mail. m: name, addr, text, too, kind."""
-    if m.get("kind") in ("doubt", "code"):
+def guess(addr: str, lines=()) -> tuple | None:
+    """The name behind an address that comes without one: as it is signed, or else basile.quirou@… is Basile Quirou."""
+    w = [x for x in re.split(r"[._-]+|\d+", addr.split("@")[0]) if x]
+    for t in lines:
+        if (n := named(tidy(t))) and _key(n[0]) and not AR.search(t) and all(k in "".join(w) for k in map(lambda k: re.sub(r"[^a-z]", "", k), _key(n[0]))):
+            return n
+    return named(" ".join(x.capitalize() for x in w)) if len(w) in (2, 3) and all(len(x) > 2 and x.isascii() and x.isalpha() for x in w) else None
+
+
+# ---------- what a mail tells about change ----------
+BOUNCE = re.compile(r"mailer-daemon|postmaster|mail delivery", re.I)
+LOST = re.compile(r"address not found|adresse introuvable|does not exist|doesn't exist|n.existe pas|no such user|user unknown|unknown user|mailbox (?:not found|unavailable)|utilisateur inconnu|couldn.t be found|introuvable|\b550\b|5\.1\.1|العنوان غير موجود", re.I)
+MOVED = re.compile(r"(?:nouvelle? (?:adresse|mail|e-?mail|courriel|num[ée]ros?|coordonn[ée]es)|nouveau (?:num[ée]ro|mail|t[ée]l[ée]phone)|(?:adresse|num[ée]ro|mail) (?:a|ont) chang[ée]|chang(?:é|ement) (?:d.adresse|de num[ée]ro|de mail)|new (?:e-?mail(?: address)?|address|(?:phone |mobile |cell )?number|contact details)|(?:address|number|e-?mail) has changed|changed my (?:address|number|e-?mail)|(?:عنواني|رقمي|بريدي) الجديد)", re.I)
+LEFT = re.compile(r"(?:je (?:ne suis plus|ne travaille plus|quitte|ai quitt[ée])|(?:a quitt[ée]|ne fait plus partie|n.est plus (?:employ|en poste|joignable))|i (?:have left|no longer work|am leaving|will be leaving)|(?:is|are) no longer (?:with|at|employed|working)|has left (?:the )?|my last day|mon dernier jour)", re.I)
+_TO_POST = r"(?:au poste de |en qualit[ée] de |en tant que |comme |as |to (?:the )?(?:post|position|role) of |the |new |nouveau |nouvelle |à la t[êe]te de |le |la )*"
+NAMED = re.compile(r"(?:(?:M\.|Mme|Mr|Mrs|Ms|Pr|Prof|Dr)\.? )?((?:[A-ZÀ-Þ][\w'’-]+\s+){1,4}[A-ZÀ-Þ][\w'’-]+)(?:, [^,.\n]{2,50},)?\s+(?:est|a [ée]t[ée]|vient d.[êe]tre|is|was|has been|will be|sera)\s+(?:officially |officiellement )?(?:nomm[ée]e?|[ée]lue?|d[ée]sign[ée]e?|promue?|appointed|named|elected|promoted)\s+" + _TO_POST + r"([^.;\n]{5,140})")
+NAMED_AR = re.compile(r"(?:تم تعيين|عُيّن|عين|تعيين|تسمية|كُلّف|كلف)\s+((?:السيدة?|الأستاذة?|الدكتورة?)\s+(?:[\u0620-\u0652]+\s+){1,4}?)((?:ال)?(?:مدير|كاتب|رئيس|عميد|نائب|منسق)[^.\n]{0,90})")
+SINCE = re.compile(r"(?:à compter du|à partir du|depuis le|as of|from|effective|starting|ابتداء من)\s+(\d{1,2}[ /.-][\wéû]+[ /.-]\d{4}|\d{4}-\d\d-\d\d)", re.I)
+
+
+def told(text: str, name="", addr="") -> list[dict]:
+    """What the words of a mail or a letter say about change: a new number, a new address, somebody who left, somebody who was appointed."""
+    out = []
+    flat = " ".join(text.split("\n")[:90])
+    for line in re.split(r"\n+|(?<=[.!?])\s+(?=[A-ZÀ-Þ])", text)[:200]:
+        t = tidy(line)
+        if not 12 < len(t) < 400:
+            continue
+        if name and MOVED.search(t):
+            here = t if EMAIL.search(t) or re.search(r"\d[\d .()-]{6,}\d", t) else t + " " + flat[flat.find(t) + len(t):][:90] if t in flat else t
+            mails = [m.lower() for m in EMAIL.findall(here) if m.lower() != addr.lower()]
+            tel = [n for m in NUMBER.finditer(EMAIL.sub(" ", here)) if (n := number(m[0].strip(" -–/."))) and len(re.sub(r"\D", "", n)) > 7]
+            if mails or tel:
+                out.append({"name": name, **({"mails": mails[:1]} if mails else {}), **({"phones": tel[:2]} if tel and not mails or tel and re.search(r"num[ée]ro|number|t[ée]l|رقم", t, re.I) else {}), "moved": 1})
+        elif name and LEFT.search(t) and not re.search(r"\b(?:office|bureau|room|salle|bus|train|today|aujourd)\b", t, re.I) and re.search(r"\b(?:company|soci[ée]t[ée]|entreprise|institut\w*|universit\w+|facult\w+|position|poste|fonctions?|team|[ée]quipe|organi\w+|minist\w+|[ée]cole|school|work|travaille|partie|with us|d[ée]partement)\b|[A-Z]{3,}", t, re.I):
+            out.append({"name": name, "left": 1})
+        for m in NAMED.finditer(t):
+            who, k = named(m[1]), roles([re.split(r"\s+(?:à compter|à partir|depuis le|as of|effective|starting|from \d|en remplacement|en succession|replacing|succeeding)", m[2], maxsplit=1)[0]])
+            if who and k.get("post"):
+                out.append({"name": who[0], **k, "named": 1, **({"since": q[1]} if (q := SINCE.search(t)) else {})})
+        for m in NAMED_AR.finditer(t):
+            who, k = named(m[1]), _cut(re.sub(r"^((?:ال)?(?:مدير|كاتب|رئيس|عميد|نائب|منسق))ا(?=\s|$)", r"\1", m[2]))
+            if who and k.get("post"):
+                out.append({"name": who[0], **k, "named": 1})
+    seen, l = set(), []
+    for r in out:
+        k = json.dumps(r, sort_keys=True, ensure_ascii=False)
+        if k not in seen:
+            seen.add(k)
+            l.append(r)
+    return l[:12]
+
+
+def dead(m: dict) -> list[str]:
+    """The addresses that a mail server could not reach for good."""
+    if not (BOUNCE.search(f"{m.get('addr')} {m.get('name')}") and LOST.search((m.get("text") or "")[:6000])):
+        return []
+    t = m["text"][:6000]
+    got = re.findall(r"(?:final-recipient:\s*rfc822;|original-recipient:\s*rfc822;|(?:delivered|remis|livr[ée]|envoy[ée]|sent)[^@\n]{0,40}?(?:to|à|a)\s*:?)\s*<?([\w.+-]+@[\w-]+(?:\.[\w-]+)+)", t, re.I) or EMAIL.findall(t)[:1]
+    return list(dict.fromkeys(x.lower().rstrip(".") for x in got if not BOUNCE.search(x)))[:3]
+
+
+PITCH = [re.compile(p) for p in (r"call for papers|submit your (?:valuable |esteemed )?(?:manuscript|paper|article|research)|publication (?:fee|charge)|article processing|impact factor|fast (?:publication|review)|indexed in|esteemed (?:author|professor|researcher)|soumettez votre",
+         r"special (?:price|offer)|discount|\d{2} ?% off|- ?\d{2} ?%|promo(?:tion)?\b|soldes|offre (?:speciale|exceptionnelle|limitee)|free (?:quote|trial|demo|consultation)|devis gratuit|limited time|profitez", r"\bseo\b|backlinks?|guest post|rank (?:first|higher|on)|web(?:site)? (?:traffic|design)|lead generation|email list|outsourc|app development",
+         r"our (?:services|products|solutions|catalog)|nos (?:services|produits|solutions|offres|formations)|we (?:offer|provide|are a leading|specialize)|nous (?:proposons|offrons|vous proposons)|notre catalogue", r"unsubscribe|se desabonner|opt.?out|ne plus recevoir|no longer wish", r"you (?:have won|are selected)|vous avez gagne|lottery|inheritance|heritage|investment opportunity|loan offer|crypto|bitcoin|million (?:usd|dollars|euros)|barrister",
+         r"book a (?:call|demo|meeting)|quick call|15 minutes|schedule a (?:call|demo)|are you (?:interested|available for a)|just following up|webinar|boost your|grow your business")]
+
+
+def cold(m: dict) -> bool:
+    """An offer from somebody the reader never wrote to: two different signs of a sales mail."""
+    t = _flat(f"{m.get('subj') or ''} \n {(m.get('text') or '')[:9000]}")
+    return sum(bool(p.search(t)) for p in PITCH) > 1
+
+
+SOCIAL = [("linkedin", r"linkedin\.com/(?:in|pub)/[\w%.-]+"), ("orcid", r"orcid\.org/\d{4}-\d{4}-\d{4}-\d{3}[\dX]"), ("scholar", r"scholar\.google\.[\w.]+/citations\?[\w=&;-]*user=[\w-]+"), ("researchgate", r"researchgate\.net/profile/[\w%.-]+"), ("github", r"github\.com/[\w-]+(?=/?$|\?)"), ("whatsapp", r"(?:wa\.me/|api\.whatsapp\.com/send\?phone=)\+?\d+"),
+          ("telegram", r"\bt\.me/\w+"), ("x", r"(?:twitter|\bx)\.com/\w+(?=/?$|\?)"), ("facebook", r"facebook\.com/(?!sharer|share|pages/?$)[\w.-]+(?=/?$|\?)|facebook\.com/profile\.php\?id=\d+"), ("instagram", r"instagram\.com/[\w.]+(?=/?$|\?)"), ("youtube", r"youtube\.com/(?:@|c/|channel/|user/)[\w-]+"), ("company", r"linkedin\.com/(?:company|school)/[\w%.-]+")]
+SOCIAL = [(k, re.compile(r, re.I)) for k, r in SOCIAL]
+
+
+def social(url: str) -> tuple[str, str] | None:
+    """(which network, the short address) of a link to somebody's page. The way round through a mail filter is taken off."""
+    from urllib.parse import unquote
+    u = unquote(url)
+    if m := re.search(r"[?&](?:url|q|u|target)=(https?://[^&]+)", u):
+        u = unquote(m[1])
+    for k, rule in SOCIAL:
+        if m := rule.search(u):
+            return k, m[0]
+    return None
+
+
+def of_mail(m: dict, own=(), trap=False) -> list[dict]:
+    """The rows of one mail. m: name, addr, text, too, kind, links. trap: what a suspicious mail pretends is read too, to be shown apart."""
+    if m.get("kind") == "code" or m.get("kind") == "doubt" and not trap:
         return []
     out = []
     list_ = m.get("kind") in ("subscription", "company", "alert", "bank")
@@ -455,8 +845,10 @@ def of_mail(m: dict, own=()) -> list[dict]:
             name = name.title()
         if addr in own:
             continue
+        if (not name or "@" in name) and addr and not ROBOT.search(addr) and not SHARED.search(addr) and (n_ := guess(addr, s["lines"])):
+            name = n_[0]
         got = blocks(s["lines"], (name, addr))
-        who = named(name)
+        who = named(name) or (("" if ROBOT.search(addr) or SHARED.search(addr) else guess(addr, s["lines"])) if not name or "@" in name else None)
         if addr and who and not ROBOT.search(addr):
             mine = next((r for r in got if "name" in r and not r.get("told") and alike(r["name"], who[0])), None)
             if mine is None:
@@ -465,6 +857,14 @@ def of_mail(m: dict, own=()) -> list[dict]:
                 mine["mails"] = [addr, *mine.get("mails", [])]
             if n == 0 and len(mine) > 2:
                 mine["own"] = 1                 # written by this person, about this person
+            if n == 0 and not list_:
+                got += told("\n".join(s["lines"]), who[0], addr)
+                pages = {}
+                for _, u in (m.get("links") or [])[-40:]:
+                    if (q := social(u)) and q[0] != "company":
+                        pages.setdefault(q[0], q[1])
+                if pages and len(pages) < 7:
+                    mine["social"] = [f"{k}:{v}" for k, v in pages.items()]
         elif addr and not ROBOT.search(addr) and not list_:      # “Bureau Qualité” writes too
             k = kind(name) if name else {}
             if k.get("unit") or k.get("org"):
@@ -474,9 +874,13 @@ def of_mail(m: dict, own=()) -> list[dict]:
                 got.append({"name": w[0], "mails": [b], "cc": 1})
         out += got
     for r in out:
+        for w in list(r.get("web", [])):
+            if (q := social(w)) and q[0] != "company" and "name" in r:
+                r["web"].remove(w)
+                r["social"] = list(dict.fromkeys([*r.get("social", []), f"{q[0]}:{q[1]}"]))
         if any(x in own for x in r.get("mails", [])):
             r["mails"] = [x for x in r["mails"] if x not in own]
-    return [{k: v for k, v in r.items() if v} for r in out if len([v for k, v in r.items() if v and k not in ("cc", "told", "own", "title")]) > 1]
+    return [{k: v for k, v in r.items() if v} for r in out if len([v for k, v in r.items() if v and k not in ("cc", "told", "own", "title", "moved")]) > 1]
 
 
 # ---------- a file ----------
@@ -486,8 +890,12 @@ HOUSE = re.compile(r"((?:Facult[ée]|Institut|Universit[ée]|[ÉE]cole|Universit
 
 def of_page(lines: list[str]) -> list[dict]:
     """The rows of a page: its head, its foot, who signed it."""
+    lines = [re.sub(r"^(?:By|Par) (?=[A-ZÀ-Þ])", "", x) for x in lines]
     text = " ".join(tidy(x) for x in lines)
     out = blocks(lines, letter=True)
+    if len([x for x in lines if x.strip()]) < 15 and len(out) == 1 and out[0].get("name") and not out[0].get("org"):      # a business card: the house stands anywhere on it
+        if h := place([k["org"] for t in lines if (k := kind(t)).get("org") and not k.get("post")]):
+            out[0]["org"] = h
     if (m := SWORN.search(text)) and (w := named(m[1])):
         k = _cut(m[2])
         if k.get("post"):
@@ -634,6 +1042,14 @@ def of_file(out, m: dict, own=()) -> list[dict]:
                 seen.add(k)
                 rows.append({**r, "p": p})
             house = house or r.get("house", "")
+    if m.get("kind") in ("Administrative", "Document", "Email") and len(pages) < 40:
+        for p, l in pages[:12]:
+            rows += [{**r, "p": p} for r in told("\n".join(l))]
+    if "picture" in (m.get("what") or "").lower():     # a business card is little else than a name and the ways to reach it
+        many = len(re.findall(r"\w+", " ".join(first)))
+        for r in rows:
+            if r.get("name") and (r.get("phones") or r.get("mails")) and many < 60:
+                r["card"] = 1
     if not house:
         house = place([re.sub(r"^R[ée]publique \w+\s+", "", k["org"]) for t in joined(first)[:14] + joined(agenda._lines(paper_file(Path(out), m["id"]))(1)) if (k := kind(t)).get("org") and not k.get("post")])
     vias = [k["via"] for _, l in pages for t in l[:20] if (k := kind(t)).get("via")]
@@ -650,6 +1066,8 @@ def of_file(out, m: dict, own=()) -> list[dict]:
                 t = (re.sub(r"^[^:]{3,30}: ", "", e["say"]) if a.get("letters") else e["say"])[:120] + (f" ({e['group']})" if e.get("group") and not a.get("letters") else "")
                 if t not in x["does"] and len(x["does"]) < 30:
                     x["does"].append(t)
+                if e.get("time") and len(x.setdefault("days", [])) < 30:
+                    x["days"].append([e["from"], e["time"], e.get("end") or "", t])
     for x in did.values():
         rows.append({**x, **({"org": house} if house else {}), **({"asked": 1} if a.get("letters") else {})})
     to = re.compile(r"^\W*(?:a|à|to|attn)\s+(?:(?:mme|mrs|mr|ms|m)\b\.?[\s,/]*){0,3}:?\s*(?=(?-i:[A-ZÀ-Þ]))", re.I)
@@ -659,689 +1077,3 @@ def of_file(out, m: dict, own=()) -> list[dict]:
             title = next((tidy(t) for t in first[:14] if re.search(r"convocation|invitation|دعوة", t, re.I)), m.get("title") or "")
             rows += [{"name": n, "does": [title[:120]], "p": p, "asked": 1, **({"org": house} if house else {})} for p, n in got]
     return rows
-
-
-# ---------- the book ----------
-def load(out) -> dict:
-    d = vault.shaped(vault.load(Path(out) / FILE, {}), who=list, src=dict, mail=dict, file=dict, apart=list)
-    d["who"] = [p for p in d["who"] if isinstance(p, dict) and p.get("id") and p.get("name")]
-    d["src"] = {k: v for k, v in d["src"].items() if isinstance(v, dict) and isinstance(v.get("rows"), list)}
-    return d
-
-
-def _save(out, d) -> None:
-    d["v"] = READ
-    vault.save(Path(out) / FILE, d)
-
-
-def pretty(name: str) -> str:
-    """DARAVEL Côme and Côme DARAVEL are easier to read as Côme Daravel."""
-    up = lambda w: "".join(x.capitalize() if len(x) > 1 else x for x in re.split(r"([-'’])", w)) if w.isupper() and len(w) > 1 and "." not in w else w
-    l = name.split()
-    if len(l) == 2 and l[0].isupper() and len(l[0]) > 1 and not l[1].isupper() and not AR.search(name):
-        l.reverse()
-    return " ".join(up(w) for w in l)
-
-
-class _Index:
-    """Finds the person of a row among those who are known."""
-
-    def __init__(self, d):
-        self.d, self.by, self.key, self.mail, self.word = d, {}, {}, {}, {}
-        for p in d["who"]:
-            self.add(p)
-
-    def add(self, p):
-        self.by[p["id"]] = p
-        for n in [p["name"], *p.get("also", [])]:
-            self.key.setdefault(_key(n), p)
-            for w in _key(n):
-                self.word.setdefault(w, set()).add(p["id"])
-        for m in p.get("mail", []):
-            self.mail[m] = p
-
-    def apart(self, p, name) -> bool:
-        return [p["id"], _flat(name)] in self.d["apart"]
-
-    def find(self, row):
-        name, mails = row["name"], [m for m in row.get("mails", []) if not SHARED.search(m)]
-        for m in mails:
-            p = self.mail.get(m)
-            if p and not self.apart(p, name) and max(alike(name, n) for n in [p["name"], *p.get("also", [])]):
-                return p
-        p = self.key.get(_key(name))
-        if p and not self.apart(p, name):
-            return p
-        near = {i for w in _key(name) for i in self.word.get(w, ())}
-        tails = {tail(x) for x in row.get("phones", [])}
-        for i in near:
-            p = self.by[i]
-            if tails & set(p.get("tel", [])) and not self.apart(p, name) and any(alike(name, n) for n in [p["name"], *p.get("also", [])]):
-                return p
-        return None
-
-    def put(self, row) -> str:
-        p, name = self.find(row), row["name"]
-        if not p:
-            p = {"id": "c" + secrets.token_hex(4), "name": pretty(name)}
-            self.d["who"].append(p)
-        elif _key(name) not in [_key(n) for n in [p["name"], *p.get("also", [])]]:
-            p["also"] = [*p.get("also", []), pretty(name)][:12]
-        p["mail"] = list(dict.fromkeys([*p.get("mail", []), *(m for m in row.get("mails", []) if not SHARED.search(m))]))[:12]
-        p["tel"] = list(dict.fromkeys([*p.get("tel", []), *map(tail, row.get("phones", []))]))[:12]
-        self.add(p)
-        return p["id"]
-
-
-def _enter(d: dict, ix: _Index, sid: str, about: dict, rows: list) -> None:
-    keep = []
-    for r in rows:
-        r = {k: v for k, v in r.items() if v}
-        if "name" in r:
-            r["w"] = ix.put(r)
-        keep.append(r)
-    if keep:
-        d["src"][sid] = {**about, "rows": keep}
-
-
-def scripts(d: dict) -> None:
-    """The Arabic and the Latin spelling of one name become one person, when each fits only the other."""
-    far = [p for p in d["who"] if AR.search(p["name"]) and not p.get("gone")]
-    if not far:
-        return
-    from .agenda import sound
-    ear = lambda n: {s for w in _key(n) if len(s := sound(w)) > 1}
-    near = [(p, [ear(n) for n in [p["name"], *p.get("also", [])] if not AR.search(n)]) for p in d["who"] if not AR.search(p["name"]) and not p.get("gone")]
-    fits: dict = {}
-    for a in far:
-        x = ear(a["name"])
-        l = [p for p, k in near if len(x) > 1 and any(len(x & y) > 1 and (x <= y or y <= x) for y in k) and [p["id"], _flat(a["name"])] not in d["apart"]]
-        if len(l) == 1:
-            fits.setdefault(l[0]["id"], []).append(a)
-    by = {p["id"]: p for p in d["who"]}
-    for i, l in fits.items():
-        if len(l) == 1:
-            _join(d, by[i], l[0])
-
-
-def _join(d: dict, a: dict, b: dict) -> None:
-    a["also"] = [n for n in dict.fromkeys([*a.get("also", []), b["name"], *b.get("also", [])]) if n != a["name"]][:12]
-    for k in ("mail", "tel", "hid"):
-        a[k] = list(dict.fromkeys([*a.get(k, []), *b.get(k, [])]))[:20]
-    a["own"] = {**b.get("own", {}), **a.get("own", {})}
-    for s in d["src"].values():
-        for r in s["rows"]:
-            if r.get("w") == b["id"]:
-                r["w"] = a["id"]
-    d["who"] = [p for p in d["who"] if p is not b]
-
-
-def _me(out) -> str:
-    from . import forms
-    try:
-        return (forms.me(out)["facts"].get("name") or "").strip()
-    except (OSError, ValueError, KeyError, TypeError):
-        return ""
-
-
-def _again(d: dict) -> None:
-    if d.get("v") not in (None, READ):          # it reads better now: everything once more, for the same people
-        d["src"], d["mail"], d["file"] = {}, {}, {}
-
-
-def from_mail(out, stop=lambda: False) -> int:
-    """Read the mails that came since the last time, some hundreds at once. Only what is already on this computer is looked at."""
-    n = 0
-    while not stop() and (k := _some(out, stop)):
-        n += k
-        time.sleep(.05)                         # others may write in the book between two rounds
-    return n
-
-
-def _some(out, stop) -> int:
-    from . import post
-    if not post.any_(out):
-        return 0
-    own, n = {a["address"].lower() for a in post.state(out)["accounts"] + post.state(out)["past"]}, 0
-    with LOCK:
-        d = load(out)
-        _again(d)
-        last = int(d["mail"].get("last") or 0)
-        ix, twins = _Index(d), {}
-        for sid, s in d["src"].items():
-            if sid[0] == "m":
-                twins[s.get("addr"), _print(s["rows"])] = sid
-        with post.store(out) as db:
-            for m in db.execute("SELECT id, acc, at, name, addr, too, subj, text, kind FROM msg WHERE mine=0 AND id>? ORDER BY id LIMIT 300", (last,)).fetchall():
-                if stop():
-                    break
-                last, n = m["id"], n + 1
-                rows = of_mail({**dict(m), "too": json.loads(m["too"] or "[]")}, own)
-                about = {"at": m["at"], "t": (m["subj"] or "")[:120], "addr": m["addr"], "acc": m["acc"]}
-                k = (m["addr"], _print(rows))
-                if old := twins.get(k):         # the same signature again: only its day is new
-                    s = d["src"].get(old)
-                    if s and s["at"] < m["at"]:
-                        d["src"].pop(old)
-                        d["src"][f"m{m['id']}"] = {**s, **about, "n": s.get("n", 1) + 1}
-                        twins[k] = f"m{m['id']}"
-                    elif s:
-                        s["n"] = s.get("n", 1) + 1
-                    continue
-                _enter(d, ix, f"m{m['id']}", about, rows)
-                twins[k] = f"m{m['id']}"
-        if n:
-            d["mail"]["last"] = last
-            scripts(d)
-            _save(out, d)
-    return n
-
-
-def _print(rows: list) -> str:
-    return json.dumps([{k: v for k, v in r.items() if k not in ("w", "p")} for r in rows if not r.get("cc")], ensure_ascii=False, sort_keys=True)
-
-
-def once_more(out, ids: list[int]) -> None:
-    """The reader said that a mail is of another kind: a trap teaches nothing, and what is no trap is read."""
-    from . import post
-    with LOCK:
-        d = load(out)
-        ix, own = _Index(d), {a["address"].lower() for a in post.state(out)["accounts"]}
-        with post.store(out) as db:
-            for i in ids:
-                m = db.execute("SELECT id, acc, at, name, addr, too, subj, text, kind FROM msg WHERE mine=0 AND id=?", (i,)).fetchone()
-                d["src"].pop(f"m{i}", None)
-                if m:
-                    _enter(d, ix, f"m{i}", {"at": m["at"], "t": (m["subj"] or "")[:120], "addr": m["addr"], "acc": m["acc"]}, of_mail({**dict(m), "too": json.loads(m["too"] or "[]")}, own))
-        _save(out, d)
-
-
-def forget_account(out, acc: str) -> None:
-    with LOCK:
-        d = load(out)
-        d["src"] = {k: s for k, s in d["src"].items() if s.get("acc") != acc}
-        _save(out, d)
-
-
-def _papers(out) -> dict:
-    from .remind import _script
-    return {p["id"]: p for p in _script(Path(out), "library.js").get("papers", [])}
-
-
-def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
-    """Read the files that are new in the library."""
-    from . import post
-    try:
-        now = (Path(out) / "data" / "library.js").stat().st_mtime_ns
-    except OSError:
-        return 0
-    if _SEEN.get(str(out)) == now:              # nothing new on the shelves since the last look
-        return 0
-    papers = _papers(out)
-    with LOCK:
-        d = load(out)
-        old = d.get("v") not in (None, READ)
-        wait = [p for i, p in papers.items() if (old or d["file"].get(i) != READ) and not p.get("private") and not p.get("edition_of")]
-        if not wait:
-            _SEEN[str(out)] = now
-            return 0
-    own = {a["address"].lower() for a in post.state(out)["accounts"]}
-    got = {}
-    for n, p in enumerate(wait):
-        if stop():
-            break
-        step(n, len(wait), "contacts")
-        try:
-            got[p["id"]] = of_file(out, p, own)
-        except Exception as e:                  # one odd file does not stop the others
-            print(f"The contacts of a file could not be read: {type(e).__name__}", flush=True)
-            got[p["id"]] = []
-    with LOCK:
-        d = load(out)
-        _again(d)
-        ix = _Index(d)
-        for i, rows in got.items():
-            p = papers[i]
-            _enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120]}, rows)
-            d["file"][i] = READ
-        scripts(d)
-        _save(out, d)
-    return len(got)
-
-
-# ---------- what the pages show ----------
-GLOSS = {"معهد": "institut", "عالي": "superieur", "اعلاميه": "informatique", "رياضيات": "mathematiques", "منستير": "monastir", "جامعه": "universite", "كليه": "faculte", "علوم": "sciences", "طب": "medecine", "وزاره": "ministere", "تعليم": "enseignement", "بحث": "recherche", "علمي": "scientifique", "مدرسه": "ecole", "وطنيه": "nationale", "مهندسين": "ingenieurs",
-         "تونس": "tunis", "سوسه": "sousse", "صفاقس": "sfax", "قابس": "gabes", "قيروان": "kairouan", "مهديه": "mahdia", "بنزرت": "bizerte", "تكنولوجيا": "technologie", "تكنولوجيه": "technologiques", "دراسات": "etudes", "اداب": "lettres", "حقوق": "droit", "اقتصاديه": "economiques", "تصرف": "gestion", "صيدله": "pharmacie", "تطبيقيه": "appliquees", "انسانيه": "humaines", "لغات": "langues", "فنون": "arts"}
-
-
-def _words(name: str) -> set:
-    """The words of a house that count, in French also when it is written in Arabic."""
-    out = set()
-    for w in re.findall(r"[\w\u0620-\u064a]+", _flat(name).replace("'", " ")):
-        if AR.search(w):
-            bare = next((x for x in (w, re.sub(r"^و?(?:ال|بال|لل)", "", w), re.sub(r"^[وبل]", "", w)) if x in GLOSS), w)
-            w = GLOSS.get(bare, bare)
-        if w not in NOISE and len(w) > 1:
-            out.add(w)
-    return out
-
-
-def same_house(a: str, b: str) -> bool:
-    x, y = _flat(a).strip(" .,"), _flat(b).strip(" .,")
-    if not x or not y:
-        return False
-    if x == y or min(len(x), len(y)) > 19 and re.match(rf"{re.escape(min(x, y, key=len))}(?: ?[,;(–-]| (?:de|d|et|of|and)\b)", max(x, y, key=len)):
-        return True
-    for p, q in ((a, b), (b, a)):               # FSM is the Faculté des Sciences de Monastir
-        if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", p.strip()) and sum(c.isupper() for c in p) > 2 and p.strip().upper() == acronym(q):
-            return True
-    u, v = _words(a), _words(b)
-    if bool(AR.search(a)) != bool(AR.search(b)):
-        return len(u) > 1 and u == v
-    return len(u & v) > 2 and len(u & v) >= .8 * max(len(u), len(v))
-
-
-BIG = re.compile(r"\buniversit|minist|جامعه|وزاره")
-
-
-def _card(p: dict, rows: list) -> dict:
-    """One person: what was read, the newest and the surest first, with what the reader wrote above it."""
-    own, hid = p.get("own", {}), {_flat(str(x)) for x in p.get("hid", [])}
-    rows = sorted(rows, key=lambda x: (-bool(x[0].get("own")), -x[1]["at"]))
-    out = {"id": p["id"], "name": p["name"], "also": p.get("also", []), "phones": [], "fax": [], "mails": [], "web": [], "street": [], "posts": [], "does": [], "asked": [], "src": []}
-    for k in ("phones", "fax", "mails", "web", "street"):
-        seen = set()
-        for v in own.get(k, []):
-            out[k].append({"v": v, "mine": 1})
-            seen.add(tail(v) if k in ("phones", "fax") else v.lower())
-        for r, s in rows:
-            for v in [r[k]] if isinstance(r.get(k), str) else r.get(k, []):
-                t = tail(v) if k in ("phones", "fax") else _flat(v)
-                if t in seen:                   # the longer way to write the same number
-                    x = next((x for x in out[k] if k == "phones" and tail(x["v"]) == t and not x.get("mine")), None)
-                    if x and v.startswith("+") and not x["v"].startswith("+"):
-                        x["v"] = v
-                    continue
-                seen.add(t)
-                if _flat(v) not in hid and v not in own.get(k, []):
-                    out[k].append({"v": v, "s": s["id"]})
-    posts, alone = [], []
-    for r, s in rows:
-        post, unit, org = (r.get(k, "") for k in ("post", "unit", "org"))
-        if not (post or unit or org):
-            continue
-        if not post and not unit:
-            if not any(x["org"] and same_house(org, x["org"]) for x in posts):
-                alone.append({"post": "", "unit": "", "org": org, "at": s["at"], "s": s["id"]})
-            continue
-        x = next((x for x in posts if (not post or not x["post"] or _flat(post) in _flat(x["post"]) or _flat(x["post"]) in _flat(post)) and (not org or not x["org"] or same_house(org, x["org"]) or not post and BIG.search(_flat(org))) and (not unit or not x["unit"] or _flat(unit)[:20] == _flat(x["unit"])[:20])), None)
-        if x and (post or not x["post"] or not org or same_house(org, x["org"] or org) or BIG.search(_flat(org))):
-            for k, v in (("post", post), ("unit", unit), ("org", org)):
-                if v and (not x[k] or len(v) > len(x[k]) and not (k == "org" and BIG.search(_flat(v)))):
-                    x[k] = v
-            x["at"] = max(x["at"], s["at"])
-        else:
-            posts.append({"post": post, "unit": unit, "org": org, "at": s["at"], "s": s["id"], **({"own": 1} if r.get("own") else {})})
-    for x in alone:                             # only a house, without a post
-        if not any(y["org"] and same_house(x["org"], y["org"]) for y in posts):
-            posts.append(x)
-    if any(x["org"] and not BIG.search(_flat(x["org"])) for x in posts):      # “at the university” says nothing beside an institute of it
-        posts = [x for x in posts if x["post"] or x["unit"] or not BIG.search(_flat(x["org"]))]
-    posts = [x if AR.search(p["name"]) else {**x, "org": next((r["org"] for r, _ in rows if r.get("org") and not AR.search(r["org"]) and same_house(r["org"], x["org"])), x["org"]) if AR.search(x["org"]) else x["org"]} for x in posts]
-    new = max((x["at"] for x in posts if x.get("own") and x["post"]), default=0)
-    for x in posts:
-        if x.get("own") and x["post"] and x["at"] < new - 40 * 86400:
-            x["old"] = 1                        # their own signature says something else now
-    if any(own.get(k) is not None for k in ("post", "unit", "org")):
-        first = {"post": "", "unit": "", "org": "", **{k: posts[0][k] for k in ("post", "unit", "org") if posts}, **{k: own[k] for k in ("post", "unit", "org") if own.get(k) is not None}, "at": int(time.time()), "mine": 1}
-        posts = [first, *posts[1:]]
-    out["posts"] = [x for x in posts if (x["post"] or x["unit"] or x["org"]) and _flat(f"{x['post']}|{x['org']}") not in hid][:8]
-    out["posts"].sort(key=lambda x: (bool(x.get("old")), not x.get("mine"), not x["post"]))
-    for k in ("does", "asked"):
-        seen = {}
-        for r, s in rows:
-            if bool(r.get("asked")) == (k == "asked"):
-                for t in r.get("does", []):
-                    if _flat(t) not in seen:
-                        seen[_flat(t)] = 1
-                        out[k].append({"t": t, "s": s["id"], "p": r.get("p", 1)})
-    out["title"] = next((r["title"] for r, _ in rows if r.get("title")), "")
-    seen = {}
-    for r, s in sorted(rows, key=lambda x: -x[1]["at"]):
-        if s["id"] not in seen and not (r.get("cc") and seen):
-            seen[s["id"]] = 1
-            out["src"].append({"id": s["id"], "t": s["t"], "at": s["at"], "p": r.get("p", 1)})
-    out["n"], out["src"] = len(out["src"]), out["src"][:12]
-    out["last"] = max((s["at"] for _, s in rows), default=0)
-    out["note"] = own.get("note", "")
-    out["far"] = int(bool(rows) and all(r.get("paper") for r, _ in rows))
-    return {k: v for k, v in out.items() if v not in ([], "", 0)}
-
-
-def about(out) -> dict:
-    """Everybody, and every house, as the page shows them. Made again only when the book, the shelves or the reader's name changed."""
-    key = []
-    for f in (FILE, "data/library.js", "me.json", "mail.json"):
-        try:
-            key.append((s := (Path(out) / f).stat()).st_mtime_ns + s.st_size)
-        except OSError:
-            key.append(0)
-    old = _MADE.get(str(out))
-    if not old or old[0] != key:
-        _MADE.clear()
-        old = _MADE[str(out)] = (key, _about(out))
-    return old[1]
-
-
-def _about(out) -> dict:
-    d, papers, me = load(out), _papers(out), _me(out)
-    from . import post
-    own = {a["address"].lower() for a in post.state(out)["accounts"] + post.state(out)["past"]}
-    rows: dict = {}
-    houses: list = []
-    for sid, s in d["src"].items():
-        if sid[0] == "f" and (sid[1:] not in papers or papers[sid[1:]].get("private")):
-            continue                            # its file is away
-        s = {"id": sid, "at": s.get("at", 0), "t": s.get("t", "")}
-        for r in s_rows(d, sid):
-            r = {**r, "mails": [m for m in r["mails"] if m not in own]} if own & set(r.get("mails", [])) else r
-            if r.get("w"):
-                rows.setdefault(r["w"], []).append((r, s))
-            elif r.get("house"):
-                houses.append((r, s))
-    who = [_card(p, rows.get(p["id"], [])) for p in d["who"] if not p.get("gone") and (rows.get(p["id"]) or p.get("own"))]
-    sent = {}
-    if post.any_(out):
-        with post.store(out) as db:
-            sent = {r[0]: r[1] for r in db.execute("SELECT addr, COUNT(*) FROM sent GROUP BY addr")}
-    for c in who:
-        c["sent"] = sum(sent.get(m["v"], 0) for m in c.get("mails", []))
-        if me and alike(me, c["name"]) == 2 or any(alike(me, n) == 2 for n in c.get("also", []) if me):
-            c["me"] = 1
-    who.sort(key=lambda c: (c.get("me", 0), c.get("far", 0), -min(c["sent"], 20), -(2 * bool(c.get("phones")) + bool(c.get("posts") and c["posts"][0].get("post"))), _flat(c["name"])))
-    mail = post.state(out)
-    return {"mail": {"on": bool(mail["accounts"]), "days": mail["set"]["days"]}, "cards": who, "places": _places(who, houses), "twins": twins(d, {c["id"] for c in who}), "gone": [{"id": p["id"], "name": p["name"]} for p in d["who"] if p.get("gone")][-30:]}
-
-
-def beside(out, i: int, addr: str) -> list[dict]:
-    """Who signs or is named in one mail: shown under its heading."""
-    a = about(out)
-    d = load(out)["src"]
-    ids = [r["w"] for r in d.get(f"m{i}", {}).get("rows", []) if r.get("w") and not r.get("cc")]
-    ids += [c["id"] for c in a["cards"] if any(m["v"] == addr for m in c.get("mails", []))]
-    by = {c["id"]: c for c in a["cards"]}
-    return [{k: by[i][k] for k in ("id", "name", "posts", "phones", "mails") if k in by[i]} for i in dict.fromkeys(ids) if i in by and not by[i].get("me")][:6]
-
-
-def s_rows(d: dict, sid: str) -> list:
-    return [r for r in d["src"][sid]["rows"] if isinstance(r, dict)]
-
-
-def _places(who: list, houses: list) -> list:
-    out: list = []
-
-    def of(name, make=True):
-        x = next((x for x in out if any(same_house(name, n) for n in x["names"])), None)
-        if not x and make:
-            out.append(x := {"names": [], "who": [], "phones": [], "fax": [], "mails": [], "web": [], "street": [], "src": []})
-        if x and name not in x["names"]:
-            x["names"].append(name)
-        return x
-    for r, s in sorted(houses, key=lambda h: -h[1]["at"]):
-        x = of(r["house"])
-        for k in ("phones", "fax", "mails", "web", "street"):
-            for v in [r[k]] if isinstance(r.get(k), str) else r.get(k, []):
-                if k == "street" and (y := next((y for y in x[k] if _flat(v).startswith(_flat(y["v"])) or _flat(y["v"]).startswith(_flat(v))), None)):
-                    y["v"] = max(v, y["v"], key=len)
-                elif not any(tail(v) == tail(y["v"]) if k in ("phones", "fax") else _flat(v) == _flat(y["v"]) for y in x[k]):
-                    x[k].append({"v": v, "s": s["id"]})
-        if len(x["src"]) < 6 and not any(y["id"] == s["id"] for y in x["src"]):
-            x["src"].append({**s, "p": r.get("p", 1)})
-    for c in who:
-        for q in c.get("posts", []):
-            if q["org"] and not q.get("old") and (x := of(q["org"])) and c["id"] not in x["who"]:
-                x["who"].append(c["id"])
-    for x in out:
-        l = sorted(x.pop("names"), key=lambda n: (bool(AR.search(n)), -len(n), n))
-        x["also"] = [n for n in l if AR.search(n)][:1] if not AR.search(l[0]) else []
-        short = next((n for n in l if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", n) and sum(c.isupper() for c in n) > 2), "")
-        x["name"], x["short"] = next((pretty(n) if n.isupper() and len(n) > 12 else n for n in l if n != short), short), short
-        x["name"] = re.sub(r"(?<= )(?:De|Du|Des|Et|La|Of|And|The)(?= )", lambda m: m[0].lower(), x["name"][:1].upper() + x["name"][1:])
-    out.sort(key=lambda x: (-len(x["who"]), -len(x["phones"]), _flat(x["name"])))
-    return [{k: v for k, v in x.items() if v} | {"i": n} for n, x in enumerate(out) if x["who"] or x["phones"] or x["mails"] or x["street"]]
-
-
-def twins(d: dict, here: set) -> list:
-    """Two entries that may be one person."""
-    l, word, out = [p for p in d["who"] if p["id"] in here], {}, []
-    for p in l:
-        for n in [p["name"], *p.get("also", [])]:
-            for w in _key(n):
-                word.setdefault(w, {})[p["id"]] = p
-    done = set()
-    for p in l:
-        for w in _key(p["name"]):
-            for i, q in word.get(w, {}).items():
-                k = tuple(sorted((p["id"], i)))
-                if i == p["id"] or k in done:
-                    continue
-                done.add(k)
-                if alike(p["name"], q["name"]) and [p["id"], _flat(q["name"])] not in d["apart"] and [i, _flat(p["name"])] not in d["apart"]:
-                    out.append([p["id"], i])
-    return out[:40]
-
-
-# ---------- what the reader changes ----------
-def do(out, b: dict) -> dict:
-    with LOCK, vault.LOCK:
-        d, what = load(out), b.get("do")
-        by = {p["id"]: p for p in d["who"]}
-        clean = lambda v, n=160: " ".join(str(v or "").split())[:n]
-        if what == "edit":
-            p = by.get(str(b.get("who") or ""))
-            name = clean(b.get("name"), 90)
-            if len(name) < 2:
-                raise ValueError("Write a name.")
-            if not p:
-                p = {"id": "c" + secrets.token_hex(4), "name": name}
-                d["who"].append(p)
-            elif name != p["name"]:
-                p["also"] = [n for n in dict.fromkeys([*p.get("also", []), p["name"]]) if n != name][:12]
-                p["name"] = name
-            now = next((c for c in about(out)["cards"] if c["id"] == p["id"]), {})
-            own, hid = p.setdefault("own", {}), p.setdefault("hid", [])
-            for k in ("phones", "fax", "mails", "web", "street"):
-                if k not in b:
-                    continue
-                want = [clean(x) for x in (b[k] if isinstance(b[k], list) else str(b[k]).split("\n")) if clean(x)]
-                if k in ("phones", "fax"):
-                    want = [number(x) or x for x in want]
-                shown = [x["v"] for x in now.get(k, [])]
-                hid += [x for x in shown if x not in want and x not in hid]
-                p["hid"] = hid = [x for x in hid if x not in want]
-                own[k] = [x for x in want if x not in shown or x in own.get(k, [])]
-            top = (now.get("posts") or [{}])[0]
-            for k in ("post", "unit", "org"):
-                if k in b and clean(b[k]) != top.get(k, ""):
-                    own[k] = clean(b[k])
-            if "note" in b:
-                own["note"] = str(b["note"] or "").strip()[:2000]
-            p["own"] = {k: v for k, v in own.items() if v or k in ("post", "unit", "org")}
-            p["mail"] = list(dict.fromkeys([*p.get("mail", []), *(m.lower() for m in own.get("mails", []))]))[:12]
-        elif what == "forget":
-            by[str(b["who"])]["gone"] = 1
-        elif what == "back":
-            by[str(b["who"])].pop("gone", None)
-        elif what == "join":
-            a, c = by[str(b["who"])], by[str(b["with"])]
-            if a is not c:
-                _join(d, a, c)
-        elif what == "apart":
-            d["apart"].append([str(b["who"]), _flat(by[str(b["with"])]["name"])])
-        elif what == "split":                   # this other spelling is somebody else
-            p, name = by[str(b["who"])], clean(b.get("name"), 90)
-            new = {"id": "c" + secrets.token_hex(4), "name": name}
-            d["who"].append(new)
-            d["apart"] += [[p["id"], _flat(name)], [new["id"], _flat(p["name"])]]
-            p["also"] = [n for n in p.get("also", []) if _key(n) != _key(name)]
-            taken = []
-            for s in d["src"].values():
-                for r in s["rows"]:
-                    if r.get("w") == p["id"] and _key(r["name"]) == _key(name):
-                        r["w"] = new["id"]
-                        taken += [*r.get("mails", []), *map(tail, r.get("phones", []))]
-            new["mail"], new["tel"] = [x for x in taken if "@" in x][:12], [x for x in taken if "@" not in x][:12]
-            p["mail"], p["tel"] = [x for x in p.get("mail", []) if x not in taken], [x for x in p.get("tel", []) if x not in taken]
-        else:
-            raise ValueError("This is not known here.")
-        _save(out, d)
-    return about(out)
-
-
-def cards(out, ids=None) -> bytes:
-    """The contacts as a file that a phone understands (vCard 3)."""
-    esc = lambda t: str(t).replace("\\", "\\\\").replace(",", "\\,").replace(";", "\\;").replace("\n", "\\n")
-    text = []
-    for c in about(out)["cards"]:
-        if ids is not None and c["id"] not in ids or c.get("me") or not (c.get("phones") or c.get("mails")):
-            continue
-        q, w = next((x for x in c.get("posts", []) if not x.get("old")), {}), c["name"].split()
-        l = ["BEGIN:VCARD", "VERSION:3.0", f"N:{esc(' '.join(w[1:]))};{esc(w[0])};;;", f"FN:{esc(c['name'])}"]
-        l += [f"TITLE:{esc(q['post'])}"] if q.get("post") else []
-        l += [f"ORG:{esc(q.get('org', ''))}" + (f";{esc(q['unit'])}" if q.get("unit") else "")] if q.get("org") or q.get("unit") else []
-        l += [f"TEL;TYPE=VOICE:{re.sub(r'[^+0-9]', '', x['v'])}" for x in c.get("phones", [])] + [f"TEL;TYPE=FAX:{re.sub(r'[^+0-9]', '', x['v'])}" for x in c.get("fax", [])]
-        l += [f"EMAIL:{x['v']}" for x in c.get("mails", [])] + [f"ADR:;;{esc(x['v'])};;;;" for x in c.get("street", [])] + ([f"NOTE:{esc(c['note'])}"] if c.get("note") else [])
-        text.append("\r\n".join([*l, "END:VCARD"]))
-    return ("\r\n".join(text) + "\r\n").encode("utf-8")
-
-
-# ---------- questions ----------
-FIELDS = [("phones", r"\b(?:tele)?phones?\b|\btel\b|\bnumeros?\b|\bnumbers?\b|\bgsm\b|\bmobile\b|\bcall\b|\bappeler\b|\bappelle\b|رقم|ارقام|هاتف|جوال|نمره|نومرو"), ("fax", r"\bfax\b|فاكس"), ("mails", r"\be ?-?mails?\b(?! (?:from|about|sur)\b)|\bmails?\b(?! (?:from|de|du|about|sur)\b)|\bcourriel\b|\bemail address\b|ايميل|بريد"), ("street", r"\badress?e?\b(?! mail| e ?mail)|\bwhere is\b|\bou (?:est|se trouve)\b|عنوان|اين (?:يقع|توجد)"),
-          ("all", r"\bcontacts?\b|\breach\b|\bjoindre\b|\bcontacter\b|\bcoordonnees\b|اتصل|الاتصال|كيف اتواصل")]
-FIELDS = [(k, re.compile(r)) for k, r in FIELDS]
-SAME = [("secretaire", "secretary", "كاتب", "كاتبه", "sg"), ("general", "generale", "عام"), ("directeur", "director", "directrice", "head", "chef", "مدير", "مديره", "boss"), ("president", "presidente", "رييس", "رييسه", "chancellor", "rector", "recteur"), ("vice", "نايب", "نايبه"), ("doyen", "dean", "doyenne", "عميد"),
-        ("responsable", "charge", "responsible", "manager", "مسوول"), ("professeur", "professor", "teacher", "enseignant", "teaches", "teach", "enseigne", "prof", "استاذ", "يدرس", "تدرس"), ("ressources", "hr", "rh", "personnel", "contrat", "contrats", "contract", "contracts", "عقد", "عقود", "الموارد"), ("humaines", "human", "البشريه"), ("bureau", "office", "مكتب"), ("qualite", "quality", "الجوده"),
-        ("informatique", "computer", "اعلاميه"), ("universite", "university", "جامعه"), ("faculte", "faculty", "كليه"), ("institut", "institute", "معهد"), ("departement", "department", "قسم"), ("doctorale", "doctoral", "دكتوراليه", "دكتوراه"), ("ecole", "school", "مدرسه"), ("editeur", "editor", "publisher"), ("chair", "chairs", "chairman"), ("ingenieur", "engineer", "مهندس"), ("assistant", "assistante", "مساعد")]
-SAME = {w: l[0] for l in SAME for w in l}
-FILL = set("""who whom whose what which where when how is are was the a an of at in for to and or do does did can could you i me my we our us give tell show find know please have has there about with it he she they him her his their s
- qui que quoi quel quelle quels quelles est sont le la les l un une des du de d au aux en et ou a ai je tu il elle me moi mon ma mes nous notre vous peux pouvez donne dis trouve cherche svp avec sur son sa ses c ce cette s occupe
- number numbers numero numeros phone telephone tel mail email e address adresse contact contacts reach joindre contacter coordonnees call appeler fax gsm mobile person people personne works work travaille handles handle deals
- من ما ماذا هو هي في على الى عن لي هل اعطني اعطيني رقم هاتف بريد ايميل عنوان الذي التي هذا كيف""".split())
-
-
-def _stem(w: str) -> str:
-    w = re.sub(r"^(?:و|ب|ل)?ال(?=\w{3})", "", w) if AR.search(w) else w
-    w = SAME.get(w, w)
-    return w[:-1] if len(w) > 4 and w.endswith("s") else w
-
-
-def _terms(t: str) -> set:
-    return {_stem(w) for w in re.findall(r"[\w\u0620-\u064a+#]+", _flat(t).replace("'", " ")) if w not in NOISE and w not in FILL and (len(w) > 1 or w in "cr")}
-
-
-def asked(out, text: str, flat: str) -> dict | None:
-    """A question about somebody: the number, the address, the post, or who does something. Nothing when it is no such question, or when nobody fits."""
-    if len(flat) > 160 or not (Path(out) / FILE).exists():
-        return None
-    bare = " ".join(re.sub(r"[^\w\s+#-]+", " ", flat.replace("'", " ")).split())
-    field = next((k for k, rule in FIELDS if rule.search(bare)), "")
-    who = bool(re.match(r"^(?:(?:and|et|please|tell me|dis moi|do you know|sais tu|و) )*(?:who|whom|qui|c est qui|من(?! (?:فضلك|اجل))|شكون|اشكون)\b", bare))
-    if not field and not who or re.search(r"\b(?:write|ecris|redige|send|envoie|draft|translate|traduis|summari[sz]e|resume|remind|rappelle)\b|\b(?:last|latest|new|unread|dernier|derniers|nouveaux?|show|open|montre|ouvre|lis)\b.*\bmails?\b|\b(?:wrote|cites?|cited|invented|won|painted)\b|اكتب|ارسل|ترجم", bare):
-        return None
-    d = about(out)
-    words = set(re.findall(r"[\w\u0620-\u064a]+", bare))
-    named_, best = [], 0
-    for c in d["cards"]:
-        for n in [c["name"], *c.get("also", [])]:
-            k = _key(n)
-            hit = len(k & words)
-            if hit and (hit > 1 or max(len(w) for w in k & words) > 2):
-                if hit > best:
-                    named_, best = [], hit
-                if hit == best and c not in named_:
-                    named_.append(c)
-    if best < 2 and AR.search(bare):            # كريم الصالحي is Karim Salhi
-        from .agenda import same
-        far = [c for c in d["cards"] if not AR.search(c["name"]) and same(c["name"], bare)]
-        named_, best = (far, 2) if far else (named_, best)
-    want = _terms(bare)
-    if named_ and best == 1:                    # one word of a name, and all else means nothing more
-        rest = want - {_stem(w) for c in named_ for n in [c["name"], *c.get("also", [])] for w in _key(n)}
-        if rest:
-            named_ = [c for c in named_ if rest & _terms(" ".join(f"{q['post']} {q['unit']} {q['org']}" for q in c.get("posts", [])))]
-    if named_ and len(named_) < 9:
-        return {"field": field, "cards": named_[:5], "way": "name"}
-    if not want:
-        return None
-    places = [x for x in d["places"] if x.get("short") and _flat(x["short"]) in words or len(t := _terms(x["name"])) > 1 and len(t & want) >= .7 * len(t) or acronym(x["name"]) in {w.upper() for w in words if len(w) > 2}]
-    inside = {i for x in places for i in x.get("who", [])}
-    left = want - {w for x in places for w in _terms(f"{x['name']} {x.get('short', '')}")} - {_flat(acronym(x["name"])) for x in places}
-    if field and places and not left:
-        return {"field": field, "places": places[:3], "way": "place"}
-    if not left:
-        return None
-    if field:                                   # the number of the quality office
-        near = [x for x in d["places"] if left <= _terms(x["name"]) and (x.get(field) or field == "all" and (x.get("phones") or x.get("mails")))]
-        if near:
-            return {"field": field, "places": near[:2], "way": "place"}
-    got = []
-    for c in d["cards"]:
-        if places and c["id"] not in inside:
-            continue
-        for q in c.get("posts", []):
-            t = _terms(f"{q['post']} {q['unit']} {q['org'] if not places else ''}")
-            if left <= t and not q.get("old") and (q["post"] or q["unit"]):
-                extra = len(_terms(q["post"]) - left) + (3 if "vice" in _terms(q["post"]) and "vice" not in left else 0)
-                got.append((extra, c, q, ""))
-                break
-        else:
-            does = [x for x in c.get("does", []) if left - {"professeur", "responsable", "module", "exam", "examen", "cour", "course"} and left - {"professeur", "responsable", "module", "exam", "examen", "cour", "course"} <= _terms(x["t"])]
-            if does:
-                got.append((5, c, None, does))
-    if not got:
-        x = next((x for x in d["places"] if field and left <= _terms(x["name"])), None)
-        return {"field": field, "places": [x], "way": "place"} if x else None
-    low = min(g[0] for g in got)
-    got = [g for g in got if g[0] <= (low + 1 if low < 5 else 5)][:12]
-    return {"field": field, "cards": [g[1] for g in got], "does": {g[1]["id"]: g[3] for g in got if g[3]}, "way": "post"}
-
-
-def line(c: dict, T, field="", does=()) -> str:
-    """One person in a sentence."""
-    q = [x for x in c.get("posts", []) if not x.get("old")][:2]
-    post = "; ".join(", ".join(v for v in (x["post"], x["unit"], x["org"]) if v) for x in q)
-    say = lambda k, n: [f"{n}: " + ", ".join(x["v"] for x in c[k])] if c.get(k) else []
-    ways = {"phones": say("phones", T("phone", "téléphone", "الهاتف")), "fax": say("fax", "fax" if T(1, 1, 0) else "الفاكس"), "mails": say("mails", T("e-mail", "e-mail", "البريد")), "street": say("street", T("address", "adresse", "العنوان"))}
-    if field in ways and ways[field]:
-        ways = {field: ways[field]}
-    elif field in ways:
-        ways = {**ways, field: [T({"phones": "no phone number was found", "fax": "no fax was found", "mails": "no e-mail was found", "street": "no address was found"}[field], {"phones": "aucun numéro trouvé", "fax": "aucun fax trouvé", "mails": "aucun e-mail trouvé", "street": "aucune adresse trouvée"}[field], "لم أجد ذلك")]}
-    parts = [post, *[x for l in ways.values() for x in l]]
-    if does:
-        parts.insert(1, T("in charge of ", "responsable de ", "مسؤول عن ") + ", ".join(x["t"] for x in does[:4]))
-    elif not field and c.get("does"):
-        parts.insert(1, T("in charge of ", "responsable de ", "مسؤول عن ") + ", ".join(x["t"] for x in c["does"][:3]))
-    return c["name"] + ": " + ". ".join(p for p in parts if p)
-
-
-def answer(q: dict, T):
-    """What Warqa says: the person and the way to reach them, then where it was read."""
-    if q["way"] == "place":
-        l = [line({"name": x.get("short") and f"{x['name']} ({x['short']})" or x["name"], **{k: x[k] for k in ("phones", "fax", "mails", "street") if k in x}}, T, q["field"] if q["field"] != "all" else "") for x in q["places"]]
-        src = [s for x in q["places"] for s in x.get("src", [])[:2]]
-    else:
-        l = [line(c, T, q["field"] if q["field"] != "all" else "", q.get("does", {}).get(c["id"], ())) for c in q["cards"]]
-        src = [s for c in q["cards"] for s in c.get("src", [])[:1 if len(q["cards"]) > 2 else 2]]
-    yield {"say": "\n".join(l), "folk": [{"id": c["id"], "name": c["name"], "phones": [x["v"] for x in c.get("phones", [])], "mails": [x["v"] for x in c.get("mails", [])]} for c in q.get("cards", [])[:12]]}
-    seen = set()
-    books = []
-    for s in src:
-        if s["id"] in seen:
-            continue
-        seen.add(s["id"])
-        if s["id"][0] == "m":
-            yield {"mail": {"id": int(s["id"][1:]), "subj": s["t"], "name": T("Where I read it", "Où je l’ai lu", "حيث قرأته"), "read": True}}
-        else:
-            books.append({"id": s["id"][1:], "title": s["t"], "page": s.get("p", 1), "text": ""})
-    if books:
-        yield {"from": books[:6]}
