@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .people import AR, NOT, SMALL, _flat, _key, alike, person
 
-READ = 4                                        # raise it to have everything read again
+READ = 5                                        # raise it to have everything read again
 
 # ---------- the words ----------
 _AR = r"[\u0620-\u064a]"
@@ -1157,8 +1157,11 @@ def of_file(out, m: dict, own=()) -> list[dict]:
                     x["does"].append(t)
                 if e.get("time") and len(x.setdefault("days", [])) < 30:
                     x["days"].append([e["from"], e["time"], e.get("end") or "", t])
+    from . import terms
+    head = " ".join([m.get("title") or "", Path(m.get("file") or "").stem, *first[:30]])
+    term = terms.of(head, sorted(e["from"] for e in (a or {}).get("events", []))[:1], m.get("changed") or 0) if did and not a.get("letters") else None
     for x in did.values():
-        rows.append({**x, **({"org": house} if house else {}), **({"asked": 1} if a.get("letters") else {})})
+        rows.append({**x, **({"term": term} if term else {}), **({"org": house} if house else {}), **({"asked": 1} if a.get("letters") else {})})
     to = re.compile(r"^\W*(?:a|à|to|attn)\s+(?:(?:mme|mrs|mr|ms|m)\b\.?[\s,/]*){0,3}:?\s*(?=(?-i:[A-ZÀ-Þ]))", re.I)
     if not did and len(pages) > 3:              # the same letter for many people
         got = [(p, w[0]) for p, l in pages for t in l[:16] if (q := to.match(t)) and ":" in t[:16] and (w := named(t[q.end():]))]

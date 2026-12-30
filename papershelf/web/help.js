@@ -42,6 +42,7 @@ const ALL = [
     ["See how people are linked", "Inside them, then People, then Relations. Every line names its reason.", "people/map", 1],
     ["See who wrote, supervised or examined a thesis", "Inside them, then People. The names come from the covers. On the page of a document you can correct them.", "people", 1],
     ["Find who cites whom, who wrote with whom, and who works on a subject", "Ask Warqa: who cites …? Who wrote with …? Who works on …? The page of a person says it, too.", "people", 1],
+    ["Know who teaches what, in which semester", "Ask Warqa: who teaches … this year? What does … teach in semester 2? The page of a person shows it term by term.", "people", 1],
     ["Give an institute its logo", "Inside them, then People, then Places and posts. Open the place and press Give it a logo.", "people/places", 1],
     ["Check whether my references are real", "Research, Check references.", "research/check", 1],
     ["Run a notebook or a script", "Code. Unknown code runs in a closed room.", "code", 1]]],

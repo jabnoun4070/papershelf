@@ -78,7 +78,8 @@ def roles(c: dict, rank) -> list:
         l = pieces(x, rank)
         for n, p in enumerate(l):
             add(p["s"], p["t"], unit=x.get("unit", "") if n == 0 or p["s"] in ("head", "lead", "office") or not any(q["s"] in ("head", "lead", "office") for q in l) else "", org=x.get("org", ""), src=x.get("s", ""))
-    if c.get("does") and not any(r["c"] == "teach" for r in out):      # an exam plan names them as the teacher of a subject
+    late = (c.get("plan") or {}).get("terms") or []
+    if c.get("does") and (not late or late[0][0] >= c["plan"]["cur"][0] - 1) and not any(r["c"] == "teach" for r in out):      # an exam plan names them as the teacher of a subject
         add("teach", "", hint="does", src=c["does"][0]["s"])
     if not any(r["c"] in ("teach", "run") for r in out) and (w := next((w for w in c.get("works", []) if w["role"] in ("supervisor", "cosupervisor", "president", "reviewer", "examiner")), None)):
         add("teach", "", hint="jury", src="f" + w["b"])
@@ -118,6 +119,24 @@ def grade(t: str) -> dict:
     return out
 
 
+def _exam(out, p: dict) -> dict | None:
+    """Matière, Niveau, Enseignant: the head of an exam says who teaches what, and in which semester."""
+    from . import naming, terms
+    from .library import paper_file
+    from .people import person
+    f = paper_file(Path(out), p["id"])
+    head = naming._head(f) if f else []
+    k = naming._labels(head)
+    what, who = k.get("matiere") or k.get("module") or k.get("subject") or "", next((v for a, v in k.items() if a.startswith("enseignant") or a in ("teacher", "professeur")), "")
+    w = person(re.sub(r"\s*[,;/&].*$", "", who)) if who else None
+    if not what or not w:
+        return None
+    level = k.get("niveau") or k.get("classe") or ""
+    made = p.get("changed") or 0
+    term = terms.of(" ".join([p.get("title") or "", *head[:30]]), (), made)
+    return {"name": w[0], "does": [what + (f" ({level})" if level and len(level) < 24 else "")], "p": 1, **({"term": term} if term else {})}
+
+
 def rows_of(out, p: dict, was: list) -> list:
     """The rows of one file for the book of people: who wrote it, who supervised it, who sat in the jury."""
     from . import people
@@ -142,6 +161,8 @@ def rows_of(out, p: dict, was: list) -> list:
         if r["role"] == "cv" and (own := next((x for x in was if x.get("name")), None)):      # the CV was read already, with its numbers: the same person
             r = {**r, "name": own["name"]}
         new.append({"name": r["name"], "title": r.get("title", ""), "role": r["role"], "p": r.get("p") or (got or {}).get("p", 1), "work": (got or {}).get("work", ""), "on": day, **grade(r.get("as", ""))})
+    if p.get("kind") == "Exercises and exams" and (x := _exam(out, p)):
+        new.append(x)
     if p.get("kind") == "Research paper":
         new += [{"name": a, "role": "author", "p": 1, "paper": 1} for a in (p.get("authors") or [])[:30] if len(a.split()) > 1 and not any(alike(a, r["name"]) for r in new)]
     out_ = [dict(r) for r in was]

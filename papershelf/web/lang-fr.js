@@ -4892,5 +4892,18 @@ Lang.add({
 "Find who cites whom, who wrote with whom, and who works on a subject": "Trouver qui cite qui, qui a écrit avec qui, et qui travaille sur un sujet",
 "Ask Warqa: who cites …? Who wrote with …? Who works on …? The page of a person says it, too.": "Demande à Warqa : qui cite … ? Qui a écrit avec … ? Qui travaille sur … ? La page d’une personne le dit aussi.",
 "Give an institute its logo": "Donner son logo à un institut",
-"Inside them, then People, then Places and posts. Open the place and press Give it a logo.": "À l’intérieur, puis Personnes, puis Lieux et fonctions. Ouvre le lieu et appuie sur « Lui donner un logo »."
+"Inside them, then People, then Places and posts. Open the place and press Give it a logo.": "À l’intérieur, puis Personnes, puis Lieux et fonctions. Ouvre le lieu et appuie sur « Lui donner un logo ».",
+"Semester 1": "Semestre 1",
+"Semester 2": "Semestre 2",
+"Now": "En ce moment",
+"New this time": "Nouveau cette fois",
+"Not any more": "Ne l’enseigne plus",
+"See it term by term": "Voir semestre par semestre",
+"Nothing was read yet. It can be the same as last year, or not.": "Rien n’a encore été lu. Cela peut être comme l’an dernier, ou non.",
+"Nothing was read yet for {}.": "Rien n’a encore été lu pour {}.",
+"This mail may say it:": "Ce mail le dit peut-être :",
+"in {}": "en {}",
+"Subject taught": "Matière",
+"Know who teaches what, in which semester": "Savoir qui enseigne quoi, et à quel semestre",
+"Ask Warqa: who teaches … this year? What does … teach in semester 2? The page of a person shows it term by term.": "Demande à Warqa : qui enseigne … cette année ? Qu’enseigne … au semestre 2 ? La page de la personne le montre semestre par semestre."
 });

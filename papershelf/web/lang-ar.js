@@ -4892,5 +4892,18 @@ Lang.add({
 "Find who cites whom, who wrote with whom, and who works on a subject": "معرفة من يستشهد بمن، ومن كتب مع من، ومن يعمل على موضوع",
 "Ask Warqa: who cites …? Who wrote with …? Who works on …? The page of a person says it, too.": "اسأل ورقة: من يستشهد بـ…؟ من كتب مع …؟ من يعمل على …؟ وصفحة الشخص تقول ذلك أيضا.",
 "Give an institute its logo": "إعطاء معهد شعاره",
-"Inside them, then People, then Places and posts. Open the place and press Give it a logo.": "في داخلها، ثم الأشخاص، ثم الأماكن والمناصب. افتح المكان واضغط «أعطه شعارا»."
+"Inside them, then People, then Places and posts. Open the place and press Give it a logo.": "في داخلها، ثم الأشخاص، ثم الأماكن والمناصب. افتح المكان واضغط «أعطه شعارا».",
+"Semester 1": "السداسي الأول",
+"Semester 2": "السداسي الثاني",
+"Now": "الآن",
+"New this time": "جديد هذه المرة",
+"Not any more": "لم يعد يدرّسها",
+"See it term by term": "عرض كل سداسي على حدة",
+"Nothing was read yet. It can be the same as last year, or not.": "لم يُقرأ شيء بعد. قد يكون كالعام الماضي وقد لا يكون.",
+"Nothing was read yet for {}.": "لم يُقرأ شيء بعد عن {}.",
+"This mail may say it:": "ربما تقوله هذه الرسالة:",
+"in {}": "في {}",
+"Subject taught": "المادة",
+"Know who teaches what, in which semester": "معرفة من يدرّس ماذا وفي أي سداسي",
+"Ask Warqa: who teaches … this year? What does … teach in semester 2? The page of a person shows it term by term.": "اسأل ورقة: من يدرّس … هذه السنة؟ ماذا يدرّس … في السداسي 2؟ وصفحة الشخص تعرضه سداسيا بسداسي."
 });

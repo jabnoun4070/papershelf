@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from . import contacts as C
-from . import bonds, folk
+from . import bonds, folk, terms
 from .contacts import AR, _flat, _key, acronym, number, same_house, tail
 from .folk import BIG, DAY, _day, _near, about, job, rank, tell, ties
 
@@ -126,6 +126,9 @@ def asked(out, text: str, flat: str) -> dict | None:
     d = about(out)
     if got := _whose(d, text, bare):
         return got
+    term, plain = terms.asked(text)
+    if term and terms.TEACH.search(_flat(text)):      # “who teaches C++ in semester 2 of 2025/26”: the time stands apart from the subject
+        bare = " ".join(re.sub(r"[^\w\s+#-]+", " ", plain.replace("'", " ").replace("’", " ")).split())
     cards, words = [c for c in d["cards"] if c["ring"] != "loose"], set(re.findall(r"[\w\u0620-\u064a]+", bare))
     if re.fullmatch(r"(?:who am i|qui suis je|c est qui moi|من انا)", bare) and (own := [c for c in cards if c.get("me")]):
         return {"field": "", "cards": own[:1], "way": "name", "out": out}
@@ -136,6 +139,11 @@ def asked(out, text: str, flat: str) -> dict | None:
     one = _sure([g for g in names if g[0] > 1 or len(g[1]) == 1], 2)
     of = {_stem(w) for _, l in names for c in l for n in [c["name"], *c.get("also", [])] for w in _key(n)}      # the words that are names
     told = {"field": "told", "book": d, "out": out}
+    if me and not names and terms.TEACH.search(bare) and re.match(r"(?:what|which|qu|quoi|que|quels?|quelles?|ماذا|ما)\b.*\b(?:do i|will i|am i|did i|have i|i teach|j|je|mes|my)\b|ماذا ادرس|(?:my|mes) (?:subjects|courses|modules|matieres|cours)", bare):
+        one = [me]
+    who_ = one or ([c for c in names[0][1] if c.get("plan")] if names and terms.TEACH.search(bare) else [])      # two people are called Selma, and one of them teaches
+    if got := terms.question(d, bare, who_ if len(who_) < 2 else one, want, _terms, term):
+        return {"field": "told", "cards": [got["who"]] if got.get("who") else [g[0] for g in got["l"]], **got}
     if got := bonds.question(out, d, bare, [me, *one] if me and one and one[0] is not me and bonds.CITE.search(bare) and re.search(r"\b(?:my|mon|ma|mes|je|i)\b", bare) else one or ([me] if me and not AR.search(bare) and ME_TOO.search(bare) and not names and (bonds.CITE.search(bare) or bonds.WITH.search(bare)) else []), _houses(d, words, want)[0], want):
         return {"field": "told", "cards": [], **got, "bond": 1, "out": out}
     kind = next((k for k, r in WHAT if r.search(bare)), "")
@@ -245,10 +253,10 @@ def line(c: dict, T, field="", does=(), post=None) -> str:
         ways = {**ways, field: [T({"phones": "no phone number was found", "fax": "no fax was found", "mails": "no e-mail was found", "street": "no address was found"}[field], {"phones": "aucun numéro trouvé", "fax": "aucun fax trouvé", "mails": "aucun e-mail trouvé", "street": "aucune adresse trouvée"}[field], "لم أجد ذلك")
                                + (T(f" that still holds; the old one was {gone['v']}", f" qui soit encore valable ; l’ancien était {gone['v']}", f"، والقديم كان {gone['v']}") if gone else "")]}
     parts = [said, *[x for l in ways.values() for x in l]]
-    if does:
-        parts.insert(1, T("in charge of ", "responsable de ", "مسؤول عن ") + ", ".join(x["t"] for x in does[:4]))
-    elif not field and c.get("does"):
-        parts.insert(1, T("in charge of ", "responsable de ", "مسؤول عن ") + ", ".join(x["t"] for x in c["does"][:3]))
+    if l := does or (not field and c.get("does")) or ():
+        late = max((t[:2] for x in l for t in x.get("terms", [])), default=None)
+        l = [x for x in l if not late or any(t[:2] == late for t in x.get("terms", []))]
+        parts.insert(1, (terms.label(*late, T) + ", " if late else "") + T("in charge of ", "responsable de ", "مسؤول عن ") + ", ".join(x["t"] for x in l[:4]))
     if field in ("phones", "mails", "all", "") and any(x.get("ask") for x in c.get("mails", [])):
         parts.append(T("another address writes under this name; it is not confirmed", "une autre adresse écrit sous ce nom ; elle n’est pas confirmée", "عنوان آخر يكتب بهذا الاسم ولم يؤكد بعد"))
     return c["name"] + ": " + ". ".join(p for p in parts if p)
@@ -446,6 +454,13 @@ def answer(q: dict, T):
     """What Warqa says: the person and the way to reach them, then where it was read."""
     if q.get("bond"):
         yield from bonds.answer(q, T)
+        return
+    if q["way"] == "teach":
+        yield {"say": "\n".join(terms.answer(q, T)), "folk": [{"id": c["id"], "name": c["name"], "phones": [x["v"] for x in _now(c.get("phones"))[:3]], "mails": [x["v"] for x in _now(c.get("mails"))[:3]]} for c in list({c["id"]: c for c in q["cards"]}.values())[:8]], "page": f"people/{q['who']['id']}" if q.get("who") else "people/places"}
+        at = [a for r in q["who"]["plan"]["rows"] for a in r["at"]] if q.get("who") else [a for g in q["l"] for a in g[2]]
+        if docs := {a[2]: a[3] for a in at if a[2][:1] == "f"}:
+            t = {s["id"]: s["t"] for c in q["cards"] for s in c.get("src", [])}
+            yield {"from": [{"id": i[1:], "title": t.get(i, "…"), "page": p, "text": ""} for i, p in list(docs.items())[:6]]}
         return
     show, go, src = q.get("cards", [])[:12], "", []
     if q["way"] == "place":

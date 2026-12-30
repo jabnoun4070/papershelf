@@ -1,5 +1,18 @@
 # What changed
 
+## 2.18.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.1-parts1.zip`. It holds everything of 2.18.0 too.
+
+**What somebody teaches belongs to a semester**
+- A plan of exams of the first semester says nothing about the second one, and nothing about next year. Every subject keeps the academic year and the semester in which it was read: “In 2026/27, semester 1 (now), in charge of: …”.
+- **A few semesters** are listed one by one. **Many years** are said in short: what comes back every year, what is new, what is not taught any more. **See it term by term** opens a table, and each cell opens its file.
+- A semester that was not read yet is named as such, and never filled with that of last year.
+- For your own next semester I show the mail that may hold it, such as “Charge S2” with a picture.
+- The head of an exam (Matière, Niveau, Enseignant) counts, too. One subject in two languages is one subject.
+- **The class of a student** ends in the summer, and **the chair of a conference** at the end of its year. Then they are shown as earlier.
+- **Ask Warqa:** “Who teaches … this year?”, “What did … teach in 2025/26?”, “What does … teach in semester 2?”, “What do I teach?”
+
 ## 2.18.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.0-parts1.zip`.

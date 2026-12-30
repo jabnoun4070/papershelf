@@ -6,6 +6,7 @@ What the reader corrects stands above what was read, and stays. Everything is on
 """
 from __future__ import annotations
 
+import datetime as dt
 import json
 import re
 import secrets
@@ -13,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from . import bonds, vault
+from . import bonds, terms, vault
 from . import contacts as C
 from .contacts import AR, SHARED, _flat, _key, acronym, alike, number, same_house, tail
 
@@ -473,10 +474,14 @@ def card(p: dict, rows: list, d: dict, now: float, sent=()) -> dict:
         seen = {}
         for r, s in sorted(rows, key=lambda x: -x[1]["at"]):
             if bool(r.get("asked")) == (k == "asked"):
+                when = r.get("term") or (terms.of("", [x[0] for x in r.get("days", [])][:1]) if k == "does" else None)
                 for t in r.get("does", []):
-                    if _flat(t) not in seen:
-                        seen[_flat(t)] = {"t": t, "s": s["id"], "p": r.get("p", 1), "at": s["at"]}
-        out[k] = list(seen.values())[:40]
+                    x = seen.setdefault(_flat(t), {"t": t, "s": s["id"], "p": r.get("p", 1), "at": s["at"]})
+                    if when and [*when, s["id"], r.get("p", 1)] not in x.setdefault("terms", []):
+                        x["terms"].append([*when, s["id"], r.get("p", 1)])
+        out[k] = sorted(seen.values(), key=lambda x: [-v for v in max((t[:2] for t in x.get("terms", [])), default=[0, 0])])[:80]
+    if (plan := terms.plan(out["does"], terms.at(dt.date.fromtimestamp(now))))["terms"]:
+        out["plan"] = plan
     out["title"] = next((r["title"] for r, _ in rows if r.get("title")), "")
     seen = {}
     for r, s in sorted(rows, key=lambda x: -x[1]["at"]):
@@ -564,6 +569,11 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
     posts = [x for x in posts if (x["post"] or x["unit"] or x["org"]) and _flat(f"{x['post']}|{x['org']}") not in hid]
     for x in posts:
         x["g"], x["o"], x["one"] = rank(x["post"], x["unit"])
+        end, year = terms.ends(x["post"], f"{x['unit']} {x['org']}", x.get("last") or now, x["g"] == "student") if not x.get("mine") else (0, "")
+        if year:                                # ING3 and “ACIIDS 2027 Chair” end by themselves
+            x["year"] = year
+            if now > end and not x.get("old"):
+                x["old"] = int(end)
     posts.sort(key=lambda x: (bool(x.get("old")), bool(x.get("ask")), not x.get("mine"), not x["post"], x["o"], -x["last"]))
     return [{a: b for a, b in x.items() if b or a in ("post", "unit", "org", "g", "o")} for x in posts][:10]
 
@@ -782,6 +792,11 @@ def _about(out) -> dict:
         if c["id"] in sends:
             c["files"] = sends[c["id"]][:40]
         c["roles"] = bonds.roles(c, rank)
+    for c in who:                               # the reader's own next semester: perhaps a mail holds it, in a picture that was not taken
+        if c.get("me") and (p := c.get("plan")) and post.any_(out) and [p["cur"][0], 1] in p["terms"] and [p["cur"][0], 2] not in p["terms"]:
+            with post.store(out) as db:
+                if h := terms.letters(db, p["cur"][0], 2):
+                    p["mail"] = h
     near = [c for c in who if c["ring"] in ("in", "list")]
     who.sort(key=lambda c: (c.get("me", 0), ("in", "list", "loose", "far").index(c["ring"]), -min(c["sent"], 20), -(2 * any(not x.get("old") for x in c.get("phones", [])) + bool(c.get("posts") and c["posts"][0].get("post"))), _flat(c["name"])))
     s = post.state(out)
@@ -1282,7 +1297,11 @@ def tell(out, c: dict, T) -> list[str]:
         say(T(f"Before: {job(x)}, until {_day(x.get('last') or x['old'], T, False)}.", f"Avant : {job(x)}, jusqu’en {_day(x.get('last') or x['old'], T, False)}.", f"سابقا: {job(x)}، حتى {_day(x.get('last') or x['old'], T, False)}."))
         if x.get("next") in by:
             say(T(f"{by[x['next']]['name']} followed.", f"{by[x['next']]['name']} a pris la suite.", f"خلفه {by[x['next']]['name']}."))
-    if d := c.get("does"):
+    if c.get("plan"):
+        l += (told := terms.told(c["plan"], T))[:2 if len(c["plan"]["terms"]) > 3 else 9]
+        if len(c["plan"]["terms"]) > 3 and len(told) > 2:
+            say(T(f"I know {len(c['plan']['terms'])} semesters. Ask me what they teach, or look at them term by term on their page.", f"Je connais {len(c['plan']['terms'])} semestres. Demande-moi ce qui est enseigné, ou regarde le détail sur la page.", f"أعرف {len(c['plan']['terms'])} سداسيات. اسألني ماذا يدرّس، أو انظر التفاصيل في صفحته."))
+    elif d := c.get("does"):
         more = T(f" and {len(d) - 4} more", f" et {len(d) - 4} autres", f" و{len(d) - 4} أخرى") if len(d) > 4 else ""
         say(T("In charge of ", "Responsable de : ", "مسؤول عن: ") + ", ".join(x["t"] for x in d[:4]) + more + ".")
     n, m = (sum(c["beat"][k]) for k in ("in", "out")) if c.get("beat") else (0, 0)
