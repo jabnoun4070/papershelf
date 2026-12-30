@@ -40,3 +40,14 @@ body:has(>#warqa:not(.room):not(.high)) #foot{padding-bottom:96px}
 /* on the plain pages she sleeps small, so that she covers no button */
 body:not(:has(#scene)) #warqa:not(.on){width:72px;height:67px;right:10px;bottom:8px}
 html[dir=rtl] body:not(:has(#scene)) :is(#warqa,#wq,#wsay){right:auto;left:18px}html[dir=rtl] body:not(:has(#scene)) #warqa:not(.on){right:auto;left:10px}
+/* Her life while somebody is here: small moves, never over something to press. */
+#warqa{transform:translateY(var(--lift2,0px));transition:transform 1.1s cubic-bezier(.45,.05,.3,1.2),width .5s,height .5s}
+body:not(:has(#scene)) #warqa.on{width:88px;height:82px;right:14px;bottom:12px}html[dir=rtl] body:not(:has(#scene)) #warqa.on{right:auto;left:14px}
+body:not(:has(#scene)):has(#wq) #warqa.on,body:not(:has(#scene)):has(#wsay) #warqa.on{width:112px;height:104px}
+#warqa .up{transform-origin:50% 60%}
+#warqa.loop .up{animation:wloop 1.4s cubic-bezier(.4,0,.3,1)}@keyframes wloop{0%{transform:none}30%{transform:translate(-26px,-46px) rotate(-120deg) scale(.96)}60%{transform:translate(18px,-60px) rotate(-250deg) scale(.96)}100%{transform:rotate(-360deg)}}
+#warqa.hop .up{animation:whop .85s ease-in-out}@keyframes whop{25%{transform:translateY(-22px) scale(.98,1.05)}50%{transform:translateY(0) scale(1.05,.93)}72%{transform:translateY(-10px)}}
+#warqa.wave .up{animation:wwave 1.6s ease-in-out}@keyframes wwave{20%,60%{transform:rotate(9deg) translateY(-4px)}40%,80%{transform:rotate(-9deg) translateY(-4px)}}
+#warqa.look .up{animation:wlook 2.5s ease-in-out}@keyframes wlook{20%,45%{transform:translateX(-7px) rotate(-5deg)}60%,85%{transform:translateX(7px) rotate(5deg)}}
+#warqa.talk .up{animation:wnod 1.1s ease-in-out infinite}@keyframes wnod{50%{transform:translateY(-3px) rotate(2deg)}}
+#wq .since{text-align:center;font-size:.85rem;border-top:1px dashed #dccfe6;padding-top:.5rem}#wq .mdo{margin-top:.2rem}#wsay .wq1{font-weight:400;color:#6a5b75}#wsay .wq1:empty{display:none}#wsay .wmore .main{background:#5b3f78;color:#fff;border-color:#5b3f78}

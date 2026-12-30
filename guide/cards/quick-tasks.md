@@ -7,7 +7,7 @@ needs: nothing
 see: rebuild-a-page
 chapter: Make and change
 go: quick
-ask: convert word pdf latex excel tables extract translate summary quick task turn file | convertir word pdf latex excel tableaux extraire tache | تحويل وورد جداول استخراج
+ask: convert word pdf latex excel tables extract translate summary quick task turn file | convertir word pdf latex excel tableaux extraire tache | تحويل احول حول وورد جداول استخراج
 fr: Ouvre Tâches rapides, dépose le fichier et choisis ce que tu veux : le convertir, en extraire les tableaux ou les images, le résumer, reconstruire un scan.
 ar: افتح المهام السريعة وضع الملف واختر ما تريد: تحويله أو استخراج الجداول والصور أو تلخيصه أو إعادة بناء مسح ضوئي.
 ---

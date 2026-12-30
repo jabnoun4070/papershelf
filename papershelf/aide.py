@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import agenda, disk, hubs, mine, post, ready, remind, scholar, vault
+from . import agenda, careful, disk, hubs, mine, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -148,7 +148,7 @@ def _mail(out) -> list[dict]:
     new = [m for m in post.listing(out, "big", n=30)["rows"] if not m["seen"] and not m["read"] and time.time() - m["at"] < 5 * 86400]
     who = lambda m: m["name"] or m["addr"]
     if new:
-        rows.append({"key": f"mail-{new[0]['id']}", "kind": "mail", "icon": "mail", "say": f"{who(new[0])[:50]} wrote: “{(new[0]['subj'] or '…')[:80]}”." if len(new) == 1 else f"{len(new)} important messages are new.", "why": new[0]["start"][:140] if len(new) == 1 else f"The newest is from {who(new[0])[:60]}.", "act": ["Read it", f"mail/{new[0]['id']}"] if len(new) == 1 else ["Read them", "mail?see=big"]})
+        rows.append({"key": f"mail-{new[0]['id']}", "kind": "mail", "icon": "mail", "who": who(new[0])[:50] if len(new) == 1 else "", "n": len(new), "say": f"{who(new[0])[:50]} wrote: “{(new[0]['subj'] or '…')[:80]}”." if len(new) == 1 else f"{len(new)} important messages are new.", "why": new[0]["start"][:140] if len(new) == 1 else f"The newest is from {who(new[0])[:60]}.", "act": ["Read it", f"mail/{new[0]['id']}"] if len(new) == 1 else ["Read them", "mail?see=big"]})
     me = [m for m in post.waiting(out)["me"] if m["id"] not in [n["id"] for n in new]]
     if me:
         rows.append({"key": f"answer-{me[0]['id']}", "kind": "mail", "icon": "chat", "say": f"{who(me[0])[:50]} waits for your answer.", "why": (me[0]["subj"] or me[0]["start"])[:140], "act": ["Look", f"mail/{me[0]['id']}"]})
@@ -182,7 +182,7 @@ def brief(out, on_disk=False) -> dict:
         rows.append({"key": f"cal-{e['id']}-{0 if n == 0 else 1 if n == 1 else 7}", "kind": "date", "icon": "calendar", "say": ("Today" if n == 0 else "Tomorrow" if n == 1 else f"In {n} days") + (f", {e['time']}" if e.get("time") else "") + f": {e['say'][:90]}", "why": e.get("group") or "From your calendar", "act": ["Open the calendar", f"calendar?day={e['from']}"], "date": ""})
     for x in agenda.waiting(out, c["facts"], {p["id"]: p for p in c["papers"]})[:2]:
         rows.append({"key": f"agenda-{x['book']}", "kind": "agenda", "icon": "calendar", "say": agenda.told(x)[0], "why": agenda.told(x)[1], "act": ["Look at the dates", f"calendar/from/{x['book']}"], "book": x["book"]})
-    rows += _mail(out) + ready.news(out)
+    rows += _mail(out) + careful.news(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
         k = sum(f["news"] for f in news)

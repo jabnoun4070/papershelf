@@ -1,5 +1,27 @@
 # What changed
 
+## 2.13.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.13.0-parts1.zip`.
+
+**Warqa keeps you company**
+- **She is awake while you are here.** She looks around, plays, and flies out of the way of what you want to press. She no longer falls asleep while you talk with her, and she sleeps when nobody has touched anything for twelve minutes, or when you send her.
+- **A conversation stays.** Close her window and open it again, go from the list to the shelves: it is there, with its pages. “New” begins another one. An answer that comes after you closed her is kept, and she says so.
+- **She talks, and does not only search.** “What is your name?”, “how much for a pizza?”: small talk needs no search, and a question that your books do not answer is answered by her mind, and says so. A question about your own files still ends with “it is not there” when it is not there. No page of yours goes along when she only talks.
+- **“Come with me, step by step”.** Ask how something is done, and she goes ahead from button to button, and waits for you at each.
+- **She speaks first.** A new mail that matters, a day that comes near, a new paper: she says it once, with what you can do. “What does it say?” sums the mail up and offers its dates as reminders. A mail goes only to a mind that you allowed to see your books; codes and traps go to none.
+- **How lively she is** is yours to choose, in her settings: lively, quiet, or calm as before.
+
+**Citations that need a second look**
+- **Without being asked, if you say yes once.** The references of each paper that you open or add are checked, and Warqa tells you when a cited work was retracted, when nobody knows it, or when its number belongs to something else.
+- **Not every unknown work is suspicious.** A book, a thesis or a website is often missing from the sources. Only an entry that is written like an article, and was read well, is named.
+- **Journals:** you see facts, not a verdict: whether it stands in the Leiden list and in the directory of open access journals, and whether its papers are ever cited. For conferences there is no open source that says this.
+- **Lists that ran into each other,** in papers whose numbers stand in the margin, are cut apart: one paper had 7 entries and has 51 now.
+
+**Rebuild this page**
+- **Every space where it was,** and no italics that were not there. The PDF measured bold words before their letters were loaded; that is over.
+- **Arabic:** the scan still stays as it is, but what was read lies under it: you can search and copy it. “Set the page in letters” turns it into Arabic text that you can change, around stamps, signatures and the lines of tables, and shows you every word that was doubtful. A doubtful number stays a picture.
+
 ## 2.12.3
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.12.3-parts1.zip`.

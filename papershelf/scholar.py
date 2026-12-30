@@ -106,13 +106,17 @@ def _year(m, *names):
 def of_crossref(m: dict) -> dict:
     who = [_clean(f"{a.get('given', '')} {a.get('family', a.get('name', ''))}") for a in m.get("author") or m.get("editor") or []]
     title = _clean((m.get("title") or [""])[0])
+    gone = re.match(r"(?:(retracted|withdrawn|removed)(?: article)?|(expression of concern))\s*:\s*", title, re.I)       # some publishers write it before the title
+    title = title[gone.end():] if gone else title
     if m.get("subtitle") and _clean(m["subtitle"][0]).lower() not in title.lower():
         title += ": " + _clean(m["subtitle"][0])
     # corrections are named too, but only a withdrawal changes whether the work can be cited
     bad = [(WITHDRAWN[u["type"]], u.get("DOI", ""), _year(u, "updated")) for u in m.get("updated-by") or [] if u.get("type") in WITHDRAWN]
     bad.sort(key=lambda b: b[0] == "under doubt")
+    if gone and not bad:
+        bad = [("under doubt" if gone[2] else gone[1].lower(), "", None)]
     return _tidy({"title": title, "authors": who, "year": _year(m, "published", "published-print", "issued", "published-online", "created"), "years": sorted({y for n in ("published-print", "published-online", "issued", "published") if (y := _year(m, n))}),
-                  "venue": _clean((m.get("container-title") or m.get("institution") and [m["institution"][0].get("name")] or [""])[0]), "doi": _doi(m.get("DOI")), "volume": m.get("volume"), "number": m.get("issue"), "pages": m.get("page"), "publisher": _clean(m.get("publisher")),
+                  "venue": _clean((m.get("container-title") or m.get("institution") and [m["institution"][0].get("name")] or [""])[0]), "doi": _doi(m.get("DOI")), "issn": (m.get("ISSN") or [])[:2], "volume": m.get("volume"), "number": m.get("issue"), "pages": m.get("page"), "publisher": _clean(m.get("publisher")),
                   "cited": m.get("is-referenced-by-count"), "kind": KIND.get(m.get("type"), "misc"), "abstract": re.sub(r"^abstract\s*", "", _clean(m.get("abstract")), flags=re.I)[:3000], "bad": {"what": bad[0][0], "doi": bad[0][1], "year": bad[0][2]} if bad else None, "source": "crossref"})
 
 
@@ -123,7 +127,7 @@ def of_openalex(m: dict) -> dict:
     doi = _doi(m.get("doi"))
     ax = re.search(r"arxiv\.org/(?:abs|pdf)/(\d{4}\.\d{4,5})", f"{free.get('landing_page_url')} {free.get('pdf_url')} {where.get('landing_page_url')}") or re.fullmatch(r"10\.48550/arxiv\.(\d{4}\.\d{4,5})", doi)
     a, z = b.get("first_page"), b.get("last_page")
-    return _tidy({"title": _clean(m.get("title") or m.get("display_name")), "authors": [_clean((a.get("author") or {}).get("display_name") or a.get("raw_author_name")) for a in m.get("authorships") or []], "year": m.get("publication_year"), "venue": _clean((where.get("source") or {}).get("display_name")),
+    return _tidy({"title": _clean(m.get("title") or m.get("display_name")), "authors": [_clean((a.get("author") or {}).get("display_name") or a.get("raw_author_name")) for a in m.get("authorships") or []], "year": m.get("publication_year"), "venue": _clean((where.get("source") or {}).get("display_name")), "issn": [x for x in [(where.get("source") or {}).get("issn_l")] if x],
                   "doi": "" if doi.startswith("10.48550/arxiv.") else doi, "arxiv": ax[1] if ax else "", "volume": b.get("volume"), "number": b.get("issue"), "pages": f"{a}-{z}" if a and z and a != z else a, "cited": m.get("cited_by_count"),
                   "kind": "inproceedings" if (where.get("source") or {}).get("type") == "conference" else KIND.get(m.get("type"), "misc"), "abstract": text[:3000], "pdf": free.get("pdf_url") or "", "bad": {"what": "retracted", "doi": "", "year": None} if m.get("is_retracted") else None, "openalex": str(m.get("id") or "").rsplit("/", 1)[-1], "source": "openalex"})
 
@@ -471,13 +475,13 @@ def judge(r: dict, w: dict) -> dict:
 def _seek(out, r: dict, title: str) -> tuple:
     """The work that a title stands for, asked from one source after the other: (work, how close, a source was away)."""
     plain_ = re.sub(r"[^\w\s-]", " ", title)[:200]
-    ask_ = {"crossref": lambda: look(out, "crossref", (r.get("x") or f"{title} {r.get('a') or ''}")[:400], n=8), "arxiv": lambda: _arxiv(search_query=f'ti:"{plain_}"', max_results=4), "openalex": lambda: look(out, "openalex", plain_, n=5)}
+    ask_ = {"crossref": lambda: look(out, "crossref", (r.get("x") or f"{title} {r.get('a') or ''}")[:400], n=8), "arxiv": lambda: _arxiv(search_query=f'ti:"{plain_}"', max_results=4), "dblp": lambda: look(out, "dblp", plain_, n=4), "openalex": lambda: look(out, "openalex", plain_, n=5)}
     best, near, away = 0, None, False
     for src, fn in ask_.items():
         try:
             rows = fn()
         except (Away, LookupError, KeyError, TypeError):
-            away = away or src == "crossref"
+            away = away or src != "openalex"          # computer science is often only on arXiv and in DBLP: without them “nobody knows it” is not said
             continue
         for x in rows:                          # among works of one title, the one of the right year and author
             off = judge(r, x)

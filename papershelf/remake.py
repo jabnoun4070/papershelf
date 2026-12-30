@@ -449,14 +449,15 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     a, I, rows = read_lines(Image.fromarray(bare), [p["box"] for p in pics], found)
     a = np.asarray(page)
     I = ink(a)
-    lines, all_ = kept.arabic(page, found)
+    heard: list = []
+    lines, all_ = kept.arabic(page, found, heard, s)
     if lines and not all_:                      # a few Arabic lines on another page: they stay as they look, and a table with one of them stays whole
         hold = [p["box"] for p in parts if p["kind"] == "table" and any(_lies(b, p["box"]) > .7 for b in lines)]
         hold += [[b[0] - 6, b[1] - 5, b[2] + 6, b[3] + 5] for b in lines if not any(_lies(b, h) > .7 for h in hold) and not any(_lies(b, p["box"]) > .7 for p in pics)]
         pics = [*[p for p in pics if not any(_lies(p["box"], h) > .7 for h in hold)], *[{"box": h, "kind": "image", "sure": 1.0, "kept": 1} for h in hold]]
         rows = [r for r in rows if not any(_lies(r[0].box, h) > .5 for h in hold)]
         maths = [p for p in maths if not any(_lies(p["box"], h) > .5 for h in hold)]
-    return {"found": found, "arabic": lines, "kept": all_, "shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
+    return {"found": found, "arabic": lines, "heard": heard, "kept": all_, "shot": shot, "maths": maths, "flat": s, "parts": parts, "pics": pics, "page": page, "light": light, "a": a, "I": I, "rows": rows, "ground": ground}
 
 
 def make(im: Image.Image, tell=lambda *_: None) -> dict:
@@ -573,7 +574,7 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
         if p.get("kept"):
             x0, y0, x1, y1 = max(0, int(p["box"][0])), max(0, int(p["box"][1])), min(page.width, int(p["box"][2]) + 1), min(page.height, int(p["box"][3]) + 1)
             px, py = P(x0, y0)
-            items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": kept.white(page.crop((x0, y0, x1, y1))), "kept": 1})
+            items.append({"type": "image", "x": px, "y": py, "w": round((x1 - x0) * k, 2), "h": round((y1 - y0) * k, 2), "src": kept.white(page.crop((x0, y0, x1, y1))), "kept": 1, **kept._say(kept.told(seen.get("heard") or [], (x0, y0, x1, y1), kept.dictionary()))})
             continue
         x0, y0, x1, y1 = [int(round(v)) for v in _whole(I, _tight(I, p["box"]), [ln.box for ln in lines])]
         b = io.BytesIO()
@@ -915,7 +916,7 @@ def _style(ln, name, lean=np.array([0, -.02, -.05, -.12])) -> None:
             gain = (np.array(got) - max(got)) * min(11, n + .5)
             if n > 3 and not w.t.isupper():
                 w.lean = _slope(L) if getattr(w, "lean", None) is None else w.lean
-                gain = gain + np.array([0, 1, 0, 1]) * (.45 if w.lean >= 8 else -.45 if w.lean <= 4 else 0)
+                gain = gain + np.array([0, 1, 0, 1]) * (.45 if w.lean >= 8 else -2.4 if w.lean <= 0 else -.45 if w.lean <= 4 else 0)      # stems that stand upright are never italic, however well the shapes fit
         step = np.array([[0 if i == j else -.6 for j in range(4)] for i in range(4)])
         total = cost[:, None] + step
         back.append(total.argmax(0))
@@ -1047,7 +1048,7 @@ def _text(b, P, k, same) -> dict:
             if v.style[0] and w.style[0] and not re.search(r"[^\W\d_]", w.t):
                 w.style = v.style
     real = [(w.at[2] - w.at[0]) / max(1, (g[2] - g[0]) * b["size"] / 64) for ln in lines for w in ln.words if len(w.t) > 3 for g in [font(ln.font, *w.style).getbbox(w.t, anchor="ls")]]
-    if len(real) > 3 and abs(float(np.median(real)) / b["stretch"] - 1) > .03:
+    if (len(real) > 3 or len(real) > 1 and max(real) < 1.2 * min(real)) and abs(float(np.median(real)) / b["stretch"] - 1) > .03:      # few words count when they agree
         b["stretch"] = float(np.clip(np.median(real), .6, 1.5))
     y = np.array([ln.base for ln in lines], float)
     lead = 0.0
@@ -1101,7 +1102,7 @@ def _text(b, P, k, same) -> dict:
         for w in ln.words:                      # where each word stands, until the line is edited
             q = font(ln.font, *w.style).getbbox(w.t, anchor="ls")
             more = ((w.at[2] - w.at[0]) / b["stretch"] - (q[2] - q[0]) * b["size"] / 64) / (len(w.t) - 1) if len(w.t) > 1 else 0
-            at.append([round(P(w.at[0] - q[0] * z64, 0)[0], 2), round(min(.5, max(-.035, more / b["size"])) * b["size"] * k, 3), round(P(w.at[2], 0)[0], 2)])
+            at.append([round(P(w.at[0] - q[0] * z64, 0)[0], 2), round(min(.5, max(-.075, more / b["size"])) * b["size"] * k, 3), round(P(w.at[2], 0)[0], 2)])
         if at and align != "center":
             at[0][0] = px
         out.append({"x": px, "y": py, "w": round((z - a) * k, 2), "runs": r, "at": at})
