@@ -675,6 +675,12 @@ class Looker:
                 self.now, self.at = "logos", [n, whole]
             logos.look(self.out, P, seen, lambda: self.end or bool(self.queue) or not logos.load(self.out)["on"])
             self.now = ""
+        if not self.busy() and not power.must_wait(0, True):
+            from . import contacts
+            def read(n, whole, _=""):
+                self.now, self.at = "contacts", [n, whole]
+            contacts.from_files(self.out, read, lambda: self.end or bool(self.queue))
+            self.now = ""
         by = {p["id"]: p for p in pictures(P)}
         n = 0
         while self.queue and not self.end:

@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, bundles, calm, careful, choose, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, bundles, calm, careful, choose, contacts, cutout, disk, eyes, fixes, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -274,7 +274,10 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/logos":
             return self._json(self._logos_state())
         if path == "/api/people":
-            return self._json({**people.about(self.out), "work": self.server.study.state})
+            return self._json({**people.about(self.out), "book": contacts.about(self.out), "work": self.server.study.state})
+        if path == "/api/contacts.vcf":
+            ids = [i for i in ask.get("who", "").split(",") if i]
+            return self._send(200, contacts.cards(self.out, ids or None), "text/vcard; charset=utf-8", {"Content-Disposition": 'attachment; filename="contacts.vcf"'})
         if path == "/api/voice":
             g = self.server.getter
             return self._json({**voice.about(), "can": eyes.state()["can"], "wait": "voice" in g.wants(), "at": g.at if g.now == "voice" else None, "say": (g.said.get("voice") or [1, ""])[1]})
@@ -1439,7 +1442,8 @@ class Handler(SimpleHTTPRequestHandler):
             if do == "list":
                 return self._json({**post.listing(out, str(d.get("kind") or ""), str(d.get("acc") or ""), str(d.get("q") or "")[:200], str(d.get("addr") or ""), int(d.get("before") or 0)), "wait": len([f for f in post.files(out) if f["state"] == "ask"]), "todo": len(post.hints(out)) + len(post.waiting(out)["me"])})
             if do == "one":
-                return self._json(post.one(out, int(d["id"])))
+                m = post.one(out, int(d["id"]))
+                return self._json({**m, "folk": contacts.beside(out, m["id"], m["addr"]) if m["kind"] != "doubt" else []})
             if do == "todo":
                 return self._json({"hints": post.hints(out), **post.waiting(out)})
             if do == "files":
@@ -1455,6 +1459,8 @@ class Handler(SimpleHTTPRequestHandler):
                 p.wake.set()
             elif do == "remove":
                 p.leave(str(d["id"]), bool(d.get("forget")))
+                if d.get("forget"):
+                    contacts.forget_account(out, str(d["id"]))
             elif do == "now":
                 p.now()
             elif do == "set":
@@ -1462,6 +1468,7 @@ class Handler(SimpleHTTPRequestHandler):
                 p.now()
             elif do == "teach":
                 post.teach(out, int(d["id"]), str(d.get("kind") or ""), bool(d.get("whole")))
+                contacts.once_more(out, [int(d["id"])])
                 return self._json(post.one(out, int(d["id"])))
             elif do == "trust":
                 ids = post.trust(out, str(d["addr"]), d.get("on") is not False)
@@ -1690,11 +1697,13 @@ class Handler(SimpleHTTPRequestHandler):
             else:
                 people.do(out, {"do": what, "id": bid})
             return self._json({**people.propose(out, m), "next": [i for i in people.waiting(out) if i != bid]})
-        if what == "look":
+        if what == "contact":                   # the address book
+            contacts.do(out, {**d, "do": str(d.get("how") or "")})
+        elif what == "look":
             srv.study.start(people.look_all, out)
         else:
             people.do(out, d)
-        return self._json({**people.about(out), "work": srv.study.state})
+        return self._json({**people.about(out), "book": contacts.about(out), "work": srv.study.state})
 
     def _logos_state(self) -> dict:
         srv = self.server

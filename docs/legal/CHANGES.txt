@@ -1,5 +1,24 @@
 # What changed
 
+## 2.15.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.15.0-parts1.zip`.
+
+**An address book that fills itself**
+- **From your mails.** The signature under a mail, a box “for information, contact”, the mails inside a forwarded mail, the address at the foot of a newsletter: name, post, service, institute, phone, fax, e-mail, address. The mails that are already on this computer are read; nothing is asked of your mailbox.
+- **From your files.** The head and the foot of a letter, who signed it, CVs, photos of a mail, letters with one page for each person, and the column “in charge” of a timetable: who teaches what.
+- **One entry for each person,** also when the name stands in Arabic in one place and in French in another. When two spellings only look alike, you are asked.
+- **Places** too: an institute with its short name, its numbers and the people who work there.
+- **Every number says where it was read,** and opens that mail or that page. What you correct or add stays, also when new mails come.
+- **When somebody changes post,** the new signature counts and the old one is shown as over.
+- **Ask Warqa:** “What is the number of …?”, “Who is the secretary general of …?”, “Who teaches …?”, “How can I reach …?”. No mind is needed.
+- **Correct this person** changes an entry, and **Take off the list** can be undone below the list.
+- **For my phone:** one file with all contacts, or with one person.
+- An open mail shows who wrote it, with post and number.
+
+**Repaired**
+- In a timetable with one class on each page, the class was missing on some pages.
+
 ## 2.14.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.14.0-parts1.zip`.

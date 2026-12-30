@@ -1073,6 +1073,7 @@ class Post:
         except Exception as e:
             print(f"The mail accounts could not be looked at: {type(e).__name__}", flush=True)
         self.wake.wait(12)
+        self.signatures()                       # also when no account can be reached today
         while not self.end.is_set():
             try:
                 self.round()
@@ -1125,8 +1126,16 @@ class Post:
         finally:
             self.busy, self.at = "", [0, 0, ""]
         self.take()
+        self.signatures()
         if not first:
             self.news(new)
+
+    def signatures(self):
+        from . import contacts
+        try:
+            contacts.from_mail(self.out, self.end.is_set)
+        except Exception as e:                  # the address book must never stop the mail
+            print(f"The signatures could not be read: {type(e).__name__}", flush=True)
 
     def take(self):
         """Files that come by themselves: safe kinds from people the reader writes to."""

@@ -1,7 +1,7 @@
 """Who did what: the names on the cover of a thesis, a report, an evaluation or a CV, each with its role, in French, English and Arabic.
 
 What is read here is only a proposal. Nothing is kept before the reader says yes, and two spellings become one person only after a yes.
-Only covers are read: a dedication or a page of thanks names a family, and that is nobody's business. Of a CV the name is kept, never a number, an address or a birth date.
+Only covers are read: a dedication or a page of thanks names a family, and that is nobody's business. Of a CV only the name is taken here; how to reach somebody is read by contacts.py.
 Everything stays on this computer, in people.json.
 """
 from __future__ import annotations

@@ -403,6 +403,35 @@
   }
  },
  {
+  "id": "address-book",
+  "app": "Papershelf",
+  "name": "Find somebody's number, address or post",
+  "since": "2.15",
+  "where": "Inside them, then People. Or ask Warqa",
+  "needs": "for the numbers in your mails: a connected mail account",
+  "see": "names-on-covers",
+  "chapter": "Days and mail",
+  "go": "people",
+  "ask": "contacts address book phone number telephone email fax who is director secretary post institute signature vcard | carnet adresses numero telephone contact fonction poste qui est le directeur signature | جهات الاتصال دفتر العناوين رقم هاتف بريد من هو المدير وظيفة توقيع",
+  "fr": "Ouvre « À l’intérieur », puis Personnes. Cherche un nom, une fonction ou un lieu. Ou demande à Warqa : « le numéro de … ? ». Corrige ce qui est faux avec « Corriger cette fiche ».",
+  "ar": "افتح «في داخلها» ثم الأشخاص، وابحث عن اسم أو وظيفة أو مكان. أو اسأل ورقة: «ما رقم …؟». صحّح الخطأ بزر «تصحيح هذه البطاقة».",
+  "parts": {
+   "What": "An address book that fills itself from the signatures of your mails and from your files: name, post, service, institute, phone, fax, e-mail and address.",
+   "When": "You need to call somebody, or want to know who holds a post, without looking for the mail where it stood.",
+   "Steps": [
+    "Connect your mail (**Mail**, **Accounts**). The signatures are read by themselves.",
+    "Open **Inside them**, then **People**. Type a name, a post, a place or a piece of a number.",
+    "Open a person. Beside each number stands the mail or the page where it was read.",
+    "**Correct this person** changes an entry. What you write stays, also when new mails come. **Take off the list** removes an entry, and you can put it back.",
+    "**For my phone** saves the contacts in one file. Open it on the phone to have them there.",
+    "Or ask Warqa: “What is the number of …?”, “Who is the director of …?”, “Who teaches …?”"
+   ],
+   "Example": "A mail ends with “Orlane Vastel, Head of studies, Belle Rive Institute, Tel: 70 111 222”. A minute later you ask “the number of the head of studies”, and Warqa answers.",
+   "Good to know": "Papershelf reads the mails of the last three months at first. **Read a whole year** on the page of people brings more names. Mails that look like a trap teach nothing here.",
+   "Limits": "A number on a photographed letter can be read wrongly, so look at the page before an important call. Handwriting and round stamps are not read yet."
+  }
+ },
+ {
   "id": "research",
   "app": "Papershelf",
   "name": "Find papers and check references",
@@ -461,7 +490,7 @@
   "since": "2.14",
   "where": "Inside them, then People. Or the page of a document whose cover names people",
   "needs": "nothing for PDFs with text. The eyes for photos of covers (Settings, Eyes for pictures)",
-  "see": "ask-warqa",
+  "see": "address-book",
   "chapter": "Research and code",
   "go": "people",
   "ask": "people names author supervisor jury reviewer examiner thesis report cv cover who wrote supervised | personnes noms auteur encadrant encadreur rapporteur jury these memoire couverture qui a encadre | أشخاص أسماء مؤلف مشرف لجنة مناقش أطروحة غلاف",
@@ -471,14 +500,14 @@
    "What": "The names on the cover of a thesis, a report, an evaluation or a CV are read with their role: author, supervisor, president, reviewer, examiner. You confirm them, and Papershelf remembers who did what.",
    "When": "You have many theses and reports, and want to know who supervised whom, or in which juries somebody sat.",
    "Steps": [
-    "Open **Inside them**, then **People**. The covers that wait for you stand at the top.",
+    "Open **Inside them**, then **People**. The covers that wait for you stand below the list.",
     "Open one. Its card **Who is on the cover** shows the names that were read.",
     "Correct a name, change a role, or untick a line. If a name was seen before in another spelling, say whether it is **the same** person.",
     "Press **Keep these names**, then **The next cover**.",
     "Ask Warqa: “Who supervised …?”, “Who was in the jury of …?”, “What did … supervise?”"
    ],
    "Example": "A cover says “Tiphaine Morlou”, another “Tiphaine Morlou Bergan”. Papershelf asks once whether they are one person, and then shows both theses on her page.",
-   "Good to know": "Only the cover is read, never a dedication or a page of thanks. Of a CV only the name is kept: no number, address or birth date. Everything stays on this computer, and **Forget this person** erases a name everywhere.",
+   "Good to know": "Only the cover is read, never a dedication or a page of thanks. Phone numbers, posts and addresses are in the same page: see **Find somebody's number, address or post**. Everything stays on this computer, and **Forget this person** erases a name everywhere.",
    "Limits": "A name that is badly printed can be read wrongly, so look before you keep it. Two different people with the very same name are taken for one."
   }
  },

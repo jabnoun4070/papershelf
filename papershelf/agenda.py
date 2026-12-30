@@ -194,7 +194,7 @@ def _calendar(meta: dict, passages: list, raw=None) -> dict | None:
                 seen.add(k)
                 out.append({"say": text, "from": d[0].isoformat(), "to": d[1].isoformat(), "time": t, "end": e, **{n: v for n, v in (("who", who), ("where", where), ("nature", nature), ("group", group), ("odd", odd)) if v}, "page": page})
     for t in tables:
-        rows, group = t["rows"], _group(by_page.get(t.get("page")) or (raw(t.get("page", 1)) if raw and by_page else []))
+        rows, group = t["rows"], _group(by_page.get(t.get("page")) or []) or _group(raw(t.get("page", 1)) if raw and by_page else [])
         first = _heads(rows[0])
         head = first or (heads.get(len(rows[0])) or {})
         if first:

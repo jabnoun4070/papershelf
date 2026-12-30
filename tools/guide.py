@@ -14,7 +14,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 CHAPTERS = ["Begin", "Find and read", "Files", "Make and change", "Days and mail", "Research and code", "Set up", "Draw", "Pictures", "Workshop", "The two together"]
-ORDER = "start-the-library ask-warqa find-anything find-and-describe-pictures put-a-folder-in-order quick-tasks rebuild-a-page check-beside-the-photo open-at-the-writing-desk write-and-correct write-a-letter make-an-exam draw-an-exam-figure mail-and-dates research run-code give-warqa-a-mind keep-it-safe draw-a-diagram diagram-from-words work-on-a-photo poster-and-slides make-a-stencil put-in-a-drawing take-a-figure-of-a-book open-a-photographed-page recipe-exam recipe-figure recipe-mirror".split()
+ORDER = "start-the-library ask-warqa find-anything find-and-describe-pictures put-a-folder-in-order quick-tasks rebuild-a-page check-beside-the-photo open-at-the-writing-desk write-and-correct write-a-letter make-an-exam draw-an-exam-figure mail-and-dates address-book research run-code give-warqa-a-mind keep-it-safe draw-a-diagram diagram-from-words work-on-a-photo poster-and-slides make-a-stencil put-in-a-drawing take-a-figure-of-a-book open-a-photographed-page recipe-exam recipe-figure recipe-mirror".split()
 INTRO = """<h2>Two programs that know each other</h2>
 <p><b>Papershelf</b> is a library for all your documents. It reads the folders you name, finds what stands in them, and helps to write, correct and print. Its helper is called <b>Warqa</b>.</p>
 <p><b>FlowCraft</b> is a drawing table: diagrams, exam figures, photos, posters and stencils.</p>
