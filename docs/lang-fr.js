@@ -4820,5 +4820,10 @@ Lang.add({
 "Find out whose number or address it is": "Savoir à qui est un numéro ou une adresse",
 "Ask Warqa: whose number is …? She says it, too, when it comes from a trap.": "Demande à Warqa : à qui est le numéro … ? Elle dit aussi quand il vient d’un piège.",
 "See how people are linked": "Voir ce qui relie les personnes",
-"Inside them, then People, then Relations. Every line names its reason.": "À l’intérieur, puis Personnes, puis Relations. Chaque trait dit sa raison."
+"Inside them, then People, then Relations. Every line names its reason.": "À l’intérieur, puis Personnes, puis Relations. Chaque trait dit sa raison.",
+"Students": "Étudiants",
+"From LinkedIn and other networks": "De LinkedIn et d’autres réseaux",
+"People who invited you or wrote through a network. Nothing of it goes into your book.": "Des personnes qui t’ont invité ou écrit par un réseau. Rien de cela n’entre dans ton carnet.",
+"One date is ready for your calendar. Open the file to add it.": "Une date est prête pour votre calendrier. Ouvrez le fichier pour l’ajouter.",
+"One detail became a blank such as [DATE] or [AMOUNT].": "Un détail est devenu un blanc comme [DATE] ou [AMOUNT]."
 });

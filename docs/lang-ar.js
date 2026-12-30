@@ -4820,5 +4820,10 @@ Lang.add({
 "Find out whose number or address it is": "معرفة صاحب رقم أو عنوان",
 "Ask Warqa: whose number is …? She says it, too, when it comes from a trap.": "اسأل ورقة: لمن الرقم …؟ وتقول لك أيضا إن كان من فخ.",
 "See how people are linked": "رؤية ما يربط بين الناس",
-"Inside them, then People, then Relations. Every line names its reason.": "في داخلها، ثم الأشخاص، ثم العلاقات. كل خط يذكر سببه."
+"Inside them, then People, then Relations. Every line names its reason.": "في داخلها، ثم الأشخاص، ثم العلاقات. كل خط يذكر سببه.",
+"Students": "الطلبة",
+"From LinkedIn and other networks": "من لينكدإن وشبكات أخرى",
+"People who invited you or wrote through a network. Nothing of it goes into your book.": "أشخاص دعوك أو راسلوك عبر شبكة. لا يدخل شيء من ذلك في دفترك.",
+"One date is ready for your calendar. Open the file to add it.": "تاريخ واحد جاهز لتقويمك. افتح الملف لإضافته.",
+"One detail became a blank such as [DATE] or [AMOUNT].": "صار تفصيل واحد فراغا مثل [DATE] أو [AMOUNT]."
 });

@@ -1,5 +1,37 @@
 # What changed
 
+## 2.17.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.17.0-parts1.zip`.
+
+This version was tested on a real shelf and a real mailbox, page by page. What went wrong there is repaired. Your mails and files are read once more in the background; nothing that you corrected is lost.
+
+**People**
+- **Networks stay out.** People who invite you through LinkedIn and other networks have a corner of their own, and do not fill your book. Newsletters teach a company, never a person.
+- **One address, one person,** however many ways the name is spelled in it. The best spelling is shown.
+- **An office is a place.** “Finance”, “Quality office” or a doctoral school that writes from its own address stands under Places, not among people.
+- **One institute, one line,** in English, French and Arabic. A plan of exams that names only the university goes to the institute of its teachers.
+- **Students have a group,** with their class. Codes of forms, half sentences, signs and long questions are no longer taken for posts, institutes or streets.
+- **Signatures that lost their line breaks** and signatures under a forwarded mail are read.
+- A plan of exams on wide pages is read like the others: who teaches what, in which class.
+- Your own card is known by your address, too.
+
+**Ask Warqa**
+- “Who am I?”, “Who are my students?”, “Who invited me on LinkedIn?”
+- The same clash is told once.
+
+**Titles**
+- A blank of a template (“Insert here the title of your paper”), a lone “Abstract”, or the title that a template left in the properties is no longer the title of a book. A thesis takes its title and its author from its cover.
+- Exams with the same heading are told apart: “Examen du premier semestre : Programmation C++ (MP1), proposition 2”.
+- A CV is filed with your papers and carries the name of its owner.
+- Books that you already have get their new title without being read again.
+- Badly read handwriting is not shown as an excerpt or a title any more.
+
+**Tools**
+- **Calendar:** the dates of your own calendar and of exam plans, with their hours, are in the file for your phone.
+- Words that two books share are written as in the books.
+- The lines of a cover are no longer listed as chapters of a thesis.
+
 ## 2.16.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.16.0-parts1.zip`.

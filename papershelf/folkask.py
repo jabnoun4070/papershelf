@@ -46,6 +46,7 @@ WHAT = [        # the questions that are not simply “who” or “which number
     ("quiet", r"\b(?:who|whom)\b.*\b(?:not |n t )?(?:heard? (?:of|from)|lost touch|lost contact|out of touch)\b.*|\b(?:de )?qui\b.*\b(?:pas|plus|aucune?)\b.*\bnouvelles\b|\bperdu (?:de vue|contact)\b|من لم اسمع"),
     ("nophone", rf"\b(?:who|which|whose|people|contacts?|qui|quels?|personnes?)\b.*\b(?:no|without|missing|not have|n a pas|n ont pas|sans|manque)\b.*\b(?:phones?|numbers?|numeros?|telephones?)\b|من ليس (?:له|لديه|عنده) رقم"),
     ("fresh", r"\b(?:who|which|what|show|list|any|qui|quels?|quelles?)\b.*\bnew (?:people|contacts?|names?|faces?)\b|^new (?:people|contacts?)\b|\bnouveaux? (?:contacts?|noms?|gens)\b|\bnouvelles personnes\b|(?:اشخاص|اسماء) (?:جدد|جديده)"),
+    ("net", r"\b(?:linkedin|facebook|invit\w+|network|reseau)\b.*\b(?:linkedin|facebook|invit\w+)\b|\bwho\b.*\blinkedin\b|\bqui\b.*\blinkedin\b"),
     ("count", r"\bhow many (?:people|persons|contacts|names|phone numbers|colleagues|teachers|places)\b.*|\bcombien (?:de |d )(?:personnes|contacts|gens|noms|collegues|numeros|enseignants)\b.*|كم (?:شخصا|شخص|جهه|زميل|رقم)"),
     ("news", rf"^(?:so |and |et |alors )?(?:has |have |did |is |are |est ce que |hat )?(?:what|who|whose|which|any\w*|something|somebody|someone|qui|quoi|qu est ce qui|quels?|quelles?|quelqu un|du|ما|ماذا|من|هل)\b.*(?:\b(?:chang\w*|new|news|moved?|left|leaves?|promoted|appointed|nouveau(?:x|te)?|nouvelles?|neuf|quitte\w*|parti\w*|nommee?s?|muta?te?e?s?)\b|تغير|جديد|غادر|انتقل|عين)"),
 ]
@@ -61,6 +62,7 @@ LIST = re.compile(r"^(?:please )?(?:list|name|show(?: me)?|give me|which|liste|q
 FILL |= set("""join get hold should must shall need want speak talk ask dois doit faut parler demander adresser list name all every everybody everyone show know knows knew known among else other others same together colleague colleagues before previous previously former formerly old earlier predecessor used ex was were been now today currently still
  since long become became last time ever tell more everything something about liste tous toutes tout toute connais connait autre autres meme ensemble collegue collegues avant ancien ancienne anciens precedent precedente etait etaient maintenant actuel actuelle actuellement depuis quand
  parle sais tell current present montre nom noms names comment used working travaillent sont يعمل يعملون كان سابق السابق قبل الان من هم زملاء""".split())
+GROUP = [("student", {"etudiant", "etudiante", "student", "eleve", "طالب", "طلبة", "طلاب", "طلبه"}), ("doc", {"doctorant", "doctorante", "phd", "student", "doctoral"}), ("tech", {"ingenieur", "technicien", "technician"}), ("press", {"editeur", "redacteur"}), ("health", {"medecin", "doctor"}), ("law", {"avocat", "lawyer"})]
 THING = {"professeur", "responsable", "module", "exam", "examen", "cour", "course"}
 
 
@@ -125,6 +127,8 @@ def asked(out, text: str, flat: str) -> dict | None:
     if got := _whose(d, text, bare):
         return got
     cards, words = [c for c in d["cards"] if c["ring"] != "loose"], set(re.findall(r"[\w\u0620-\u064a]+", bare))
+    if re.fullmatch(r"(?:who am i|qui suis je|c est qui moi|من انا)", bare) and (own := [c for c in cards if c.get("me")]):
+        return {"field": "", "cards": own[:1], "way": "name", "out": out}
     names, want = _named(cards, bare), _terms(bare)
     me = next((c for c in cards if c.get("me")), None)
     one = _sure([g for g in names if g[0] > 1 or len(g[1]) == 1], 2)
@@ -187,6 +191,8 @@ def asked(out, text: str, flat: str) -> dict | None:
     if not field and not who and rank(" ".join(left))[0] == "other":      # “show me the thesis” asks for a file
         return None
     inside = {i for x in places for i in [*x.get("who", []), *(x.get("was", []) if past else [])]}
+    if left and (g := next((g for g, r in GROUP if left <= r), "")) and (l := [c for c in cards if (not places or c["id"] in inside) and any(q["g"] == g for q in _now(c.get("posts")))]):
+        return {"field": field, "cards": l[:12], "does": {}, "way": "post", "out": out, "many": len(l)}      # all students, all teachers
     got, gone = [], []
     for c in cards:
         if places and c["id"] not in inside:
@@ -387,6 +393,9 @@ def _words(q: dict, T) -> tuple[list[str], list, str]:
     if way == "nophone":
         l = sorted((c for c in near if not _now(c.get("phones")) and (_now(c.get("mails")) or c.get("n", 0) > 1)), key=lambda c: -c.get("n", 0))
         return ([T(f"I have no phone number of {len(l)} people. Those you meet most: ", f"Je n’ai pas le numéro de {len(l)} personnes. Celles qui reviennent le plus : ", f"لا رقم هاتف عندي لـ {len(l)}. أكثرهم ظهورا: ") + ", ".join(c["name"] for c in l[:12]) + "."], [], "people/all") if l else none("I have a phone number of everybody who writes to you.", "J’ai le numéro de tous ceux qui t’écrivent.", "عندي رقم كل من يكتب لك.")
+    if way == "net":
+        l = [x for x in d["aside"] if x["kind"] == "net"]
+        return ([T(f"{len(l)} people wrote or invited you through a network. The last ones: ", f"{len(l)} personnes t’ont écrit ou invité par un réseau. Les dernières : ", f"راسلك أو دعاك عبر الشبكات {len(l)}. آخرهم: "), *[x["name"] + (f": {x['post']}" if x.get("post") else "") for x in l[:10]]], [], "people/apart") if l else none("Nobody invited you through a network.", "Personne ne t’a invité par un réseau.", "لم يدعك أحد عبر الشبكات.")
     if way == "fresh":
         l = sorted((c for c in near if c.get("first", 0) > d["at"] - 45 * DAY and c.get("mails")), key=lambda c: -c["first"])
         return ([f"{c['name']}{': ' + job(_now(c.get('posts'))[0]) if _now(c.get('posts')) else ''}. {_day(c['first'], T)}." for c in l[:10]], l[:6], "people/time") if l else none("Nobody new wrote in the last weeks.", "Personne de nouveau n’a écrit ces dernières semaines.", "لم يكتب أحد جديد في الأسابيع الأخيرة.")
@@ -441,7 +450,9 @@ def answer(q: dict, T):
                     l.append(e + ", ".join(x["v"] for x in _now(c[k])[:3]) + ".")
         else:
             l = [line(c, T, q["field"] if q["field"] != "all" else "", q.get("does", {}).get(c["id"], ()), q.get("posts", {}).get(c["id"])) for c in q["cards"]]
-        src = [s for c in q["cards"] for s in c.get("src", [])[:1 if len(q["cards"]) > 2 else 2]]
+        src = [s for c in q["cards"] for s in c.get("src", [])[:1 if len(q["cards"]) > 2 else 2]] if len(q["cards"]) < 5 else []
+        if q.get("many", 0) > len(q["cards"]):
+            l.append(T(f"and {q['many'] - len(q['cards'])} more.", f"et {q['many'] - len(q['cards'])} autres.", f"و{q['many'] - len(q['cards'])} آخرون."))
     else:
         l, show, go = _words(q, T)
         src = [s for c in show[:1] for s in c.get("src", [])[:1]] if q["way"] in ("past", "chair", "heard", "whose") else []

@@ -548,11 +548,15 @@ def chapter(room, m, s):
 
 def shared(room, ms) -> list:
     out, bags = [], [Counter(stem(w) for w in words(room.text(m["id"])[:60_000]) if w not in STOP and len(w) > 4 and not w.isdigit()) for m in ms]
-    names = [set(b) for b in bags]
+    names, whole = [set(b) for b in bags], {}
+    for m in ms:                                # the words as they are written, not their stems: après, and not apre
+        for w in re.findall(r"[^\W\d_]{4,}", room.text(m["id"])[:60_000].lower()):
+            for f in words(w)[:1]:
+                whole.setdefault(stem(f), Counter())[w] += 1
     common = set.intersection(*names) if names else set()
     top = sorted(common, key=lambda w: -min(b[w] / (sum(b.values()) + 1) for b in bags))[:10]
     if top:
-        out.append("Words they all use often: " + ", ".join(top) + ".")
+        out.append("Words they all use often: " + ", ".join(whole[w].most_common(1)[0][0] if w in whole else w for w in top) + ".")
     for key, say in (("subject", "Same subject: {}."), ("project", "Same project: {}.")):
         v = {m.get(key) for m in ms}
         if len(v) == 1 and (x := v.pop()):
@@ -1248,25 +1252,16 @@ def calendar(room: Room, d) -> dict:
             for x in room.facts(m["id"]).get("dates", []):
                 if x[0] >= today_:
                     rows.append((x[0], m["title"], x[4], m["file"]))
-    if not rows:
+    from . import agenda
+    mine = [e for e in agenda.load(room.out)["events"] if e["to"] >= today_]      # what stands in the calendar of the library, with its hours
+    if not rows and not mine:
         raise ValueError("No date in the future was found in your files.")
-    esc = lambda t: re.sub(r"([,;\\])", r"\\\1", t).replace("\n", " ")
-    out = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Papershelf//EN"]
-    for k, (day, t, w, f) in enumerate(sorted(rows)[:400]):
-        out += ["BEGIN:VEVENT", f"UID:{day}-{k}-{abs(hash((t, day))) % 10 ** 8}@papershelf", f"DTSTAMP:{datetime.now():%Y%m%dT%H%M%S}", f"DTSTART;VALUE=DATE:{day.replace('-', '')}", f"SUMMARY:{esc(t[:90])}", f"DESCRIPTION:{esc(w)} ({esc(f)})", "END:VEVENT"]
+    seen = {e["from"] for e in mine}
+    new = [{"id": f"{day}-{k}-{abs(hash((t, day))) % 10 ** 8}", "say": t[:90], "from": day, "to": day, "who": " ".join(f"{w}: {f}".split())[:200]} for k, (day, t, w, f) in enumerate(sorted(rows)[:400]) if day not in seen]
     p = room.take("Dates from my files.ics")
-    lines = []
-    for l in out + ["END:VCALENDAR"]:           # the format allows 75 bytes a line
-        b = l.encode()
-        while len(b) > 73:
-            k = 73
-            while b[k] & 0xC0 == 0x80:
-                k -= 1
-            lines.append(b[:k])
-            b = b" " + b[k:]
-        lines.append(b)
-    p.write_bytes(b"\r\n".join(lines) + b"\r\n")
-    return room.away(p, f"{len(rows)} dates are ready for your calendar. Open the file to add them.")
+    p.write_bytes(agenda.ics(mine + new))
+    n = len(mine) + len(new)
+    return room.away(p, f"{n} dates are ready for your calendar. Open the file to add them." if n > 1 else "One date is ready for your calendar. Open the file to add it.")
 
 
 # ---------- taking things out ----------
@@ -1498,7 +1493,7 @@ def template(room: Room, d) -> dict:
     if not n:
         p.unlink()
         raise ValueError("No date, amount, email or author name was found to blank out.")
-    return room.away(p, f"{n} details became blanks such as [DATE] and [AMOUNT].")
+    return room.away(p, f"{n} details became blanks such as [DATE] and [AMOUNT]." if n != 1 else "One detail became a blank such as [DATE] or [AMOUNT].")
 
 
 def _dates(t):

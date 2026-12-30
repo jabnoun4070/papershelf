@@ -14,7 +14,7 @@ from pathlib import Path
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, ocr, plugins, power, pulse, refs, together, topics
+from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, naming, ocr, plugins, power, pulse, refs, together, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -216,6 +216,7 @@ def process(args) -> dict:
             meta["sign"] = _look(path)
         if kind.family in ("pdf", "picture"):
             _name(meta, data, name, bool(scanned))
+        meta.update(naming.right(meta, data["passages"], name, src), right=naming.RIGHT)
         if (work / "readable.pdf").exists():
             (work / "source.pdf").unlink(missing_ok=True)
         words = " ".join(x[4] for t in data["passages"] for x in t["l"])
@@ -564,6 +565,25 @@ def index(source, out, entries, copies, bad, settings, online, log=print, final=
         return _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total)
 
 
+def _titled(db, out, entries, source, docs) -> dict:
+    """Books read before the rules for titles were better: one more look, without reading them again."""
+    late = [i for i, d in docs.items() if i in entries and d[1].get("right", 0) < naming.RIGHT]
+    for pid in late:
+        f = out / "papers" / pid
+        data = read_json(f / "meta.json", None)
+        if not data:
+            continue
+        m = data["meta"]
+        try:
+            m.update(naming.right(m, read_json(f / "text.json", []), Path(entries[pid]).name, next((p for p in (f / "readable.pdf", f / "source.pdf", source / entries[pid]) if p.suffix.lower() == ".pdf" and p.is_file()), None)))
+        except Exception:                       # a title is never worth a broken library
+            pass
+        m["right"] = naming.RIGHT
+        write_json(f / "meta.json", data, True)
+        db.put(pid, _stamp(f), data)
+    return db.docs() if late else docs
+
+
 def _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total) -> dict:
     spells = read_json(out / "spells.json", {})
     have = db.stamps()
@@ -578,7 +598,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
     db.drop([i for i in have if i not in entries or not (out / "papers" / i / "meta.json").exists()])
     papers, stamps = [], {}
     problems = [{"file": entries[k], "message": v} for k, v in bad.items() if k in entries]
-    docs = db.docs()
+    docs = _titled(db, out, entries, source, db.docs())
     from . import fixes
     mine, said = fixes.load(out), fixes.spoken(out)
     for pid, rel in entries.items():

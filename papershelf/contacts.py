@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .people import AR, NOT, SMALL, _flat, _key, alike, person
 
-READ = 2                                        # raise it to have everything read again
+READ = 3                                        # raise it to have everything read again
 
 # ---------- the words ----------
 _AR = r"[\u0620-\u064a]"
@@ -21,21 +21,21 @@ POST = re.compile(r"\b(?:vice[ -]?)?(?:president|presidente|chancellor|rector|re
                   r"|\badministrat(?:eur|rice|or)\b|\btechnicien(?:ne)?\b|\b(?:software |web )?developer\b|\bdeveloppeu(?:r|se)\b|\bconsultante?\b|\b(?:co-?)?found(?:er|ing)\b|\bcommercial\b|\bdocteur en\b|\bphysician\b|\bmedecin\b|\bpharmacien(?:ne)?\b|\barchitecte?\b|\bofficer\b|\bscientist\b|\bleade?r?\b(?! to\b)|\bpartner\b|\banalyste?\b|\bspecialiste?\b|\bassistante? (?:de|to|a la|du|of)\b|\bassistante?$|\brepresentative\b|\brepresentante?\b|\bstagiaire\b|\bintern\b|\bdesigner\b|\binfirmi(?:er|ere)\b|\bnurse\b|\blibrarian\b|\bbibliothecaire\b|\bjournaliste?\b|\btranslator\b|\btraduct(?:eur|rice)\b|\bacheteu(?:r|se)\b|\bbuyer\b|\bdeleguee?\b|\binspect(?:eur|rice|or)\b|\battachee?\b|\bnotaire\b|\bhuissier\b|\bformat(?:eur|rice)\b|\btrainer\b|\bproviseure?\b|\bheadmaster\b|\badvisor\b|\badviser\b|\bvp\b|\bexecutive\b|\bsupervis(?:or|eur)\b|\bstrategist\b|\bauditor\b|\bauditeur\b|\b(?:econom|statistic|biolog|physic|chem|psycholog)ist\b|\bsurgeon\b|\bchirurgien(?:ne)?\b|\bdentiste?\b|\bpsychologue\b|\bveterinaire\b|\badjointe?\b|\bchefs?\b|\bcurator\b|\btreasurer\b|\breader in\b|\btresori(?:er|ere)\b"
                   rf"|(?<!{_AR})(?:ال)?(?:(?:كاتب|كاتبه) (?:ال)?عام[هة]?|كاتبه|مدير[هة]?(?: (?:ال)?عام[هة]?)?|(?:نايب|نايبه) (?:ال)?رييس[هة]?|رييس[هة]?|عميد[هة]?|منسق[هة]?|استاذ[هة]?|مهندس[هة]?|مسوول[هة]?|مستشار[هة]?|سكرتير[هة]?|باحث[هة]?)(?!{_AR})")
 GRADE = re.compile(r"professe?ur|professor|maitre|assistante? (?:prof|contr|tech)|lecturer|enseignant|teacher|doctora|phd|docteur en|استاذ|باحث")      # a grade, beside which a post may stand
-UNIT = re.compile(r"\b(?:service|departe?ment|division|direction|bureau|office(?! (?:national|municipal|regional|central|for|of the))|unite|unit|cellule|laboratoire|laboratory|lab|research group|equipe|team|ecole doctorale|doctoral school|secretariat|bibliotheque|library|decanat)\b"
+UNIT = re.compile(r"\b(?:service|departe?ment|division|direction|bureau|office(?! (?:national|municipal|regional|central|for|of the))|unite|unit|dept?|cellule|laboratoire|laboratory|lab|research group|equipe|team|ecole doctorale|doctoral school|secretariat|bibliotheque|library|decanat)\b"
                   rf"|(?<!{_AR})(?:ال)?(?:مصلحه|قسم|اداره|مكتب|مخبر|وحده|مدرسه الدكتوراه|كتابه)(?!{_AR})")
 ORG = re.compile(r"\b(?:institut(?:es?|s|ions?)?|universit(?:e|es|y|ies|at|a)|univ|facult(?:e|es|y|ies)|ecole|school|college|academy|academie|minist(?:ere|ry)|societe|company|entreprise|hopital|hospital|clinique|clinic|chu|banque|bank|fondation|foundation|association|agence|agency|centre|center|polytechni\w+|lycee|commissariat|municipalite|cabinet|groupe|group|press|publishing|labs|laboratories|technolog(?:y|ies)|systems|robotics|museum|musee|mairie|council|trust|pharmac(?:y|ie)|theatre|travel|syndicat|federation|cooperative|tribunal|rectorat|prefecture|observato(?:ry|ire)|software|industries|studios?|ventures|partners|consulting|solutions|holdings?|conference|office (?:national|municipal|regional|central)|chambre (?:de|d|des)|chamber of)\b"
                  r"|\b(?:sarl|suarl|s\.a\.?|sas|ltd|limited|llc|gmbh|kgaa|inc|corp|plc|b\.v|spa|srl|ag & co)\b\.?"
                  rf"|(?<!{_AR})(?:ال)?(?:معهد|جامعه|كليه|وزاره|مدرسه|شركه|مستشفي|بنك|مركز|جمعيه|بلديه|مندوبيه)(?!{_AR})")
-LEGAL = re.compile(r"\b(?:sarl|suarl|sas|ltd|limited|llc|gmbh|kgaa|inc|corp|plc|b\.v|srl|ag)\b\.?")
+LEGAL = re.compile(r"\b(?:sarl|suarl|sas|ltd|limited|llc|gmbh|kgaa|inc|corp|plc|b\.v|srl|ag|pbc|suarl|sprl|bv|oy|ab|spa|co\. ltd)\b\.?")
 STREET = re.compile(r"\b(?:avenue|av\.?|rue|route|boulevard|bd|street|st\.|road|rd\.?|\w*strasse|\w*straße|str\.|\w*platz|plaza|place|b ?\.? ?p ?\.? ?\d+|bp|p\.? ?o\.? ?box|cedex|zone industrielle|immeuble|campus|cite)\b(?=.*\d)|(?:شارع|نهج|ص ?\. ?ب|طريق)(?=.*\d)")
 CLOSE = re.compile(r"^\W*(?:-- ?$|cordialement|bien (?:cordialement|a vous)|(?:tres )?cordialement|crd(?:l?t)?\b|sinceres? salutations|salutations|respectueusement|amicalement|merci|(?:(?:very |with )?(?:best|kind|warm)(?:est)?(?: personal)?|with) regards|all the best|many thanks|bonne (?:journee|soiree|reception|continuation)|au plaisir|regards|sincerely|yours|thanks|thank you|cheers|best,?$|mit freundlichen|veuillez agreer|مع (?:فايق )?(?:التقدير|الشكر|التحيه|خالص)|وتفضلوا|تحياتي|والسلام|شكرا)")
 CALL = re.compile(r"pour (?:toute|plus d.?) ?(?:information|renseignement|question)|(?:please )?contact(?:er|ez)?\b|for (?:any |more |further )?(?:information|questions?|enquir)|للاستفسار|للاتصال|لمزيد")
-SAID = set("best kind warm regards dear hello bonjour bonsoir cher chere salut hi forwarded message original reply forward unsubscribe privacy policy support portal update preferences important dates click here read more thank thanks cordialement merci objet object subject sujet sent envoye date copyright rights reserved view browser web version download app store google play new today tomorrow monday tuesday wednesday thursday friday saturday sunday lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre january february march april june july august september october november december terms conditions help center newsletter follow facebook linkedin instagram twitter youtube tunisie tunisia france germany monastir tunis sousse sfax paris london berlin challenge session examen calendrier module year annee call papers paper special issue open access journal volume machine learning deep data artificial intelligence workshop congress symposium proceedings track keynote confirmation order account security".split())
+SAID = set("best kind warm regards dear hello bonjour bonsoir cher chere salut hi forwarded message original reply forward unsubscribe privacy policy support portal update preferences important dates click here read more thank thanks cordialement merci objet object subject sujet sent envoye date copyright rights reserved view browser web version download app store google play new today tomorrow monday tuesday wednesday thursday friday saturday sunday lundi mardi mercredi jeudi vendredi samedi dimanche janvier fevrier mars avril mai juin juillet aout septembre octobre novembre decembre january february march april june july august september october november december terms conditions help center newsletter follow facebook linkedin instagram twitter youtube tunisie tunisia france germany monastir tunis sousse sfax paris london berlin challenge session examen calendrier module year annee call papers paper special issue open access journal volume machine learning deep data artificial intelligence workshop congress symposium proceedings track keynote confirmation order account security programmation algorithmique algorithme analyse algebre architecture logiciel logiciels reseau reseaux base bases donnees java python sql uml php html javascript css natural language processing understanding recognition vision computer science sciences theorie mathematiques physique probabilites statistiques receipt invoice facture".split())
 SAID_AR = set("تفضلوا بقبول فايق عبارات التقدير الاحترام خلوا السيدات الساده السيد السيده روساء عمداء مديرو مديري الجامعات الموضوع المرجع المصاحيب تحيه طيبه وبعد شكرا الشكر الجزيل اللازم الاجراء بلاغ اعلام دعوه الدعوه ورشه برنامج البرنامج دوره الدوره مشروع النظام الاساسي الخاص السنه يوم الاثنين الثلاثاء الاربعاء الخميس الجمعه السبت الاحد جانفي فيفري مارس افريل ماي جوان جويليه اوت سبتمبر اكتوبر نوفمبر ديسمبر المنستير تونس الهاتف الفاكس العنوان البريد الموقع".split())
-ROBOT = re.compile(r"^(?:no.?reply|ne.?pas.?repondre|do.?not.?reply|noreply|mailer|bounce|notification|notify|news|newsletter|info.?mail|alert|auto|system|marketing|updates?)\b|no.?reply|donotreply", re.I)
+ROBOT = re.compile(r"^(?:no.?reply|ne.?pas.?repondre|do.?not.?reply|noreply|mailer|bounce|notification|notify|news|newsletter|info.?mail|alert|auto|system|marketing|updates?|invitations?|recommendations?|invoices?|billing|receipts?|statements?|orders?|payments?|membership|digest|report|daily|weekly|store)\b|\breports?@|no.?reply|donotreply", re.I)
 SHARED = re.compile(r"^(?:info|contact|secretariat|admin|office|support|service|scolarite|bureau|direction|rh|hr|help|sales|commercial|accueil|webmaster|editor\w*|conference|chairs?|program|submission|registration|\w*secretariat|um|enquir\w+)\b", re.I)
 FREE = re.compile(r"^(?:gmail|googlemail|yahoo|ymail|hotmail|outlook|live|msn|icloud|me|mac|aol|gmx|web|proton|protonmail|orange|wanadoo|free|sfr|laposte|topnet|planet|gnet|yandex|mail)\.", re.I)
-NOISE = set("de du des la le les l d et en a au aux of the and for in at to sur pour".split())
+NOISE = set("de du des la le les l d et en a au aux of the and for in on at to sur pour".split())
 
 # ---------- numbers and addresses ----------
 _LABEL = r"(?:t[ée]l[ée]?(?:phone)?s?|phone|mobile|mob|gsm|portable|port|cell(?:ulaire|ular)?|whats ?app|fax|t[ée]l[ée]copie|standard|direct|num[ée]ro|appel|call|service client|customer service|accueil|r[ée]ception|hotline|infos?|livraison|urgences?|r[ée]servations?|support|هاتف|الهاتف|جوال|الجوال|المحمول|فاكس|الفاكس|واتساب|نقال)"
@@ -61,6 +61,8 @@ def number(raw: str) -> str:
         return f"+216 {d[3:5]} {d[5:8]} {d[8:]}"
     if len(d) == 8:
         return f"{d[:2]} {d[2:5]} {d[5:]}"
+    if d.startswith("330") and len(d) == 12:       # +33 (0)7 …: the nought in brackets is not dialled
+        d = "33" + d[3:]
     if d.startswith("33") and len(d) == 11:
         return "+33 " + d[2] + " " + " ".join(d[i:i + 2] for i in range(3, 11, 2))
     if len(d) == 10 and d[0] == "0":
@@ -109,6 +111,7 @@ def phones(line: str) -> tuple[list, list]:
 # ---------- one line ----------
 def tidy(t: str) -> str:
     t = re.sub(r"[\u200e\u200f\ufeff\u202a-\u202e]", "", t)
+    t = re.sub(r"\*{2,}|\*(?=[^\W\d_]{2})|(?<=[^\W\d_]{2})\*", " ", t)
     return " ".join(re.sub(r"[*_]+(?=\s|$)|(?<=\s)[*_]+|^[*_>|•·\s]+|[*_|•·\s]+$", " ", t).split())
 
 
@@ -124,6 +127,7 @@ def named(t: str) -> tuple[str, str] | None:
             return person(f"{b} {a}")
         return None
     if AR.search(t):
+        t = re.sub(r"(?<=[\u0620-\u0652])[“”\"'’‘«»`]+(?=[\u0620-\u0652])", "", t)      # what a scan puts inside a word
         t = re.sub(r"^\W*(?:إلى|الى|حضرة)\s*:?\s*(?=ال(?:سيد|[أا]ستاذ|دكتور|آنسة))", "", t)
         got = None if ":" in t else person(t)
         words = (got[0] if got else "").split()
@@ -148,17 +152,26 @@ def several(t: str) -> list:
 
 
 def acronym(name: str) -> str:
-    return "".join(w[0] for w in re.findall(r"[a-z]+", _flat(name).replace("'", " ")) if w not in NOISE).upper()
+    return "".join(w[0] for w in re.findall(r"\b[a-z]+", _flat(name).replace("'", " ")) if w not in NOISE).upper()
 
 
 WEAK = set("systems software labs laboratories robotics travel services solutions partners studio studios ventures consulting holding holdings industries technologies technology trust council conference press publishing group groupe cabinet".split())      # these name a house only with a capital
 TAIL = re.compile(r"(?:[a-z&/-]+ ){0,4}(?:secretary|assistant|consultant|accountant|attendant|advis[eo]r|fellow|nurse|officer|curator|keeper|librarian|clerk|intern|trainee|student|candidate|coordinator|technician|designer|developer|engineer|specialist|analyst|manager|director|editor|producer|organi[sz]er|lecturer|tutor|scientist|surgeon|counsel|supervisor|programmer|architect|planner|inspector|translator|registrar|receptionist)")      # an English post ends with what somebody is
+STUDY = re.compile(r"\b(?:ing|cpi|mp|mr|lp|lt|licence|master|mastere|bts|dut)[ -]?[1-5](?!\d)|\b(?:td|tp|groupe?)[ -]?\d\b|\b[1-5](?:ere|eme|e|er) annee\b|\betudiante? en\b")
+JUNK = re.compile(r"©|\ball rights reserved\b|^(?:consulte[rz]?|clique[rz]?|voir|view|click|see|decouvr\w+|telecharge\w+|register|join|submit|inscri\w+|download|open|read|lire|aceptar|accepter|accept|cc|objet|subject|fwd|re|tr|ref) |\bview in (?:your )?browser\b|\b(?:your|my|votre|vos|notre|nos|our|ton|mon|tu|su) (?:supervision|direction|encadrement|respuesta|response|reponse|account|compte)\b|\bunder (?:the|your|my) supervision\b|https?:|www\.|\blogo\b|<|\bdue\b.*\d{4}|\bplease\b|\btaking place\b")
+JUNK2 = re.compile(r"^\W*[\U0001F300-\U0001FAFF\u2600-\u27BF]|^\d+\)|(.)\1{4}")
+CODE = re.compile(r"(?:[A-Z]{2,6}-){1,3}[A-Z\d-]*\d+[A-Z\d-]*|[A-Z\d]+\d{2,}[A-Z\d]*")      # PMQ-CA-01-02: the code of a form
 VIA = re.compile(r"^\W*(?:ع ?/ ?ط|s ?/ ?c\b|sous couvert)")
 
 
 def _cut(line: str) -> dict:
     """The post, the service and the house that a line names: “Secrétaire général à l’institut …”."""
-    t = tidy(line).strip(" ,;.-–—")
+    t = re.sub(r"\((?:s|es|e)\)", "s", tidy(line)).strip(" ,;.-–—")
+    t = re.sub(r"^en tant que |^en (?:sa |ma )?qualité de |^as (?:the |a |an )?(?=[A-Z])", "", t, flags=re.I)
+    if JUNK.search(_flat(t)) or JUNK2.search(t):
+        return {}
+    if len(t.split()) < 9 and STUDY.search(_flat(t)) and not POST.search(_flat(t)):      # ING3 INFO TD2: a student says the class
+        return {"post": t}
     f, out = _flat(t), {}
     if len(f) != len(t):
         f = "".join(_flat(c) or c for c in t)
@@ -229,7 +242,7 @@ def kind(line: str) -> dict:
     t = tidy(line)
     if not t or len(t) > 190:
         return {}
-    if named(t):
+    if named(t) or re.match(r"en tant que |en (?:sa|ma) qualite de ", _flat(t)):      # the beginning of a sentence: “En tant que directrice du centre, j’ai le plaisir …”
         return {}
     f, out = _flat(t), {}
     tel, fax = phones(t)
@@ -237,7 +250,7 @@ def kind(line: str) -> dict:
     for k, v in (("phones", tel), ("fax", fax), ("mails", mails), ("web", web)):
         if v:
             out[k] = v
-    if STREET.search(f):
+    if STREET.search(f) and not re.search(r"https?:|<", t) and (len(f.split()) < 10 or re.search(r"\b\d{4,6}\b|\b\d{1,4}(?: ?bis)?,? (?:rue|avenue|av|bd|boulevard|route|street|road)\b", f)) and not EMAIL.fullmatch(t.split(" ")[0]) and not re.match(r"^\W*\d{1,2}[.)] +[A-Z]", t):
         t = re.split("\ufffd", t)[0]
         t = re.sub(r"\s*[\u0600-\u06ff].*$", "", t) if re.match(r"[A-Za-z]", t) else t
         if AR.search(t) and re.search(r"[^\W\d_]\d|\d[^\W\d_]|[©%{}]", t):
@@ -245,9 +258,9 @@ def kind(line: str) -> dict:
         out["street"] = re.sub(r"^\W*(?:adresse|address|العنوان)\s*[:：]\s*", "", t, flags=re.I).strip(" .-–:")
         if (m := LABEL.search(out["street"])) and m.start() > 8:
             out["street"] = out["street"][:m.start()].strip(" .,-–:|")
-        if (o := ORG.search(f)) and "," in t and o.start() < 60:      # Green Leaf Verlag GmbH, Lindenplatz 3, 14197 Berlin
-            a, b = t.split(",", 1)
-            if ORG.search(_flat(a)) and not STREET.search(_flat(a) + " 1"):
+        if (o := ORG.search(f) or UNIT.search(f)) and re.search("[,،]", t) and o.start() < 60:      # Green Leaf Verlag GmbH, Lindenplatz 3, 14197 Berlin
+            a, b = re.split("[,،]", t, maxsplit=1)
+            if (ORG.search(_flat(a)) or UNIT.search(_flat(a))) and not STREET.search(_flat(a) + " 1"):
                 out["org"], out["street"] = a.strip(), b.strip(" .")
         return out
     words = f.split()
@@ -308,7 +321,7 @@ def heads(v: str) -> list[tuple[str, str]]:
 
 def cuts(text: str, who=("", "")) -> list[dict]:
     """The mails inside a mail: [{who: (name, address), lines, to}]. The newest comes first."""
-    lines = [re.sub(r"^(?:\s*>)+\s?", "", x) for x in text.replace("\r", "").split("\n")]
+    lines = [y for x in text.replace("\r", "").split("\n") for y in unglued(re.sub(r"^(?:\s*>)+\s?", "", x)).split("\n")]
     out = [{"who": who, "lines": [], "to": []}]
     n = 0
     while n < len(lines):
@@ -335,7 +348,27 @@ def cuts(text: str, who=("", "")) -> list[dict]:
             continue
         out[-1]["lines"].append(lines[n])
         n += 1
+    for s in out[1:]:                           # Gmail puts the signature of who forwards below the mail that is forwarded
+        for j in [j for j, x in enumerate(s["lines"]) if x.strip() in ("--", "—")]:
+            head = next((x for x in s["lines"][j + 1:j + 4] if x.strip()), "")
+            w = named(head) or named(re.split(r"[,|–-]", tidy(head))[0])
+            if w and named(who[0]) and alike(w[0], named(who[0])[0]) and not alike(w[0], (named(s["who"][0]) or ("",))[0] or "-"):
+                out[0]["lines"] += ["", *s["lines"][j:]]
+                s["lines"] = s["lines"][:j]
+                break
     return out
+
+
+GLUED = re.compile(r"(?<=[a-zà-ÿ])(?=(?:T[ée]l|Fax|Mob(?:ile)?|GSM|Portable|E-?mail|Phone)\s?[.:])")
+
+
+def unglued(line: str) -> str:
+    """Some mail programs lose the line breaks of a signature: “Orlane VastelSecrétaire générale à l’institutd’optiqueTél: 70111222”."""
+    joints = len(re.findall(r"[a-zà-ÿ]{2}[A-ZÀ-Þ][a-zà-ÿ]{2}", line))
+    if not GLUED.search(line) and not (joints > 1 and ORG.search(_flat(re.sub(r"(?<=[a-zà-ÿ])(?=[A-ZÀ-Þ])", " ", line)))) or len(line) > 400:
+        return line
+    line = GLUED.sub("\n", line)
+    return re.sub(r"(?<=[a-zà-ÿ]{2})(?=[A-ZÀ-Þ][a-zà-ÿ]{2})", "\n", re.sub(r"(?<=[a-zà-ÿ]{3})(?=d['’][a-zà-ÿ]{4})", " ", line))
 
 
 def _put(row: dict, k: dict) -> None:
@@ -350,6 +383,7 @@ def _put(row: dict, k: dict) -> None:
 
 
 GLOSS = {"معهد": "institut", "عالي": "superieur", "اعلاميه": "informatique", "رياضيات": "mathematiques", "منستير": "monastir", "جامعه": "universite", "كليه": "faculte", "علوم": "sciences", "طب": "medecine", "وزاره": "ministere", "تعليم": "enseignement", "بحث": "recherche", "علمي": "scientifique", "مدرسه": "ecole", "وطنيه": "nationale", "مهندسين": "ingenieurs",
+         "university": "universite", "faculty": "faculte", "institute": "institut", "higher": "superieur", "school": "ecole", "mathematics": "mathematiques", "mathematique": "mathematiques", "engineering": "ingenieurs", "engineers": "ingenieurs", "medicine": "medecine", "ministry": "ministere", "education": "enseignement", "research": "recherche", "national": "nationale", "science": "sciences", "technology": "technologie", "laboratory": "laboratoire",
          "تونس": "tunis", "سوسه": "sousse", "صفاقس": "sfax", "قابس": "gabes", "قيروان": "kairouan", "مهديه": "mahdia", "بنزرت": "bizerte", "تكنولوجيا": "technologie", "تكنولوجيه": "technologiques", "دراسات": "etudes", "اداب": "lettres", "حقوق": "droit", "اقتصاديه": "economiques", "تصرف": "gestion", "صيدله": "pharmacie", "تطبيقيه": "appliquees", "انسانيه": "humaines", "لغات": "langues", "فنون": "arts"}
 
 
@@ -360,6 +394,7 @@ def _words(name: str) -> set:
         if AR.search(w):
             bare = next((x for x in (w, re.sub(r"^و?(?:ال|بال|لل)", "", w), re.sub(r"^[وبل]", "", w)) if x in GLOSS), w)
             w = GLOSS.get(bare, bare)
+        w = GLOSS.get(w, w)
         if w not in NOISE and len(w) > 1:
             out.add(w)
     return out
@@ -377,6 +412,8 @@ def same_house(a: str, b: str) -> bool:
     u, v = _words(a), _words(b)
     if bool(AR.search(a)) != bool(AR.search(b)):
         return len(u) > 1 and u == v
+    if u == v and len(u) > 1:                   # University of Monastir, Université de Monastir
+        return True
     return len(u & v) > 2 and len(u & v) >= .8 * max(len(u), len(v))
 
 
@@ -430,8 +467,10 @@ def roles(pieces: list[str], domain="") -> dict:
     out, open_ = {}, []
 
     def put(k, v):
-        v = v.strip(" ,;:.|(-–/")
-        if not v:
+        v = re.split(r"\s*[\U0001F300-\U0001FAFF\u2600-\u27BF]", v)[0].strip(" ,;:.|(-–/[")
+        if v.count("(") > v.count(")"):
+            v = v + ")" if len(v) - v.rindex("(") < 14 else v[:v.rindex("(")].strip()
+        if not v or JUNK.search(_flat(v)) or JUNK2.search(v) or k != "post" and (CODE.fullmatch(v) or LAND.search(_flat(v)) and len(v.split()) < 4):
             return
         if k == "post" and out.get("post") and _flat(v) not in _flat(out["post"]) and len(out["post"]) < 70:
             out["post"] += ", " + v
@@ -833,6 +872,34 @@ def social(url: str) -> tuple[str, str] | None:
     return None
 
 
+NETS = re.compile(r"(?:^|\.)(?:linkedin|facebookmail|facebook|twitter|x|instagram|researchgate|academia|academia-mail|tiktok|pinterest|discord|discordapp|quora|medium|reddit|redditmail|xing|viadeo|snapchat|meetup|classroom\.google)\.(?:com|net|org|fr|edu)$", re.I)
+
+
+def label(addr: str) -> str:
+    """The word that a domain is known by: press in x@mail.press.example."""
+    p = addr.split("@")[-1].lower().split(".")
+    return p[-3] if len(p) > 2 and p[-2] in ("co", "com", "ac", "org", "edu", "gov", "rnu", "net") else p[-2] if len(p) > 1 else p[0]
+
+
+def shown(name: str) -> str:
+    """The name of a sender with capitals, however it was typed: “vastel orlane”, “orlane Vastel”."""
+    name = " ".join((name or "").split())
+    return " ".join(w[:1].upper() + w[1:] if w[:1].islower() and w not in SMALL else w for w in name.split()) if 1 < len(name.split()) < 7 else name
+
+
+def human(name: str, addr: str) -> bool:
+    """Does a person write from here, and not a shop, a machine or a platform?"""
+    if not addr or ROBOT.search(addr) or NETS.search(addr.split("@")[-1]):
+        return False
+    w = named(shown(name)) or guess(addr)
+    if not w:
+        return False
+    keys, local, house = {k for k in _key(w[0]) if len(k) > 2}, re.sub(r"[^a-z]", "", _flat(addr.split("@")[0])), label(addr)
+    if FREE.search(addr.split("@")[-1]):
+        return True
+    return not any(len(k) > 3 and k in house for k in keys) and (not keys or any(k[:4] in local for k in keys) or bool(AR.search(name)))
+
+
 def of_mail(m: dict, own=(), trap=False) -> list[dict]:
     """The rows of one mail. m: name, addr, text, too, kind, links. trap: what a suspicious mail pretends is read too, to be shown apart."""
     if m.get("kind") == "code" or m.get("kind") == "doubt" and not trap:
@@ -841,8 +908,8 @@ def of_mail(m: dict, own=(), trap=False) -> list[dict]:
     list_ = m.get("kind") in ("subscription", "company", "alert", "bank")
     for n, s in enumerate(cuts(m.get("text") or "", (m.get("name") or "", (m.get("addr") or "").lower()))[:12]):
         name, addr = s["who"]
-        if " " in name and name == name.lower() and not AR.search(name):      # vastel orlane
-            name = name.title()
+        if n == 0 and " " in name and not AR.search(name):
+            name = shown(name)
         if addr in own:
             continue
         if (not name or "@" in name) and addr and not ROBOT.search(addr) and not SHARED.search(addr) and (n_ := guess(addr, s["lines"])):
@@ -855,7 +922,9 @@ def of_mail(m: dict, own=(), trap=False) -> list[dict]:
                 got.append(mine := {"name": who[0]})
             if addr not in mine.get("mails", []) and not (list_ and SHARED.search(addr)):
                 mine["mails"] = [addr, *mine.get("mails", [])]
-            if n == 0 and len(mine) > 2:
+            if n == 0:
+                mine["hd"] = 1                  # the name and the address stand together in the head of the mail
+            if n == 0 and len(mine) > 3:
                 mine["own"] = 1                 # written by this person, about this person
             if n == 0 and not list_:
                 got += told("\n".join(s["lines"]), who[0], addr)
@@ -865,14 +934,18 @@ def of_mail(m: dict, own=(), trap=False) -> list[dict]:
                         pages.setdefault(q[0], q[1])
                 if pages and len(pages) < 7:
                     mine["social"] = [f"{k}:{v}" for k, v in pages.items()]
+        elif n == 0 and addr and not who and (mine := next((r for r in got if "name" in r and not r.get("told") and any(len(k) > 2 and k in re.split(r"[\W\d_]+", addr.split("@")[0]) for k in _key(r["name"]))), None)):
+            mine.update(mails=list(dict.fromkeys([addr, *mine.get("mails", [])])), hd=1, own=1)      # jenny@press.example is signed Jenny Fern
         elif addr and not ROBOT.search(addr) and not list_:      # “Bureau Qualité” writes too
             k = kind(name) if name else {}
             if k.get("unit") or k.get("org"):
                 got.append({"house": k.get("unit") or k["org"], "mails": [addr], **({"org": k["org"]} if k.get("unit") and k.get("org") else {})})
         for a, b in s["to"] + ([(x[0].title() if x[0] == x[0].lower() else x[0], x[1].lower()) for x in m.get("too") or []] if n == 0 else []):
             if b and b not in own and not ROBOT.search(b) and (w := named(a)) and not any(b in r.get("mails", []) for r in got):
-                got.append({"name": w[0], "mails": [b], "cc": 1})
+                got.append({"name": w[0], "mails": [b], "cc": 1, "hd": 1})
         out += got
+    if not trap and not human(m.get("name") or "", m.get("addr") or "") and m.get("addr") and not m.get("known"):      # the committee named in a call is nobody that the reader deals with
+        out = [r for r in out if not r.get("told") or r.get("house") or r.get("phones") or r.get("mails") or r.get("named")]
     for r in out:
         for w in list(r.get("web", [])):
             if (q := social(w)) and q[0] != "company" and "name" in r:
@@ -880,7 +953,7 @@ def of_mail(m: dict, own=(), trap=False) -> list[dict]:
                 r["social"] = list(dict.fromkeys([*r.get("social", []), f"{q[0]}:{q[1]}"]))
         if any(x in own for x in r.get("mails", [])):
             r["mails"] = [x for x in r["mails"] if x not in own]
-    return [{k: v for k, v in r.items() if v} for r in out if len([v for k, v in r.items() if v and k not in ("cc", "told", "own", "title", "moved")]) > 1]
+    return [{k: v for k, v in r.items() if v} for r in out if len([v for k, v in r.items() if v and k not in ("cc", "hd", "told", "own", "title", "moved")]) > 1]
 
 
 # ---------- a file ----------
@@ -979,8 +1052,12 @@ def of_file(out, m: dict, own=()) -> list[dict]:
     """The rows of one file of the library, each with its page."""
     from . import agenda, people
     from .library import paper_file, read_json
-    if m.get("private") or m.get("kind") in ("Code", "Notebook", "Data", "Magic book", "Diagram", "Archive", "Slides"):
+    if m.get("private") or m.get("kind") in ("Code", "Notebook", "Data", "Magic book", "Diagram", "Archive"):
         return []
+    if m.get("kind") == "Slides":               # an exam plan on wide pages looks like slides; it says who is in charge of what
+        if m.get("what") != "PDF" or not re.search(r"calendrier|planning|emploi du temps|examens?\b|epreuves|surveillan|timetable|schedule|روزنامه|جدول|امتحان", _flat(m.get("title") or "")):
+            return []
+        m = {**m, "kind": "Administrative"}
     rows, folder = [], Path(out) / "papers" / m["id"]
     pages, heads_ = _paged(out, m)
     if "picture" in (m.get("what") or "").lower() and pages and len(pages[0][1]) < 4 and re.search(r"@|cordialement|\bt[ée]l\b|regards|(?:07|r)eply|التقدير|\b\d\d[ .]?\d{3}[ .]?\d{3}\b", " ".join(pages[0][1]), re.I) or "picture" in (m.get("what") or "").lower() and pages and len(pages[0][1]) < 4 and UNIT.search(_flat(" ".join(pages[0][1]))):
@@ -1042,6 +1119,18 @@ def of_file(out, m: dict, own=()) -> list[dict]:
                 seen.add(k)
                 rows.append({**r, "p": p})
             house = house or r.get("house", "")
+    if len(pages) > 3:                          # the same letter for many: a number that one page only shows was read badly
+        times: dict = {}
+        for r in rows:
+            for x in ("phones", "fax", "mails"):
+                for v in r.get(x, []):
+                    times.setdefault((tuple(sorted(_key(r["name"]))) if r.get("name") else "", x), {}).setdefault(v, set()).add(r.get("p"))
+        for r in rows:
+            for x in ("phones", "fax", "mails"):
+                t = times.get((tuple(sorted(_key(r["name"]))) if r.get("name") else "", x), {})
+                if t and max(map(len, t.values())) > 2:
+                    r[x] = [v for v in r.get(x, []) if len(t.get(v, ())) > 1]
+        rows = [{k: v for k, v in r.items() if v} for r in rows]
     if m.get("kind") in ("Administrative", "Document", "Email") and len(pages) < 40:
         for p, l in pages[:12]:
             rows += [{**r, "p": p} for r in told("\n".join(l))]
