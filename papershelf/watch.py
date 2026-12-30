@@ -9,7 +9,7 @@ import time
 import traceback
 from pathlib import Path
 
-from . import facts, plugins, power, together, vault
+from . import facts, naming, plugins, power, together, vault
 from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
@@ -199,6 +199,8 @@ class Watcher:
         for k in read_json(self.out / "source.json", {}).get("files", {}):
             folder = self.out / "papers" / k
             if k in docs and stamps[k] == _stamp(folder):
+                if docs[k][1].get("right", 0) < naming.RIGHT:      # the titles are worked out better now
+                    return True
                 unread = docs[k][1].get("unread")
             else:
                 m = read_json(folder / "meta.json", None)

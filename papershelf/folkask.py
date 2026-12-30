@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 
 from . import contacts as C
-from . import folk
+from . import bonds, folk
 from .contacts import AR, _flat, _key, acronym, number, same_house, tail
 from .folk import BIG, DAY, _day, _near, about, job, rank, tell, ties
 
@@ -98,7 +98,7 @@ def _sure(groups: list, most=1) -> list:
 
 def _houses(d: dict, words: set, want: set) -> tuple[list, set]:
     """(the places that are meant, the words that are left when they are taken out)."""
-    l = [x for x in d["places"] if x.get("short") and _flat(x["short"]) in words or len(t := _terms(x["name"])) > 1 and len(t & want) >= .7 * len(t) or acronym(x["name"]) in {w.upper() for w in words if len(w) > 2}]
+    l = [x for x in d["places"] if x.get("short") and _flat(x["short"]) in words or len(x["name"]) > 2 and _flat(x["name"]) in words or len(t := _terms(x["name"])) > 1 and len(t & want) >= .7 * len(t) or acronym(x["name"]) in {w.upper() for w in words if len(w) > 2}]
     return l, want - {w for x in l for w in _terms(f"{x['name']} {x.get('short', '')}")} - {_flat(acronym(x["name"])) for x in l}
 
 
@@ -130,10 +130,14 @@ def asked(out, text: str, flat: str) -> dict | None:
     if re.fullmatch(r"(?:who am i|qui suis je|c est qui moi|من انا)", bare) and (own := [c for c in cards if c.get("me")]):
         return {"field": "", "cards": own[:1], "way": "name", "out": out}
     names, want = _named(cards, bare), _terms(bare)
+    if not names and AR.search(bare) and (b2 := re.sub(r"\b[بول](?=[\u0620-\u064a]{4})", "", bare)) != bare:      # بمنير, ولمنير
+        names = _named(cards, b2)
     me = next((c for c in cards if c.get("me")), None)
     one = _sure([g for g in names if g[0] > 1 or len(g[1]) == 1], 2)
     of = {_stem(w) for _, l in names for c in l for n in [c["name"], *c.get("also", [])] for w in _key(n)}      # the words that are names
     told = {"field": "told", "book": d, "out": out}
+    if got := bonds.question(out, d, bare, [me, *one] if me and one and one[0] is not me and bonds.CITE.search(bare) and re.search(r"\b(?:my|mon|ma|mes|je|i)\b", bare) else one or ([me] if me and not AR.search(bare) and ME_TOO.search(bare) and not names and (bonds.CITE.search(bare) or bonds.WITH.search(bare)) else []), _houses(d, words, want)[0], want):
+        return {"field": "told", "cards": [], **got, "bond": 1, "out": out}
     kind = next((k for k, r in WHAT if r.search(bare)), "")
     if kind == "news":                          # “what changed in version 2?” is not about people
         rest = [w for w in bare.split() if w not in FILL and not re.fullmatch(FOLK, w) and not re.fullmatch(r"(?:what|who|which|has|have|any\w*|some\w*|is|are|chang\w*|new|news|moved?|left|leaves?|promoted|appointed|nouveau\w*|nouvelles?|neuf|quoi|qui|quitte\w*|parti\w*|nommee?s?|recent(?:ly)?|lately|month|week|year|this|last|among|between|recemment|mois|semaine|annee|ces|derniers?|dernieres?|temps|depuis|since|place|service|تغير\w*|جهات|الاتصال|جديد|ماذا|هل|غادر|موخرا|الشهر|هذا)", w) and _stem(w) not in of]
@@ -321,7 +325,10 @@ def between(out, a: dict, b: dict, T) -> list[str]:
         else:
             l.append({"place": T(f"You both {'were' if t.get('old') else 'are'} at {name}." if mine else f"Both {'were' if t.get('old') else 'are'} at {name}.", f"{'Vous êtes tous deux' if mine else 'Tous deux sont'} liés à {name}.", f"كلاكما في {name}." if mine else f"كلاهما في {name}."),
                       "module": T(f"Both teach {name}." if not mine else f"You both teach {name}.", f"{'Vous enseignez' if mine else 'Ils enseignent'} tous deux {name}.", f"كلاهما يدرّس {name}."),
-                      "mail": T(f"Both stand in the mail “{name}”.", f"Tous deux sont dans le mail « {name} ».", f"كلاهما في الرسالة «{name}»."), "file": T(f"Both are named in “{name}”.", f"Tous deux sont nommés dans « {name} ».", f"كلاهما مذكور في «{name}»."),
+                      **{x: T(f"{'You wrote' if mine else 'They wrote'} “{name}” together.", f"{'Vous avez écrit' if mine else 'Ils ont écrit'} ensemble « {name} ».", f"كتبا معا «{name}».") for x in ("paper",)},
+              "cites": T(f"“{name}” cites {b['name']}.", f"« {name} » cite {b['name']}.", f"«{name}» يستشهد بـ{b['name']}."), "cited": T(f"{a['name']} is cited in “{name}”.", f"{a['name']} est cité dans « {name} ».", f"{a['name']} مذكور في مراجع «{name}»."),
+              "cv": T(f"Both stand in a list of publications: “{name}”.", f"Tous deux sont dans une liste de publications : « {name} ».", f"كلاهما في قائمة منشورات: «{name}»."),
+              "mail": T(f"Both stand in the mail “{name}”.", f"Tous deux sont dans le mail « {name} ».", f"كلاهما في الرسالة «{name}»."), "file": T(f"Both are named in “{name}”.", f"Tous deux sont nommés dans « {name} ».", f"كلاهما مذكور في «{name}»."),
                       "next": T(f"{b['name']} followed as {name}.", f"{b['name']} a pris la suite : {name}.", f"{b['name']} خلفه في: {name}."), "prev": T(f"{b['name']} was {name} before.", f"{b['name']} était {name} avant.", f"{b['name']} كان قبل ذلك: {name}.")}[k])
     if l:
         return l[:6]
@@ -437,6 +444,9 @@ def _words(q: dict, T) -> tuple[list[str], list, str]:
 
 def answer(q: dict, T):
     """What Warqa says: the person and the way to reach them, then where it was read."""
+    if q.get("bond"):
+        yield from bonds.answer(q, T)
+        return
     show, go, src = q.get("cards", [])[:12], "", []
     if q["way"] == "place":
         l = [line({"name": x.get("short") and f"{x['name']} ({x['short']})" or x["name"], **{k: x[k] for k in ("phones", "fax", "mails", "street") if k in x}}, T, q["field"] if q["field"] != "all" else "") for x in q["places"]]

@@ -36,7 +36,7 @@ function block(p, force) {
       if (!await go(b, {do: "keep", rows, title: paper ? t : "", place: S.place, when: S.when, work: S.work}, "Kept. Ask Warqa who did what")) return;
       const y = parseInt((/(\d{4})\D*$/.exec(/^\d{4}-\d\d-\d\d$/.test(S.when) ? S.when.slice(0, 4) : S.when || "") || [])[1]) || null;
       if (other && use.checked && window.App.change) await A.change(p, {...(t && fold(t) !== fold(p.title) ? {title: t} : {}), ...(a.length ? {authors: a} : {}), ...(y && !p.year ? {year: y} : {})}); };
-    box.replaceChildren(...[h("h2", {}, "Who is on the cover"), S.rows.length ? note("Read on page ", String(S.p || 1), ". Nothing is kept before you say yes: correct a name, change a role, or leave a line out.") : note("I read no names with a role here. You can add them yourself."), list,
+    box.replaceChildren(...[h("h2", {}, "Who is on the cover"), S.rows.length ? note("Read on page ", String(S.p || 1), ". These names already stand in People. Correct a name, change a role or leave a line out, and what you say counts.") : note("I read no names with a role here. You can add them yourself."), list,
       other && h("div", {class: "fixt"}, h("label", {}, use, " ", h("span", {}, "Also correct the title and the author of this document")), title),
       h("div", {class: "acts"}, h("button", {class: "btn main", onclick: yes}, "Keep these names"), h("button", {class: "btn", onclick: () => { const r = row({name: "", role: "author"}); list.append(r); r.querySelector(".notr").focus(); }}, "Add a name"), S.rows.length > 0 && h("button", {class: "btn", onclick: e => { force = false; go(e.currentTarget, {do: "no"}); }}, "None of them"))].filter(Boolean));
   }
@@ -44,6 +44,17 @@ function block(p, force) {
   ask({do: "book", id: p.id}).then(d => { S = d; if (d.private) return box.remove(); draw(); if (!d.rows.length && !force && d.state !== "no") box.remove(); }, e => box.replaceChildren(h("h2", {}, "Who is on the cover"), note(why(e))));
   return box;
 }
-window.People = {block, ask, key, ROLES, NAME};
+/* who has to do with this document, for every document: from its cover, its authors, its list of references */
+function folks(p) {
+  if (p.private || p.kind === "Magic book") return null;
+  const box = h("div"), to = (x, n) => h("a", {href: route("people/" + x.id)}, raw(x.name)), row = (t, l) => l.length > 0 && [h("dt", {}, t), h("dd", {}, l)], list = (l, most = 14) => [...l.slice(0, most).map((x, i) => [i > 0 && ", ", to(x)]), l.length > most && [" ", h("span", {class: "note"}, `and ${l.length - most} more`)]];
+  ask({do: "doc", id: p.id}).then(d => {
+    const as = k => d.who.filter(x => x.role === k), roles = ROLES.map(([k]) => [k, as(k)]).filter(x => x[1].length), named = as(""); if (!d.who.length && !d.cites.length) return;
+    box.replaceChildren(h("section", {class: "sheet people folks"}, h("h2", {}, "People in this document"), d.places.some(x => x.logo) && h("p", {class: "logos1"}, d.places.filter(x => x.logo).map(x => h("a", {href: route("people/at", {n: x.name}), title: x.name}, h("img", {class: "hlogo", src: `logos/${x.logo}.png`, alt: x.name, onerror: e => e.target.closest("a").remove()})))),
+      h("dl", {class: "who"}, roles.map(([k, l]) => row(NAME[k], list(l))), as("sent").length > 0 && row("Sent by", list(as("sent"))), named.length > 0 && row("Named in it", list(named)), d.cites.length > 0 && row("People you know, in its references", d.cites.slice(0, 12).map((x, i) => [i > 0 && ", ", to(x), x.n > 1 && h("span", {class: "note"}, ` (${x.n})`)])), d.places.length > 0 && row("Places", d.places.map((x, i) => [i > 0 && ", ", h("a", {href: route("people/at", {n: x.name})}, raw(x.short || x.name))])))));
+  }, () => {});
+  return box;
+}
+window.People = {block, folks, ask, key, ROLES, NAME};
 for (const e of document.querySelectorAll("[data-names]")) { const p = A.byId.get(e.dataset.names), b = !e.firstChild && p && block(p); if (b) e.append(b); }        /* the page of a book was drawn before this file came */
 })();

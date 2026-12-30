@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .people import AR, NOT, SMALL, _flat, _key, alike, person
 
-READ = 3                                        # raise it to have everything read again
+READ = 4                                        # raise it to have everything read again
 
 # ---------- the words ----------
 _AR = r"[\u0620-\u064a]"
@@ -406,8 +406,8 @@ def same_house(a: str, b: str) -> bool:
         return False
     if x == y or min(len(x), len(y)) > 19 and re.match(rf"{re.escape(min(x, y, key=len))}(?: ?[,;(–-]| (?:de|d|et|of|and)\b)", max(x, y, key=len)):
         return True
-    for p, q in ((a, b), (b, a)):               # FSM is the Faculté des Sciences de Monastir
-        if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", p.strip()) and sum(c.isupper() for c in p) > 2 and p.strip().upper() == acronym(q):
+    for p, q in ((a, b), (b, a)):               # FSM is the Faculté des Sciences de Monastir, also when it is written behind it
+        if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", p.strip()) and sum(c.isupper() for c in p) > 2 and (p.strip().upper() == acronym(re.sub(r"\([^)]*\)", "", q)) or len(q) > 12 and re.search(rf"\({re.escape(p.strip())}\)|[-–] ?{re.escape(p.strip())}$", q)):
             return True
     u, v = _words(a), _words(b)
     if bool(AR.search(a)) != bool(AR.search(b)):

@@ -13,8 +13,8 @@ import threading
 import time
 from pathlib import Path
 
+from . import bonds, vault
 from . import contacts as C
-from . import vault
 from .contacts import AR, SHARED, _flat, _key, acronym, alike, number, same_house, tail
 
 FILE = "contacts.json"
@@ -25,7 +25,7 @@ AGED = 540 * DAY                                # after this time a value is sho
 
 # ---------- keeping ----------
 def load(out) -> dict:
-    d = vault.shaped(vault.load(Path(out) / FILE, {}), who=list, src=dict, mail=dict, file=dict, apart=list, ok=list, keep=list, dead=dict, told=list)
+    d = vault.shaped(vault.load(Path(out) / FILE, {}), who=list, src=dict, mail=dict, file=dict, apart=list, ok=list, keep=list, dead=dict, told=list, logo=dict)
     d["who"] = [p for p in d["who"] if isinstance(p, dict) and p.get("id") and p.get("name")]
     d["src"] = {k: v for k, v in d["src"].items() if isinstance(v, dict) and isinstance(v.get("rows"), list)}
     return d
@@ -325,7 +325,7 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
             break
         step(n, len(wait), "contacts")
         try:
-            got[p["id"]] = C.of_file(out, p, own)
+            got[p["id"]] = bonds.rows_of(out, p, C.of_file(out, p, own))
         except Exception as e:                  # one odd file does not stop the others
             print(f"The contacts of a file could not be read: {type(e).__name__}", flush=True)
             got[p["id"]] = []
@@ -343,8 +343,23 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
     return len(got)
 
 
+def reread(out, pid: str) -> None:
+    """The reader checked the names of a cover: what the book knows from it is worked out again."""
+    p = _papers(out).get(pid)
+    if not p:
+        return
+    rows = bonds.rows_of(out, p, C.of_file(out, p, _own(out)))
+    with LOCK:
+        d = load(out)
+        old = d["src"].pop("f" + pid, {})
+        enter(d, Index(d), "f" + pid, {**{k: v for k, v in old.items() if k not in ("rows", "first")}, "at": int(old.get("at") or p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120]}, rows)
+        d["file"][pid] = C.READ
+        _save(out, d)
+
+
 # ---------- posts, by what they mean ----------
 RANKS = [       # (group, order, one holder at a time?, words). The first that fits is taken
+    ("tech", 30, 0, r"^مهندس"),
     ("conf", 60, 0, r"\b(?:chairs?|chairman|chairwoman|program committee)\b"),
     ("press", 62, 0, r"\b(?:editor\w*|editeur|editrice|redact\w+|publish\w+|journalist\w*)\b"),
     ("doc", 45, 0, r"\b(?:doctorant\w*|phd (?:student|candidate|researcher)|doctoral (?:student|candidate|researcher)|stagiaire|intern)\b"),
@@ -476,13 +491,18 @@ def card(p: dict, rows: list, d: dict, now: float, sent=()) -> dict:
 
 def _posts(p, rows, odd, hid, own, left, now) -> list:
     posts, alone = [], []
+    shut = lambda t: t.rsplit("(", 1)[0].strip(" ,-–") if t.count("(") > t.count(")") and len(t.rsplit("(", 1)[0]) > 8 else t      # a line that was cut in a bracket
     fuller = lambda a, b: a if len(a) >= len(b) else b
     same = lambda e: {w for w in re.findall(r"[\w\u0620-\u064a]+", _flat(f"{e['post']} {e['unit']} {e['org']}")) if w not in C.NOISE and w not in ("chez", "phd", "hdr", "msc")}
     clear = lambda e: bool(e["post"] and e["org"]) * 2 + (not set(_flat(e["org"]).split()) & set(_flat(e["post"]).split()) - C.NOISE) - (("," in e["post"]) + (" at " in e["post"])) / 4
     for r, s in sorted(rows, key=lambda x: (-bool(x[0].get("own")), -x[1]["at"])):
-        post, unit, org = (r.get(k, "") for k in ("post", "unit", "org"))
+        post, unit, org = (shut(r.get(k, "")) for k in ("post", "unit", "org"))
         if not (post or unit or org) or r.get("left"):
             continue
+        if re.search(r"(?i)\bchairs\b", post):
+            post = re.sub(r"(?i)[,;]?\s*\b(?:dr|pr|prof)\.? [\w' -]+$", "", post)      # the chairs themselves stand behind their title
+        if (m := re.match(r"(.{6,}), ([A-Z][A-Za-z]{2,9})$", post)) and sum(x.isupper() for x in m[2]) > 2 and (not org or BIG.search(_flat(org))) and acronym(unit) != m[2]:
+            post, org = m[1], m[2]              # Maître de conférences, ISITCom
         ask = s.get("addr") in odd
         e = {"post": post[:1].upper() + post[1:], "unit": unit, "org": calm(org), "first": s["first"], "last": s["at"], "s": s["id"], "p": r.get("p", 1), "n": s.get("n", 1), "ask": ask, **{f: s["at"] for f in ("own", "named") if r.get(f)}, **({"since": r["since"]} if r.get("since") else {})}
         if not post and not unit:
@@ -496,6 +516,10 @@ def _posts(p, rows, odd, hid, own, left, now) -> list:
             x.update(first=min(x["first"], e["first"]), last=max(x["last"], e["last"]), n=x["n"] + e["n"], **{f: max(x.get(f, 0), e[f]) for f in ("own", "named") if e.get(f)})
             if clear(e) > clear(x) or clear(e) == clear(x) and len(w) > len(same(x)):
                 x.update(post=e["post"], unit=unit, org=e["org"])
+            continue
+        kind = bonds.sub(post, "", rank(post)[0]) if post and org else ""
+        if kind in ("prof", "mc", "ma", "assist", "teach", "doc") and (x := next((x for x in posts if x["ask"] == ask and x["post"] and x["org"] and same_house(org, x["org"]) and any(q["s"] == kind for q in bonds.pieces(x, rank))), None)):
+            x.update(first=min(x["first"], e["first"]), last=max(x["last"], e["last"]), n=x["n"] + e["n"])      # Professor and Professeur des universités at one faculty: the same post in two languages
             continue
         x = next((x for x in posts if x["ask"] == ask and (not a or not x["post"] or a in _flat(x["post"]) or _flat(x["post"]) in a) and (not org or not x["org"] or same_house(org, x["org"]) or BIG.search(_flat(org)) and not BIG.search(_flat(x["org"]))) and (not unit or not x["unit"] or _flat(unit)[:20] == _flat(x["unit"])[:20])), None)
         if x:
@@ -666,7 +690,7 @@ def _apart(p: dict, short: set) -> str | None:
 def about(out) -> dict:
     """Everybody, and every house, as the page shows them. Made again only when the book, the shelves, the mail or the day changed."""
     key = [int(time.time() // 21600)]
-    for f in (FILE, "data/library.js", "me.json", "mail.json", "people.json", "calendar.json"):
+    for f in (FILE, "data/library.js", "me.json", "mail.json", "people.json", "calendar.json", "logos/logos.json"):
         try:
             key.append((s := (Path(out) / f).stat()).st_mtime_ns + s.st_size)
         except OSError:
@@ -684,7 +708,7 @@ def _rows(d: dict, papers: dict, own: set) -> tuple[dict, list, list]:
     for sid, s in d["src"].items():
         if sid[0] == "f" and (sid[1:] not in papers or papers[sid[1:]].get("private")):
             continue                            # its file is away
-        b = {"id": sid, "at": s.get("at", 0), "first": s.get("first", s.get("at", 0)), "t": s.get("t", ""), "n": s.get("n", 1), "cls": s.get("cls", "ok"), "addr": s.get("addr", ""), "why": s.get("why", [])}
+        b = {"id": sid, "at": s.get("at", 0), "first": s.get("first", s.get("at", 0)), "t": papers[sid[1:]]["title"][:160] if sid[0] == "f" else s.get("t", ""), "n": s.get("n", 1), "cls": s.get("cls", "ok"), "addr": s.get("addr", ""), "why": s.get("why", [])}
         for r in s["rows"]:
             if not isinstance(r, dict):
                 continue
@@ -693,14 +717,14 @@ def _rows(d: dict, papers: dict, own: set) -> tuple[dict, list, list]:
             if b["cls"] in ("trap", "cold", "net"):
                 apart.append((r, b))
             elif r.get("w"):
-                rows.setdefault(r["w"], []).append((r, b))
+                rows.setdefault(r["w"], []).append((r, {**b, "at": r["on"], "first": r["on"]} if r.get("on") else b))      # a jury sat on its own day, not on the day of the file
             elif r.get("house"):
                 houses.append((r, b))
     return rows, houses, apart
 
 
 def _about(out) -> dict:
-    from . import post
+    from . import logos, post
     now, d, papers, me, own = time.time(), load(out), _papers(out), _me(out), _own(out)
     rows, houses, apart = _rows(d, papers, own)
     beat, sent = _beat(out, now)
@@ -712,7 +736,8 @@ def _about(out) -> dict:
     people, short, offices = [json.loads(json.dumps(p)) for p in d["who"]], _offices(d, own), []      # the names are chosen for the page; the book stays as it was read
     _names(people, rows)
     for p in people:
-        if (n := _apart(p, short)) is not None and not p.get("own"):
+        made = {acronym(r[k]).lower() for r, _ in rows.get(p["id"], []) for k in ("post", "unit") if len((r.get(k) or "").split()) > 3}      # CPIDC, which signs as “… Pédagogie Innovante et Développement des Compétences”
+        if (n := _apart(p, short | {w for w in map(_flat, p["name"].split()) if len(w) > 3 and any(w in a or w[1:] in a or a in w for a in made if len(a) > 2)})) is not None and not p.get("own"):
             if n:
                 p["name"] = n
             else:                               # “Finance ISMT” is an office with an address
@@ -721,6 +746,9 @@ def _about(out) -> dict:
                     houses.append(({"house": r.get("name") or p["name"], **{k: r[k] for k in ("phones", "mails", "fax", "street") if r.get(k)}}, s))
     mine = {w for a in own for w in re.findall(r"[a-z]{3,}", a.split("@")[0])}
     who = [card(p, rows.get(p["id"], []), d, now, sent) for p in people if not p.get("gone") and (rows.get(p["id"]) or p.get("own"))]
+    for c in who:
+        if l := bonds.works(rows.get(c["id"], []), papers):
+            c["works"] = l
     for c in who:
         l = [m["v"] for m in c.get("mails", []) if not m.get("ask")]
         c["sent"] = sum(sent.get(m, 0) for m in l)
@@ -745,12 +773,36 @@ def _about(out) -> dict:
             for m in w[k]:
                 if m["addr"] in by:
                     by[m["addr"]].setdefault("wait", {}).setdefault(k, {"id": m["id"], "at": m["at"], "t": m["subj"] or ""})
+    mine = {w["b"] for c in who if c.get("me") for w in c.get("works", []) if w["role"] == "author"}
+    for c in who:                               # who wrote a paper with the reader is no stranger
+        if c["ring"] == "far" and any(w["b"] in mine and w["role"] == "author" for w in c.get("works", [])):
+            c["ring"] = "in"
+    sends = bonds.senders(who, papers)
+    for c in who:
+        if c["id"] in sends:
+            c["files"] = sends[c["id"]][:40]
+        c["roles"] = bonds.roles(c, rank)
     near = [c for c in who if c["ring"] in ("in", "list")]
     who.sort(key=lambda c: (c.get("me", 0), ("in", "list", "loose", "far").index(c["ring"]), -min(c["sent"], 20), -(2 * any(not x.get("old") for x in c.get("phones", [])) + bool(c.get("posts") and c["posts"][0].get("post"))), _flat(c["name"])))
     s = post.state(out)
     here = {c["id"] for c in near}
     names = {_key(n): c for c in who for n in [c["name"], *c.get("also", [])]}
-    return {"mail": {"on": bool(s["accounts"]), "days": s["set"]["days"]}, "cards": who, "places": _places(near, houses), "twins": twins(d, here), "aside": _aside(apart, names, who, d), "news": [x for x in _news([c for c in near if c["ring"] == "in"], now) if x["key"] not in d["told"]], "days": _clash(who, rows, out),
+    places, items = _places(near, houses), logos.load(out)["items"]
+    for x in places:
+        n = [x["name"], x.get("short", ""), *x.get("also", [])]
+        if (k := next((d["logo"][_flat(m)] for m in n if m and _flat(m) in d["logo"]), None)) is not None:      # the reader chose it, or said that there is none
+            x["logo"] = k if k in items else ""
+        else:
+            x["logo"] = bonds.logo_for(n, items, C._words)
+    of: dict = {}
+    for c in who:
+        for w in c.get("works", []):
+            of.setdefault(w["b"], []).append(c["id"])
+    links = bonds.together(of, places)
+    for x in places:
+        if x["i"] in links:
+            x["with"] = links[x["i"]]
+    return {"cites": bonds.cited(out, who, papers), "cvs": bonds.in_cv(out, who, papers), "mail": {"on": bool(s["accounts"]), "days": s["set"]["days"]}, "cards": who, "places": places, "twins": twins(d, here), "aside": _aside(apart, names, who, d), "news": [x for x in _news([c for c in near if c["ring"] == "in"], now) if x["key"] not in d["told"]], "days": _clash(who, rows, out),
             "gone": [{"id": p["id"], "name": p["name"]} for p in d["who"] if p.get("gone")][-30:], "at": int(now)}
 
 
@@ -1002,19 +1054,26 @@ def ties(out, i: str) -> dict:
     for x in a["places"]:
         if i in x.get("who", []) or i in x.get("was", []):
             add("place", x.get("short") or x["name"], [*x.get("who", []), *x.get("was", [])], i=x["i"], **({"old": 1} if i in x.get("was", []) else {}))
-    from . import people
-    book = people.load(out)
-    whom = {p["id"]: p for p in book["who"]}
-    card_of = {_key(n): c["id"] for c in a["cards"] for n in [c["name"], *c.get("also", [])]}
-    ids = lambda w: next((card_of[_key(n)] for n in [w["name"], *w.get("also", [])] if _key(n) in card_of), None)
-    for b, k in book["books"].items():
-        l = [(ids(whom[r["who"]]), r["role"]) for r in k.get("rows", []) if r["who"] in whom]
-        if any(x == i for x, _ in l):
-            add("work", k.get("title") or "", [x for x, _ in l if x], s="f" + b, roles={x: r for x, r in l if x})
+    works: dict = {}
+    for c in a["cards"]:
+        for w in c.get("works", []):
+            works.setdefault(w["b"], {"t": w["t"], "work": w["work"], "l": []})["l"].append((c["id"], w["role"]))
+    for b, w in works.items():
+        if any(x == i for x, _ in w["l"]):
+            add("paper" if all(r == "author" for _, r in w["l"]) and w["work"] in ("", "paper") else "work", w["t"], [x for x, _ in w["l"]], s="f" + b, roles={x: r for x, r in w["l"]})
+    wrote = {w["b"] for w in me.get("works", []) if w["role"] == "author"}
+    for b in sorted(wrote):
+        add("cites", works[b]["t"], [x["who"] for x in a["cites"] if x["from"] == b], s="f" + b)
+    for x in a["cites"]:
+        if x["who"] == i and not x.get("own") and x["from"] in works:
+            add("cited", works[x["from"]]["t"], [c for c, r in works[x["from"]]["l"] if r == "author"], s="f" + x["from"])
+    for x in a["cvs"]:
+        if i in (x["of"], x["who"]):
+            add("cv", x["t"] or by[x["of"]]["name"], [x["of"], x["who"]], s="f" + x["cv"])
     papers = _papers(out)
     for sid, s in d["src"].items():
         l = [r["w"] for r in s["rows"] if r.get("w")]
-        if i not in l or len(set(l)) < 2 or sid[0] == "f" and sid[1:] not in papers:
+        if i not in l or len(set(l)) < 2 or sid[0] == "f" and (sid[1:] not in papers or sid[1:] in works and any(x == i for x, _ in works[sid[1:]]["l"])):
             continue
         if len(set(l)) > 60:                    # a list of the whole house: nearer are those who share the same line
             mine = {_flat(re.sub(r"\s*\(.*?\)$", "", t)) for r in s["rows"] if r.get("w") == i and not r.get("asked") for t in r.get("does", [])}
@@ -1023,8 +1082,8 @@ def ties(out, i: str) -> dict:
             continue
         add("mail" if sid[0] == "m" else "file", s.get("t") or "…", l, s=sid, at=s.get("at", 0))
     seen, l = set(), []
-    for x in sorted(through, key=lambda x: ({"work": 0, "place": 1, "module": 2, "mail": 3, "file": 4}[x["kind"]], len(x["who"]))):
-        k = (x["kind"] if x["kind"] == "place" else "", _flat(x["name"]))
+    for x in sorted(through, key=lambda x: ({"work": 0, "paper": 0, "cites": 1, "cited": 1, "cv": 1, "place": 2, "module": 3, "mail": 4, "file": 5}[x["kind"]], len(x["who"]))):
+        k = (x["kind"] if x["kind"] in ("place", "cites", "cited") else "", _flat(x["name"]))
         if k not in seen:
             seen.add(k)
             l.append(x)
@@ -1032,7 +1091,26 @@ def ties(out, i: str) -> dict:
         for f in ("next", "prev"):
             if q.get(f) in by:
                 l.insert(0, {"kind": f, "name": ", ".join(v for v in (q["post"], q["org"]) if v), "who": [q[f]]})
-    return {"me": {"id": i, "name": me["name"]}, "through": l[:14]}
+    return {"me": {"id": i, "name": me["name"]}, "through": l[:16]}
+
+
+def of_doc(out, pid: str) -> dict:
+    """Who has to do with one document: who made it, who is named in it, whom it cites, and the houses behind them."""
+    a = about(out)
+    by, l, seen = {c["id"]: c for c in a["cards"]}, [], set()
+    for c in a["cards"]:
+        for w in c.get("works", []):
+            if w["b"] == pid:
+                l.append({"id": c["id"], "name": c["name"], "role": w["role"], "p": w["p"]})
+                seen.add(c["id"])
+    for r in load(out)["src"].get("f" + pid, {}).get("rows", []):
+        if r.get("w") in by and r["w"] not in seen:
+            seen.add(r["w"])
+            l.append({"id": r["w"], "name": by[r["w"]]["name"], "role": "", "p": r.get("p", 1)})
+    sent = [{"id": c["id"], "name": c["name"], "role": "sent", "p": 1} for c in a["cards"] if any(f["b"] == pid for f in c.get("files", []))]
+    main = {x["id"] for x in l if x["role"]} or {x["id"] for x in l[:3]}
+    return {"who": sent + l, "cites": [{"id": x["who"], "name": by[x["who"]]["name"], "n": len(x["l"]), "p": x["l"][0]["p"]} for x in a["cites"] if x["from"] == pid and not x.get("own")],
+            "places": [{"name": x["name"], "short": x.get("short", ""), "logo": x.get("logo", "")} for x in a["places"] if main & set(x.get("who", []))][:6]}
 
 
 def _near(a: str, b: str) -> bool:
@@ -1121,6 +1199,8 @@ def do(out, b: dict) -> dict:
                 s = d["src"][str(b["s"])]
                 s.pop("cls", None)
                 enter(d, Index(d), str(b["s"]), {k: v for k, v in s.items() if k != "rows"}, s["rows"])
+        elif what == "logo":                    # this is the logo of that house, or it has none
+            d["logo"][_flat(clean(b.get("place")))] = str(b.get("logo") or "") if re.fullmatch(r"[0-9a-f]{12}|", str(b.get("logo") or "")) else ""
         elif what == "told":                    # seen: this piece of news need not come again
             d["told"] = [*d["told"], *[str(k) for k in (b.get("keys") or [])]][-3000:]
         elif what == "split":                   # this other spelling is somebody else
@@ -1224,6 +1304,22 @@ def tell(out, c: dict, T) -> list[str]:
             parts = [home] if near else []
             parts += [T(f"both of you teach {both[0]}", f"vous enseignez tous deux {both[0]}", f"كلاكما يدرّس {both[0]}")] if both else []
             say(T("What you share: ", "Ce que vous partagez : ", "ما يجمعكما: ") + ", ".join(parts) + ".")
+    works = c.get("works", [])
+    me = next((x for x in a["cards"] if x.get("me")), None) if not c.get("me") else None
+    if me and works:
+        mine = {w["b"]: w["role"] for w in me.get("works", [])}
+        both = [w for w in works if w["role"] == "author" and mine.get(w["b"]) == "author"]
+        if both:
+            say(T(f"You wrote together: “{both[0]['t']}”" + (f" and {len(both) - 1} more." if len(both) > 1 else "."), f"Vous avez écrit ensemble : « {both[0]['t']} »" + (f" et {len(both) - 1} autres." if len(both) > 1 else "."), f"كتبتما معا: «{both[0]['t']}»" + (f" و{len(both) - 1} غيرها." if len(both) > 1 else ".")))
+        for w in works:
+            if w["role"] != "author" and mine.get(w["b"]) in ("author", "judged"):
+                from .people import ROLE
+                role = ROLE[w["role"]][T(0, 1, 2)]
+                say(T(f"In your thesis “{w['t']}”: {role}.", f"Dans ta thèse « {w['t']} » : {role}.", f"في أطروحتك «{w['t']}»: {role}."))
+                break
+    n = len({x["from"] for x in a["cites"] if x["who"] == c["id"] and not x.get("own")})
+    if n:
+        say(T(f"{n} {'work' if n == 1 else 'works'} of your library {'cites' if n == 1 else 'cite'} them.", f"{n} {'travail' if n == 1 else 'travaux'} de ta bibliothèque {'le cite' if n == 1 else 'le citent'}.", f"يُستشهد به في {n} من أعمال مكتبتك."))
     if any(x.get("dead") for x in c.get("mails", [])):
         say(T("One of the addresses does not work any more.", "Une des adresses ne marche plus.", "أحد العناوين لم يعد يعمل."))
     if any(x.get("ask") for x in c.get("mails", [])):

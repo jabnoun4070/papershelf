@@ -1696,7 +1696,10 @@ class Handler(SimpleHTTPRequestHandler):
                 people.keep(out, bid, [r for r in d.get("rows") or [] if isinstance(r, dict)], d)
             else:
                 people.do(out, {"do": what, "id": bid})
+            folk.reread(out, bid)
             return self._json({**people.propose(out, m), "next": [i for i in people.waiting(out) if i != bid]})
+        if what == "doc":
+            return self._json(folk.of_doc(out, bid))
         if what == "ties":                      # what links one person or one place to the others
             got = folk.ties(out, bid)
             c = next((c for c in folk.about(out)["cards"] if c["id"] == bid), None)
@@ -1706,7 +1709,11 @@ class Handler(SimpleHTTPRequestHandler):
         elif what == "look":
             srv.study.start(people.look_all, out)
         else:
+            has = lambda: {b for b, k in people.load(out)["books"].items() if any(r["who"] in (d.get("who"), d.get("with")) for r in k.get("rows", []))}
+            books = has()
             people.do(out, d)
+            for b in books | has() if what in ("name", "join") else ():
+                folk.reread(out, b)
         return self._json({**people.about(out), "book": folk.about(out), "brief": folkask.brief(out, folk.tongued(remind.tongue(out))), "work": srv.study.state})
 
     def _logos_state(self) -> dict:

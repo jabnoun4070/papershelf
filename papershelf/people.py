@@ -662,12 +662,15 @@ def about(out) -> dict:
 
 def look_all(out, step) -> str:
     """Read every cover that waits, one after the other."""
+    from . import folk
     papers, facts = _library(out)
     l, n = waiting(out, papers, facts), 0
     for k, i in enumerate(l):
         step(k, len(l), "covers")
         try:
-            n += bool(look(out, papers[i])["rows"])
+            if look(out, papers[i])["rows"]:
+                n += 1
+                folk.reread(out, i)             # the book of people learns it at once
         except (OSError, RuntimeError, ValueError, KeyError):
             continue
     step(len(l), len(l), "covers")
@@ -684,10 +687,24 @@ ASKS = [(k, re.compile(r)) for k, r in ASKS]
 WHO = re.compile(r"^(?:tell me |dis moi |do you know |sais tu |and |et )?(?:who|whom|whose|qui|quels? (?:est|sont|encadr|rapport|examin|membre)|by whom|par qui|من(?! (?:فضلك|اجل))|هل تعرف)\b")
 
 
+def _whole(out) -> dict:
+    """Who did what, from the covers: what the reader confirmed, and what was read and nobody has checked yet."""
+    from . import folk
+    d = load(out)
+    who, books = {p["id"]: p for p in d["who"]}, dict(d["books"])
+    if (Path(out) / folk.FILE).exists():
+        for c in folk.about(out)["cards"]:
+            for w in c.get("works", []):
+                if w["work"] != "paper" and w["b"] not in d["books"] and w["b"] not in d["no"]:
+                    who[c["id"]] = {"id": c["id"], "name": c["name"], "also": c.get("also", [])}
+                    books.setdefault(w["b"], {"rows": [], "work": w["work"], "title": "", "read": 1})["rows"].append({"who": c["id"], "role": w["role"], "as": "", "p": w["p"]})
+    return {**d, "who": list(who.values()), "books": books}
+
+
 def asked(out, text: str, flat: str) -> dict | None:
-    """A question about who did what, answered only from what the reader has confirmed. Nothing when it is no such question."""
-    d = load(out) if (Path(out) / FILE).exists() else None
-    if not d or not d["books"] or len(flat) > 200:
+    """A question about who did what, answered from the covers. Nothing when it is no such question."""
+    d = _whole(out)
+    if not d["books"] or len(flat) > 200:
         return None
     bare = " ".join(re.sub(r"[^\w\s-]+", " ", flat.replace("'", " ")).split())
     words = set(re.findall(r"\w+", bare))
@@ -734,9 +751,9 @@ def answer(q: dict, T):
             seen.add((name, r, book))
             l.append(f"{name} {SAY[r][lang]} “{title[:90]}”" + (f" ({more})" if more else ""))
     if not l:
-        yield {"say": T(f"In the covers that you confirmed, I find nothing like that for {', '.join(q['names'])}.", f"Dans les couvertures que tu as confirmées, je ne trouve rien de tel pour {', '.join(q['names'])}.", f"في الأغلفة التي أكدتَها لا أجد شيئا كهذا عن {'، '.join(q['names'])}.")}
+        yield {"say": T(f"On the covers that I read, I find nothing like that for {', '.join(q['names'])}.", f"Sur les couvertures que j’ai lues, je ne trouve rien de tel pour {', '.join(q['names'])}.", f"في الأغلفة التي قرأتها لا أجد شيئا كهذا عن {'، '.join(q['names'])}.")}
         return
-    yield {"say": T(", ".join(l) if q["way"] == "of" else "; ".join(l), ", ".join(l) if q["way"] == "of" else " ; ".join(l), "، ".join(l) if q["way"] == "of" else "؛ ".join(l)) + T(". This is what you confirmed from the covers.", ". C’est ce que tu as confirmé d’après les couvertures.", ". هذا ما أكدتَه من الأغلفة.")}
+    yield {"say": T(", ".join(l) if q["way"] == "of" else "; ".join(l), ", ".join(l) if q["way"] == "of" else " ; ".join(l), "، ".join(l) if q["way"] == "of" else "؛ ".join(l)) + T(". It stands on the covers.", ". C’est écrit sur les couvertures.", ". هذا مكتوب على الأغلفة.")}
     pages = {}
     for r, name, book, page, title, more in q["rows"]:
         pages.setdefault(book, {"id": book, "title": title, "page": page, "text": f"{name}: {ROLE[r][lang]}"})

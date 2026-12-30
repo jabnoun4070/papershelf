@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-RIGHT = 1               # raised when these rules change: every document gets one more look, without being read again
+RIGHT = 2               # raised when these rules change: every document gets one more look, without being read again
 BLANK = re.compile(r"^\W*\[.{3,80}\]\W*$|\binsert (?:here|your|the title)\b|\b(?:title of (?:your|the) (?:paper|article|manuscript)|(?:type|enter|your) (?:the |your )?(?:paper |document )?title(?: here)?|(?:paper|manuscript) title (?:here|\()|click (?:here )?to (?:add|enter)|lorem ipsum|titre (?:du document|de votre \w+)|saisir (?:le|un) titre|cliquez (?:ici )?pour|intitule du (?:poste|cours|projet)|your name|votre nom|template|modele de document)\b")
 ALONE = re.compile(r"\W*(?:abstract|resume|summary|introduction(?: generale)?|general introduction|contents|table of contents|table des matieres|sommaire|dedicaces?|dedications?|remerciements?|acknowledge?ments?|preface|foreword|avant propos|list of (?:figures|tables)|liste des (?:figures|tableaux)|references|bibliograph\w+|annexes?|appendix|page \d+|slide \d+|ملخص|الفهرس|اهداء|شكر وتقدير|مقدمه)\W*")
 WORKS = re.compile(r"\W*(?:these|thesis|(?:ph\.? ?d|doctoral|master'?s?) (?:thesis|dissertation)|these de doctorat|thesis report|rapport de these|memoire(?: de (?:master|mastere|fin d.etudes|recherche))?|dissertation|rapport(?: de (?:stage|projet|pfe|fin d.etudes))?|projet de fin d.etudes|final report|internship report|اطروحه(?: دكتوراه)?|رساله (?:ماجستير|دكتوراه)|مذكره)(?: \w+){0,2}\W*")
@@ -73,6 +73,15 @@ def _printed(pdf) -> set:
         return set()
 
 
+def _text(pdf) -> str:
+    import pypdfium2 as pdfium
+    try:
+        with pdfium.PdfDocument(str(pdf)) as d:
+            return d[0].get_textpage().get_text_range()[:6000]
+    except Exception:
+        return ""
+
+
 def _head(pdf) -> list:
     """The lines of the first page, each cell of a table alone."""
     import pypdfium2 as pdfium
@@ -100,6 +109,30 @@ def _cover(pdf) -> dict:
     return {"title": re.sub(r"(?<=\w)[*†‡]", "", got.get("title") or ""), "who": who}
 
 
+RANKS = re.compile(r"\b(?:member|fellow|student member|senior|ieee|acm|editor|corresponding|author|department|university|avenue|ave|street|road|jalan|inc|ltd|gmbh|research|laborator\w+|institute|school|college|campus)\b")
+WHERE = r"(?:USA|U\.S\.A|UK|U\.K|China|Russia|Japan|Korea|India|France|Germany|Italy|Spain|Canada|Australia|Switzerland|Malaysia|Singapore|Netherlands|Belgium|Portugal|Brazil|Mexico|Turkey|Iran|Tunisia|Tunisie|Algeria|Algérie|Morocco|Maroc|Egypt|Poland|Austria|Greece|Sweden|Norway|Denmark|Finland|Ireland|Scotland|England|Taiwan|Vietnam|Thailand|Pakistan|Saudi Arabia|[A-Z]{2}[ ,]+\d{4,})"
+
+
+def writers(l: list, text: str) -> list:
+    """The authors of a paper, without the cities, streets and grades that stand among their names."""
+    page = [" ".join(x.split()) for x in re.split(r"[\r\n]+", text) if x.strip()][:60]
+    whole, out = " ".join(page), []
+    names = [" ".join(re.sub(r"[^\w\s.'’-]|[ÆæØ](?= |$)|\d", " ", a).split()).strip(" .-") + ("." if re.search(r"\b[A-Z]\.\W*$", a) else "") for a in l]
+    here = lambda a: next((x for x in page if a in x), "")
+    found = sum(bool(here(a)) for a in names)
+    for a in names:
+        w = a.split()
+        if len(w) < 2 or RANKS.search(_flat(a)) or a in out or any(b != a and b.startswith(a) for b in names):
+            continue
+        line = here(a)
+        if not line and found > .5 * len(names) and (page and not all(x in whole for x in w) or any(x.isupper() and len(x) < 4 and "." not in x for x in w)):
+            continue                            # “Glasgow G XJ” is what a postcode leaves
+        if line and (re.search(rf"{re.escape(a)}\W+{WHERE}\b", whole) or re.search(rf"(?:^|\D)\d{{2,}} {re.escape(a)}", line) or re.search(r"\b(?:universit\w+|institute|laborator\w+|academy|inc|gmbh|technolog\w+)\b.*" + re.escape(_flat(a)), _flat(line))):
+            continue
+        out.append(a)
+    return out
+
+
 def right(meta: dict, passages: list, name: str, pdf=None) -> dict:
     """What has to change in the title, the authors, the kind and the excerpt. Nothing is guessed: it is printed on the page, or it is the name of the file."""
     from . import people
@@ -119,6 +152,10 @@ def right(meta: dict, passages: list, name: str, pdf=None) -> dict:
             out["title"] = file if not (g := people.person(t)) else f"CV: {g[0]}"
     elif (long := _cut(t)) != t:
         out["title"] = long
+        if meta["kind"] == "Research paper" and not meta.get("authors"):      # the names stood in the title
+            rest = re.split(r"(?i)\s?\d?\s?\b(?:dept|department|universit\w+|institut\w*|laborator\w+|faculty)\b", t[len(long):])[0]
+            l = [x.strip(" .*†") for x in re.split(r"[,;\d]+|\band\b|\bet\b", rest)]
+            out["authors"] = [x for x in l if 1 < len(x.split()) < 5 and all(w[:1].isupper() or w in ("de", "van", "von", "ben", "el") for w in x.split())][:20]
     else:
         tw = _words(t)
         lent = paper and meta.get("title_source") == "document" and len(tw) > 2 and len(seen) > 30 and not RTL.search(t) and len(tw & seen) < .5 * len(tw) and not tw & _words(file)      # the title of the template, still in the properties of the file
@@ -151,6 +188,12 @@ def right(meta: dict, passages: list, name: str, pdf=None) -> dict:
     if paper and len(a := meta.get("authors") or []) == 1 and "authors" not in out and len(seen) > 30 and not _words(a[0]) & (seen | _words(file)) and (len(a[0].split()) == 1 or MADE.search(_flat(a[0]))):      # the owner of the template, or “SmartOne”
         c = _cover(pdf) if pdf and many > 30 else {}
         out["authors"] = [c["who"]] if c.get("who") else []
+    if paper and meta["kind"] == "Research paper" and pdf:
+        first = _text(pdf)
+        if m := re.search(r"To cite this article:\s*(?P<by>[^()]{4,300}?)\s*\((?P<y>\d{4})\)\s*(?P<t>.{8,250}?),\s*(?P<j>[^,]{4,90}),\s*\d+[:(,]", " ".join(first.split())):      # a publisher's own sheet in front says it all
+            out.update(title=m["t"], year=int(m["y"]))
+        if a := out.get("authors", meta.get("authors") or []):
+            out["authors"] = writers(a, first)
     if paper and many > 14 and len(l := [x for x in meta.get("sections") or [] if x.get("p") == 1]) > 3 and len(l) < len(meta["sections"]):
         out["sections"] = [x for x in meta["sections"] if x.get("p") != 1]      # the lines of a cover are no chapters
     if "picture" in str(meta.get("what", "")).lower() or meta.get("scanned"):

@@ -1,5 +1,30 @@
 # What changed
 
+## 2.18.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.0-parts1.zip`.
+
+**Everything about people in one place**
+- **Covers, papers and CVs now fill People, too.** The author, the supervisors and the jury of a thesis, the authors of a paper and the person of a CV stand beside those from your mails, with their post and institute. Before, the names of a cover waited on a list of their own.
+- **Theses, papers and files** on the page of a person: what they wrote, supervised, reviewed or examined and with whom, where they are cited, whom they cite among people you know, and the files that came with their mails.
+- **People in this document** on the page of every document, with the logos of their institutes.
+
+**Posts in families**
+- Direction and administration, teaching and research, studies, technical posts, journals and conferences; and inside them professors, senior lecturers, assistant professors, contract teachers, doctoral students, heads of services …
+- “Professor, Director, Coordinator of the master” are three posts, and that person stands in each of them.
+
+**Institutes and companies**
+- The logo from your files stands beside its institute. **Give it a logo** or **Another logo** when it is missing or wrong.
+- Each institute says with which others it shares theses and papers.
+
+**The map of relations** has new reasons: wrote together, this work cites them, cited in this work, in one list of publications. The strongest reasons are drawn first.
+
+**Ask Warqa:** “Who cites …?”, “Whom do I cite?”, “Which papers cite IEMOCAP?”, “Who wrote with …?”, “Who works on …?”, “Professors at …”, “Who was in the jury of …?”
+
+**Repaired**
+- Better titles came only when a new file arrived. They come at the first start now.
+- Cities, streets and “Senior Member” are no longer authors of a paper. A paper with a sheet of its publisher in front has its own title, not that of the journal.
+
 ## 2.17.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.17.0-parts1.zip`.
