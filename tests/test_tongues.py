@@ -119,7 +119,7 @@ def test_a_workbook_keeps_the_heads_of_its_tables(tmp_path):
 def test_the_quick_task_translates_in_place_and_rebuilds_the_rest(tmp_path, monkeypatch):
     from papershelf import tray
     from papershelf.library import read_json, write_json
-    monkeypatch.setattr(T, "voice", lambda out, to, tell, about="", books=True: T.Voice(mind(FR), to))
+    monkeypatch.setattr(T, "voice", lambda out, to, tell, about="", books=True, by="": T.Voice(mind(FR), to))
     assert tray.checked([{"do": "translate", "lang": "fr", "to": ["same"]}, {"do": "convert", "to": ["html"], "lang": "xx"}]) == [{"do": "translate", "lang": "fr", "to": ["same"]}, {"do": "convert", "to": ["html"], "lang": ""}]
     with pytest.raises(ValueError):
         tray.checked([{"do": "translate", "to": ["same"]}])
@@ -133,3 +133,66 @@ def test_the_quick_task_translates_in_place_and_rebuilds_the_rest(tmp_path, monk
     assert [f["name"] for f in item["files"]] == ["Exam (French).md", "Exam (French).html"], item
     assert (job / "files" / "Exam (French).md").read_text(encoding="utf-8") == "# Port\n\nÎle\n" and "Île" in (job / "files" / "Exam (French).html").read_text(encoding="utf-8")
     assert not list((job / "files").glob(".same*"))
+
+
+# ---------- the translator ----------
+WORDS = {"The red lamp costs 40 dinars.": "La lampe rouge coûte 40 dinars.", "Bring your card on 3 March.": "Apportez votre carte le 3 mars.", "The boat leaves tomorrow morning from the harbour.": "Le bateau part demain matin du port.", "The <1>boat</1> is blue.": "Le <1>bateau</1> est bleu."}
+
+
+def helper(asked, spoil=lambda t: t):
+    def ask(messages, most):
+        assert len(messages) == 1 and "into French" in messages[0]["content"]
+        text = messages[0]["content"].split("\n\n", 1)[1]
+        asked.append(text)
+        return spoil("\n".join(WORDS.get(x, x) for x in text.split("\n")))
+    return ask
+
+
+def test_the_translator_gets_a_few_lines_at_a_time():
+    asked = []
+    got = T.Interpreter(helper(asked), "fr").lines(list(WORDS))
+    assert got == WORDS and len(asked) == 2 and asked[0].count("\n") == 2 and "<1>" in asked[1]
+
+
+def test_lines_that_do_not_fit_are_asked_one_by_one():
+    asked = []
+    lost = T.Interpreter(helper(asked, lambda t: t.replace("\n", " ")), "fr").lines(list(WORDS)[:3])      # it made one line of three
+    assert lost == {k: WORDS[k] for k in list(WORDS)[:3]} and len(asked) == 4
+    wrong = T.Interpreter(helper([], lambda t: t.replace("40", "14") if "\n" in t else t), "fr").lines(list(WORDS)[:2])      # a number changed
+    assert wrong["The red lamp costs 40 dinars."].endswith("40 dinars.")
+    marks = T.Interpreter(helper([], lambda t: t.replace("<1>", "").replace("</1>", "")), "fr").lines(["The <1>boat</1> is blue."])
+    assert marks["The <1>boat</1> is blue."]     # without its mark, but not lost
+
+
+def test_what_can_be_a_translation():
+    assert T._sound("The rent is 400 dinars.", "Le loyer est de 400 dinars.", "fr") and T._sound("The rent is 400 dinars.", "الإيجار ٤٠٠ دينار.", "ar")
+    assert not T._sound("The rent is 400 dinars.", "Le loyer est de 40 dinars.", "fr") and not T._sound("The boat leaves tomorrow from the harbour.", "Le bateau part demain du port.", "ar")
+    assert not T._sound("The boat leaves tomorrow morning from the harbour", "The boat leaves tomorrow morning from the harbour", "fr")
+
+
+def test_the_trial_measures_and_keeps(tmp_path, monkeypatch):
+    assert T.near("Le loyer est payé.", "Le loyer est payé.") == 100 and T.near("xyz", "Le loyer est payé.") < 5
+    a = T.near("Le locataire est tenu de payer le loyer avant le cinquième jour du mois.", T.TRIAL[6][1])
+    assert 50 < a < 95 and T.near(T.TRIAL[0][1], T.TRIAL[1][1]) < 35
+    right = {t[a_]: t[b] for t in T.TRIAL for a_ in range(3) for b in range(3) if a_ != b}
+    to = {"en": 0, "fr": 1, "ar": 2}
+
+    def voice(out, lang, by=""):
+        v = T.Voice(None, lang)
+        v.lines = lambda l: {x: next(t for t in T.TRIAL if x in t)[to[lang]] for x in l}
+        return v
+    monkeypatch.setattr(T, "voice", voice)
+    steps = []
+    T.trial(tmp_path, "tongue", lambda *a: steps.append(a))
+    d = T.tried(tmp_path)["tongue"]
+    assert right and d["score"] == 100 and set(d["ways"]) == set(T.WAYS) and len(steps) == 6 and len(d["texts"]["en-ar"]) == 12
+
+
+def test_who_translates(tmp_path, monkeypatch):
+    from papershelf import spirit
+    monkeypatch.setattr(spirit, "home", lambda: tmp_path / "s")
+    monkeypatch.setattr(spirit.Spirit, "server", lambda self: Path("engine"))
+    assert type(T.voice(tmp_path, "fr")) is T.Voice
+    (tmp_path / "s").mkdir()
+    (tmp_path / "s" / f"{spirit.TONGUE['file']}.gguf").write_bytes(b"x")
+    assert type(T.voice(tmp_path, "fr")) is T.Interpreter and type(T.voice(tmp_path, "fr", by="mind")) is T.Voice

@@ -18,7 +18,7 @@ from .works import Stopped
 
 # What a long work is called on the page, by the function that does it. Those that stand in FIRM are not ended in the middle.
 CALLED = {"study": "Checking references", "read_all": "Reading what others wrote about it", "take": "Fetching a paper", "look_all": "Looking for people", "guess_all": "Looking for the names of logos", "rebuild": "Rebuilding a page", "gather": "Rebuilding pages", "fetch": "Downloading", "tidy": "Making a tidy copy", "backup": "Copying the library", "check": "Checking the library", "fill": "Writing the answers", "versions": "Making versions",
-          "_twins": "Looking for doubles", "_mail_files": "Fetching attachments", "_handed": "Fetching what was handed in", "bring": "Downloading", "install": "Installing", "_brought": "Fetching from the internet", "take_mind": "Downloading"}
+          "_twins": "Looking for doubles", "_mail_files": "Fetching attachments", "_handed": "Fetching what was handed in", "bring": "Downloading", "install": "Installing", "_brought": "Fetching from the internet", "take_mind": "Downloading", "trial": "Testing the translation"}
 FIRM = {"install", "take_mind"}
 FREE = {"study", "read_all"}                     # these only ask the internet: when an answer does not come, nobody waits for it
 

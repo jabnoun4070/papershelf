@@ -1030,7 +1030,12 @@ class Handler(SimpleHTTPRequestHandler):
     def _quick_state(self):
         from .write import FORMATS
         t = self.server.tray
-        return {"jobs": t.jobs(), "recipes": t.recipes(), "ready": tray.READY, "eyes": eyes.ready(), "formats": {k: v[1] for k, v in FORMATS.items()}, "menu": self.server.desk.menu() if self.server.desk else None, "key": self.server.desk.key if self.server.desk else ""}
+        from . import tongues
+        sp, get = self.server.spirit, self.server.getter
+        size = ready._part("tongue", {}, sp)
+        mind = sp.choice()
+        inter = {"here": size[0] == "ok", "can": size[0] != "no", "size": size[1], "wait": "tongue" in get.wants(), "at": get.at if get.now == "tongue" else None, "say": (get.said.get("tongue") or [1, ""])[1], "mind": mind and mind["name"], "far": bool(mind and mind["how"] == "key"), "tried": tongues.tried(self.out), "work": self.server.study.state}
+        return {"translator": inter, "jobs": t.jobs(), "recipes": t.recipes(), "ready": tray.READY, "eyes": eyes.ready(), "formats": {k: v[1] for k, v in FORMATS.items()}, "menu": self.server.desk.menu() if self.server.desk else None, "key": self.server.desk.key if self.server.desk else ""}
 
     def _quick_take(self):
         """A file for the panel only. It does not enter the library."""
@@ -1056,6 +1061,10 @@ class Handler(SimpleHTTPRequestHandler):
             if do in ("stop", "drop"):
                 getattr(t, do)(str(d.get("id")))
                 return self._json({"jobs": t.jobs()})
+            if do == "trial":                    # how well do they translate? With sentences of our own, never with a file of the reader
+                from . import tongues
+                self.server.study.start(tongues.trial, self.out, "mind" if d.get("by") == "mind" else "tongue")
+                return self._json({"ok": True})
             if do in ("keep", "forget"):
                 return self._json({"recipes": t.keep(d.get("name"), d.get("steps")) if do == "keep" else t.forget(str(d.get("id")))})
             if do == "menu":

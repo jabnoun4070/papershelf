@@ -61,6 +61,8 @@ def checked(steps) -> list[dict]:
             k["lang"] = s.get("lang") if s.get("lang") in LANG else ""
             if s["do"] == "translate":
                 k["to"] = some(s.get("to"), ("same", "docx", "pdf"))
+                if s.get("by") == "mind":
+                    k["by"] = "mind"
                 if not k["lang"] or not k["to"]:
                     raise ValueError("Choose a language and a format.")
         if s["do"] == "extract":
@@ -690,7 +692,7 @@ def _translate(s, d, src, base, folder, files, item, out, x, tell):
         t = folder / ".twin.docx"
         if _twin(src, d, out, x, None, files.parent / "tmp", t, tell, plain=True) is not None:
             src, low, rebuilt = t, ".docx", True
-    say = tongues.voice(out, s["lang"], tell, f"The document is called “{d.title[:120]}”." if d.title else "", books="book" in x)
+    say = tongues.voice(out, s["lang"], tell, f"The document is called “{d.title[:120]}”." if d.title else "", books="book" in x, by=s.get("by", ""))
     own, other, seen = low in tongues.SAME, None, []
     fits = lambda to: own and (to == "same" or tongues_end(to) == low)
     kept = folder / f".same{low}"

@@ -38,6 +38,8 @@ HUB = "https://huggingface.co/unsloth/{0}-GGUF/resolve/main/{0}-Q4_K_M.gguf"
 MINDS = [{"id": "small", "file": "Qwen3.5-0.8B", "size": 533_000_000, "exact": 0, "sha": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "needs": 3, "say": "Light and quick. Good for finding things, weak at explaining."},
          {"id": "medium", "file": "Qwen3.5-2B", "size": 1_280_835_840, "exact": 1_280_835_840, "sha": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "needs": 6, "say": "The middle way for a laptop without a graphics card."},
          {"id": "large", "file": "Qwen3.5-4B", "size": 2_740_000_000, "exact": 0, "sha": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "needs": 12, "say": "Understands and writes best, but thinks slowly."}]
+# A small model that was made for nothing but translating: Hy-MT2 by Tencent (Apache 2.0), 33 languages.
+TONGUE = {"file": "Hy-MT2-1.8B-Q4_K_M", "name": "Hy-MT2", "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf", "size": 1_133_080_448, "sha": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699", "needs": 4}
 REST = 300
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 OLLAMA = "http://127.0.0.1:11434"
@@ -308,6 +310,41 @@ class Spirit:
                 raise ValueError("She lost the thread. Ask again with fewer words.") from e
             except (OSError, ValueError) as e:
                 raise ValueError("She fell asleep in the middle of the sentence. Ask again.") from e
+
+    # ---------- the translator ----------
+    def tongue(self) -> Path | None:
+        """The model that translates, when it is here."""
+        f = home() / f"{TONGUE['file']}.gguf"
+        return f if f.is_file() and self.server() else None
+
+    def bring_tongue(self, step) -> str:
+        if sys.platform not in ENGINE:
+            raise ValueError("The engine is not available for this system.")
+        home().mkdir(parents=True, exist_ok=True)
+        first = 0 if self.server() else ENGINE[sys.platform][1]
+        whole = first + TONGUE["size"]
+        if shutil.disk_usage(home()).free < whole * 1.15:
+            raise ValueError(f"There is not enough room on the disk: about {whole / 1e9:.1f} GB are needed.")
+        self.engine(lambda n: step(n // 1_000_000, whole // 1_000_000))
+        eyes.download(TONGUE["url"], home() / f"{TONGUE['file']}.gguf", TONGUE["size"], lambda n: step((first + n) // 1_000_000, whole // 1_000_000), sha256=TONGUE["sha"])
+        return "The translator is here."
+
+    def interpret(self, messages, most=1500) -> str:
+        """The answer of the translator. It works on this computer alone, and takes turns with Warqa's mind."""
+        f = self.tongue()
+        if not f:
+            raise ValueError("The translator is not on this computer.")
+        with self.talk:
+            self.wake(seer={"file": f, "name": TONGUE["name"], "eye": ""})
+            self.used = time.monotonic()
+            body = {"messages": messages, "stream": False, "max_tokens": most, "temperature": 0, "repeat_penalty": 1.05}
+            try:
+                with LOCAL.open(urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"}), timeout=420) as r:
+                    d = json.load(r)
+                self.used = time.monotonic()
+                return str(d["choices"][0]["message"]["content"] or "").strip()
+            except (OSError, ValueError, KeyError, IndexError) as e:
+                raise ValueError("The translator stopped in the middle. Try again.") from e
 
     def see(self, seer: dict, messages, shape, halt=lambda: False) -> str:
         """The answer of a model that looks at a picture. It gives way as soon as the reader needs her."""

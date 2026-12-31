@@ -107,13 +107,53 @@ class Voice:
     def _say(self, system: str, body: str) -> str:
         for n in range(TRIES):
             try:
-                return re.sub(r"^\s*```\w*\n|\n```\s*$", "", self.ask([{"role": "system", "content": system}, {"role": "user", "content": body}], min(8000, 500 + len(body))))
+                return re.sub(r"^\s*```\w*\n|\n```\s*$", "", self.ask([*([{"role": "system", "content": system}] if system else []), {"role": "user", "content": body}], min(8000, 500 + len(body))))
             except ValueError as e:
                 if n == TRIES - 1 or not re.search(r"full|silent|busy|later|limit", str(e), re.I):
                     raise
                 self.tell("The service is full. I go on in a moment.")
                 time.sleep(20)
         return ""
+
+
+class Interpreter(Voice):
+    """The model that was made for translating. It gets a few lines at a time and no instructions about the document; what does not come back as it should is asked again, line by line."""
+
+    def _load(self, load: list[str], again=True) -> None:
+        group: list = []
+        for t in [*load, None]:
+            if group and (t is None or MARK.search(t) or MARK.search(group[-1]) or len(group) > 7 or sum(map(len, group)) + len(t) > 700):
+                self._some(group)
+                group = []
+            if t is not None:
+                group.append(t)
+
+    def _some(self, group: list[str]) -> None:
+        got = [x.strip() for x in self._ask("\n".join(map(_flat, group))).split("\n") if x.strip()]
+        if len(got) == len(group) and (len(group) == 1 or all(_sound(a, b, self.to) for a, b in zip(group, got))):
+            self.memo.update(zip(group, got))
+            return
+        for t in group:
+            one = " ".join(self._ask(_flat(t)).split()) if len(group) > 1 else " ".join(got)
+            if MARK.search(t) and [n for n, _ in MARK.findall(one)] != [n for n, _ in MARK.findall(t)]:      # a mark was lost: the words are what counts
+                one = " ".join(self._ask(_flat(re.sub(r"</?\d+>", "", t))).split())
+            if one:
+                self.memo[t] = one
+
+    def _ask(self, text: str) -> str:
+        keep = " Keep every mark such as <1> and </1>, each around the words that mean the same." if MARK.search(text) else ""
+        return self._say("", f"Translate the following text into {LANG[self.to]}.{keep} Note that you should only output the translated result without any additional explanation:\n\n{text}")
+
+
+def _sound(a: str, b: str, to: str) -> bool:
+    """Whether a line can be the translation of another: the same numbers, the right letters, a likely length."""
+    a, b = re.sub(r"</?\d+>", "", a), re.sub(r"</?\d+>", "", b)
+    words = re.findall(r"[^\W\d_]{2,}", a)
+    if _numbers(a) != _numbers(b) or not b.strip():
+        return False
+    if len(words) > 3 and (not .3 < len(b) / len(a) < 3.4 or (to == "ar") != _arabic(b) and _arabic(a) != (to == "ar")):
+        return False
+    return not (len(words) > 5 and _flat(a).lower() == _flat(b).lower())
 
 
 def _flat(t: str) -> str:
@@ -131,11 +171,72 @@ def _loads(l: list[str]) -> list[list[str]]:
     return [x for x in out if x]
 
 
-def voice(out, to: str, tell=lambda t: None, about="", books=True) -> Voice:
-    """Warqa's own mind, or the service that the reader chose for her."""
+def voice(out, to: str, tell=lambda t: None, about="", books=True, by="") -> Voice:
+    """The translator when it is here, or Warqa's own mind, or the service that the reader chose for her. by: "mind" when the reader wants her."""
     from .spirit import Spirit
     sp = Spirit(Path(out))
+    if by != "mind" and sp.tongue():
+        return Interpreter(sp.interpret, to, "", tell)
     return Voice(lambda messages, most: sp.whole(messages, most, heat=.1, books=books), to, about, tell)
+
+
+# ---------- how good is it? ----------
+# The same twelve sentences, written by hand in three languages. A translation is compared with the one a person wrote.
+TRIAL = [("The exam will take place on Monday 12 January at 9 o'clock in room 14. Bring your student card.", "L'examen aura lieu le lundi 12 janvier à 9 heures en salle 14. Apportez votre carte d'étudiant.", "سيجرى الامتحان يوم الاثنين 12 جانفي على الساعة 9 في القاعة 14. أحضروا بطاقة الطالب."),
+         ("The order was sent this morning. You will pay 120 dinars when it arrives.", "La commande a été envoyée ce matin. Vous paierez 120 dinars à la livraison.", "تم إرسال الطلبية هذا الصباح. ستدفعون 120 دينارا عند التسليم."),
+         ("Dear colleagues, the meeting of the department is postponed to next week.", "Chers collègues, la réunion du département est reportée à la semaine prochaine.", "الزملاء الأعزاء، تم تأجيل اجتماع القسم إلى الأسبوع القادم."),
+         ("A function is continuous when small changes of its argument cause only small changes of its value.", "Une fonction est continue lorsque de petites variations de son argument n'entraînent que de petites variations de sa valeur.", "تكون الدالة متصلة عندما لا تؤدي التغيرات الصغيرة في متغيرها إلا إلى تغيرات صغيرة في قيمتها."),
+         ("Please send the missing documents before the end of the month, otherwise your file will be closed.", "Veuillez envoyer les documents manquants avant la fin du mois, sinon votre dossier sera clôturé.", "يرجى إرسال الوثائق الناقصة قبل نهاية الشهر، وإلا سيتم إغلاق ملفكم."),
+         ("The model was trained on 5000 images and tested on 1000 images it had never seen.", "Le modèle a été entraîné sur 5000 images et testé sur 1000 images qu'il n'avait jamais vues.", "تم تدريب النموذج على 5000 صورة واختباره على 1000 صورة لم يرها من قبل."),
+         ("The tenant must pay the rent before the fifth day of each month.", "Le locataire doit payer le loyer avant le cinquième jour de chaque mois.", "يجب على المستأجر دفع الإيجار قبل اليوم الخامس من كل شهر."),
+         ("This lamp is made of wood and glass. It is delivered with a warranty of two years.", "Cette lampe est en bois et en verre. Elle est livrée avec une garantie de deux ans.", "هذا المصباح مصنوع من الخشب والزجاج. يتم تسليمه مع ضمان لمدة سنتين."),
+         ("I certify that this work is my own and that all sources are cited.", "Je certifie que ce travail est le mien et que toutes les sources sont citées.", "أشهد أن هذا العمل من إنجازي وأن جميع المصادر مذكورة."),
+         ("Compute the average of the marks and explain your result in one sentence.", "Calculez la moyenne des notes et expliquez votre résultat en une phrase.", "احسب معدل الأعداد واشرح نتيجتك في جملة واحدة."),
+         ("The patient should drink a lot of water and rest for three days.", "Le patient doit boire beaucoup d'eau et se reposer pendant trois jours.", "يجب على المريض أن يشرب الكثير من الماء وأن يستريح لمدة ثلاثة أيام."),
+         ("We thank you for your trust and remain at your disposal for any question.", "Nous vous remercions de votre confiance et restons à votre disposition pour toute question.", "نشكركم على ثقتكم ونبقى على ذمتكم لأي سؤال.")]
+WAYS = ("en-fr", "fr-en", "en-ar", "ar-en", "fr-ar", "ar-fr")
+
+
+def near(got: str, want: str, n=6, beta=2) -> float:
+    """chrF: how many groups of letters two sentences share, from 0 to 100. Good translations by different people come to about 50 to 70."""
+    from collections import Counter
+    clean = lambda t: re.sub(r"\s+", "", re.sub("[\u064b-\u0652\u0640]", "", t.lower()).translate(_AR)).replace("أ", "ا").replace("إ", "ا")
+    a, b, p, r = clean(got), clean(want), [], []
+    for k in range(1, n + 1):
+        x, y = (Counter(t[i:i + k] for i in range(len(t) - k + 1)) for t in (a, b))
+        if x and y:
+            same_ = sum((x & y).values())
+            p.append(same_ / sum(x.values()))
+            r.append(same_ / sum(y.values()))
+    if not p or not sum(p) + sum(r):
+        return 0.0
+    p, r = sum(p) / len(p), sum(r) / len(r)
+    return round(100 * (1 + beta * beta) * p * r / (beta * beta * p + r), 1) if p + r else 0.0
+
+
+def tried(out) -> dict:
+    from . import vault
+    return vault.shaped(vault.load(Path(out) / "translators.json", {}), tongue=dict, mind=dict)
+
+
+def trial(out, by: str, step) -> str:
+    """Twelve sentences in six directions. Only these sentences are used, never the files of the reader."""
+    from . import vault
+    at = {"en": 0, "fr": 1, "ar": 2}
+    ways, texts, start = {}, {}, time.monotonic()
+    for n, w in enumerate(WAYS):
+        step(n, len(WAYS), w)
+        a, b = w.split("-")
+        v = voice(out, b, by=by)
+        got = v.lines([t[at[a]] for t in TRIAL])
+        texts[w] = [[t[at[a]], got.get(t[at[a]], ""), t[at[b]]] for t in TRIAL]
+        ways[w] = round(sum(near(x[1], x[2]) for x in texts[w]) / len(TRIAL), 1)
+    seconds = time.monotonic() - start
+    from .spirit import Spirit
+    sp = Spirit(Path(out))
+    name = "Hy-MT2" if by != "mind" else (sp.by or sp.choice() or {}).get("name", "")
+    vault.save(Path(out) / "translators.json", {**tried(out), by: {"name": name, "score": round(sum(ways.values()) / len(ways), 1), "ways": ways, "texts": texts, "speed": round(sum(len(x[0].split()) for l in texts.values() for x in l) / max(.1, seconds), 1), "on": int(time.time())}})
+    return "The test is done."
 
 
 # ---------- the files ----------
@@ -375,7 +476,7 @@ def _put(units: list, say: Voice) -> dict:
         if new is None:
             continue
         n, words = n + 1, words + len(u.bare().split())
-        if _numbers(u.bare()) != _numbers(_plain(new)):
+        if _numbers(u.bare()) != _numbers(_plain(new)) or not _sound(u.bare(), _plain(new), say.to):      # a number, or a line that stayed in its language
             odd.append([_flat(u.bare())[:160], _plain(new)[:160]])
         loose += not u.write(new)
     return {"n": n, "words": words, "left": [_plain(t)[:160] for t in say.left], "loose": loose, "odd": odd, "notes": []}
