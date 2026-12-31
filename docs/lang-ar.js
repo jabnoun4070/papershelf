@@ -5445,7 +5445,7 @@ Lang.add({
 "Translating twelve sentences in six directions": "ترجمة اثنتي عشرة جملة في ستة اتجاهات",
 "The translator is coming. You can go on working.": "المترجم في الطريق. يمكنك مواصلة العمل.",
 "A better translator, for this computer": "مترجم أفضل، لهذا الحاسوب",
-"Hy-MT2 by Tencent, under the Apache licence. It is small, translates between English, French, Arabic and thirty other languages, and needs no internet once it is here.": "Hy-MT2 من Tencent برخصة Apache. صغير، يترجم بين الإنجليزية والفرنسية والعربية وثلاثين لغة أخرى، ولا يحتاج إلى الإنترنت بعد تنزيله.",
+"Hy-MT2 by Tencent, under the Apache licence. It is small, translates between English, French, Arabic and thirty other languages, and needs no internet once it is here.": "نموذج Hy-MT2 من Tencent برخصة Apache. صغير، يترجم بين الإنجليزية والفرنسية والعربية وثلاثين لغة أخرى، ولا يحتاج إلى الإنترنت بعد تنزيله.",
 "({} of 100, a person comes to about 60 to 70)": "({} من 100، والإنسان يبلغ نحو 60 إلى 70)",
 "{}, {} words in a second.": "{}، {} كلمة في الثانية.",
 "A translator": "مترجم",

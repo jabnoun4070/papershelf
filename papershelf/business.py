@@ -993,7 +993,12 @@ def about(out, work=None) -> dict:
         n = db.execute("SELECT (SELECT COUNT(*) FROM orders), (SELECT COUNT(*) FROM client), (SELECT COUNT(DISTINCT code) FROM item), (SELECT COALESCE(SUM(n),0) FROM src)").fetchone()
         years = [r[0] for r in db.execute("SELECT DISTINCT substr(day,1,4) AS y FROM orders WHERE day<>'' ORDER BY y DESC")]
         couriers = [r[0] for r in db.execute("SELECT courier FROM orders WHERE courier<>'' GROUP BY courier COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 12")]
-    return {**conf, "years": years, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "towns": towns_(), "ways": {k: t for k, t, _ in market.VIA}, "old": old, "couriers": couriers, "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
+    return {**conf, "years": years, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "towns": towns_(), "ar": arabic_(), "ways": {k: t for k, t, _ in market.VIA}, "old": old, "couriers": couriers, "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
+
+
+def arabic_() -> dict:
+    """The Arabic name of every governorate and town that the page can show."""
+    return {p[0]: p[1] for p in reversed(towns.book()["place"]) if p[1] and p[4] in "gd"}
 
 
 def towns_() -> dict:
