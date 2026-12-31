@@ -121,7 +121,7 @@ async function view(a, o = {}) {
     const near = k => q => { const p = house(), w = q.replace(/\D/g, ""), l = (p?.[k] || []).map(x => ({k: "place", t: x.v, s: p.short || p.name})).filter(x => !q || (k === "street" ? fold(x.t).includes(fold(q)) : w && x.t.replace(/\D/g, "").includes(w))); const has = k === "phones" && w.length > 5 ? others.filter(x => now(x.phones).some(y => y.v.replace(/\D/g, "").includes(w))).map(x => ({k: "person", t: x.name, s: tr("has this number already"), go: to(x)})) : []; return [...has, ...l]; };
     F.phones.offer = near("phones"); F.fax.offer = near("fax"); F.street.offer = near("street");
     if (!c.id) F.name.offer = q => q.length < 2 ? [] : [...find(others, q, x => [x.name, ...x.also || []]).map(x => ({k: "person", t: x.name, s: tr("is here already, open the card"), go: to(x)})), ...find(B.linked?.filter(x => !x.id) || [], q, x => [x.name]).map(x => ({k: "asked", t: x.name, s: "LinkedIn", then: () => { if (!F.post.value) F.post.value = x.post || ""; }}))];
-    /* “isimm” becomes the full name, and a post gets the spelling that the others have */
+    /* The short name of an institute becomes the full one, and a post gets the spelling that the others have */
     F.org.tidy = () => { const p = house(); if (p) F.org.value = p.name; }; for (const [k, cut, by] of [["post", /,\s*/, ", "], ["unit", /;\s*/, "; "]]) F[k].tidy = () => { const l = pool(k, cut); F[k].value = F[k].value.split(cut).map(t => t.trim()).filter(Boolean).map(t => l.find(x => fold(x.t) === fold(t))?.t || t).join(by); };
     F.org.addEventListener("change", F.org.tidy);
   }
