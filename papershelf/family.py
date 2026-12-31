@@ -239,7 +239,7 @@ def group(papers: list, text, memo=None) -> dict:
     for g in sets.values():
         if len(g) < 2:
             continue
-        g.sort(key=lambda i: (-(P[i].get("size") or [0])[0], -_rank(P[i]["file"]), -when(P[i]), order.get(Path(P[i]["file"]).suffix.lower()[1:], 1), len(P[i]["file"])))
+        g.sort(key=lambda i: ("missing" in P[i], -(P[i].get("size") or [0])[0], -_rank(P[i]["file"]), -when(P[i]), order.get(Path(P[i]["file"]).suffix.lower()[1:], 1), len(P[i]["file"])))
         first = g[0]
         P[first]["editions"] = []
         for o in g[1:]:

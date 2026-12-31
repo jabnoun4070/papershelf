@@ -14,6 +14,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import zlib
 from pathlib import Path
 
 import numpy as np
@@ -172,13 +173,18 @@ def _ideas(counts, ids):
     """Words that mean the same in another language count as one: "examen", "exam" and "امتحان" become the idea "#7". said: {id: {idea: its own word}}"""
     from .living import LOOSE
     from .meaning import _key, words
-    known, memo, out, said = words(), {}, {}, {}
+    known, memo, out, said, first = words(), {}, {}, {}, {}
+    begins = {k.split(" ")[0] for k in known.at}
     for i in ids:
         c, mine = {}, {}
         for w, n in counts[i].items():
             k = memo.get(w)
             if k is None:
-                at = known.at.get(_key(w)) if w not in LOOSE else None
+                a = w.split(" ", 1)[0]          # most words begin no line of the list: they are told apart by their first word
+                go = first.get(a)
+                if go is None:
+                    go = first[a] = (_key(a).split(" ")[0] or None) in begins or not _key(a)
+                at = known.at.get(_key(w)) if go and w not in LOOSE else None
                 k = memo[w] = f"#{at[0]}" if at else w
             c[k] = c.get(k, 0) + n
             if k is not w and k[0] == "#":
@@ -187,62 +193,154 @@ def _ideas(counts, ids):
     return out, said
 
 
-def similar(papers: list[dict], counts: dict, limit=6) -> dict:
-    """For each document, the ones that share its rarest words: {id: [[id, score, [shared words]]]}"""
-    ids = [m["id"] for m in papers if m["id"] in counts]
-    if len(ids) < 2:
-        return {}
-    counts, said = _ideas(counts, ids)
-    word, rows, terms, times = {}, [], [], []   # every term gets a number
-    for n, i in enumerate(ids):
-        c = counts[i]
-        rows.append(len(c))
-        terms += [word.setdefault(k, len(word)) for k in c]
-        times += c.values()
-    names = list(word)
-    row, term = np.repeat(np.arange(len(ids)), rows), np.array(terms, np.int64)
-    freq = np.bincount(term, minlength=len(names))
-    raw = (1 + np.log(np.array(times, float))) * np.log(1 + len(ids) / freq[term])
-    norm = np.sqrt(np.bincount(row, raw ** 2, len(ids)))
-    norm[norm == 0] = 1
-    kind = {m["id"]: m for m in papers}
-    ok = (freq[term] > 1) & (freq[term] <= max(3, .4 * len(ids)))
-    vec, ends = [], np.r_[0, np.cumsum(rows)]
-    for n, i in enumerate(ids):                 # the 120 words that say most about each document
-        a, b = ends[n], ends[n + 1]
-        head, k, v = fold(kind[i]["title"]), term[a:b][ok[a:b]], raw[a:b][ok[a:b]] / norm[n]
-        v = v * np.array([1.8 if said[i].get(names[j], names[j]) in head else 1 for j in k.tolist()]) if len(k) else v
-        best = np.argsort(-v, kind="stable")[:120]
-        vec.append((k[best], v[best]))
-    pt = np.concatenate([k for k, _ in vec])
-    pd, pv = np.repeat(np.arange(len(ids)), [len(k) for k, _ in vec]), np.concatenate([v for _, v in vec])
-    o = np.argsort(pt, kind="stable")
-    pt, pd, pv = pt[o], pd[o], pv[o]
-    first, last = np.searchsorted(pt, np.arange(len(names))), np.searchsorted(pt, np.arange(len(names)), "right")
-    place, out = {i: n for n, i in enumerate(ids)}, {}
-    for n, i in enumerate(ids):
-        k, v = vec[n]
-        if not len(k):
-            continue
-        size = last[k] - first[k]
-        at = np.repeat(first[k] - np.r_[0, np.cumsum(size)[:-1]], size) + np.arange(size.sum())
-        who, part, of = pd[at], pv[at] * np.repeat(v, size), np.repeat(np.arange(len(k)), size)
-        score, many = np.bincount(who, part, len(ids)), np.bincount(who, minlength=len(ids))
-        score[many < 3] = 0
-        score[[place[s] for s in {*(kind[i].get("same") or ()), i} if s in place]] = 0
-        rows_ = []
-        for j in np.argsort(-score, kind="stable")[:limit].tolist():
-            if score[j] < .05:
-                break
-            mine = who == j
-            shared: list = []
-            for w in k[of[mine][np.argsort(-part[mine], kind="stable")]].tolist():
-                a, b = said[i].get(names[w], names[w]), said[ids[j]].get(names[w], names[w])
-                if not any(a in s or s in a for s in shared):
-                    shared.append(a if a == b or a[:4] == b[:4] else f"{a} = {b}")
-                if len(shared) == 4:
-                    break
-            rows_.append([ids[j], round(float(score[j]), 3), shared])
-        if rows_:
-            out[i] = rows_
+BEST, ALONE, LEAST = 120, 60, .05               # words kept of each document, those that no other one has yet, and the weakest likeness that is shown
+
+
+def _number(w: str) -> int:
+    """The same number for the same word in every session."""
+    return int.from_bytes(hashlib.blake2b(w.encode("utf-8", "ignore"), digest_size=8).digest(), "little")
+
+
+class _Vector:
+    """The words that say most about one document: their numbers, their weights and how they are written in it."""
+    __slots__ = ("mark", "k", "v", "names")
+
+    def __init__(self, mark, k, v, names):
+        self.mark, self.k, self.v, self.names = mark, k, v, names
+
+    def pack(self) -> bytes:
+        return self.mark.encode() + len(self.k).to_bytes(2, "little") + self.k.tobytes() + self.v.tobytes() + "\n".join(self.names).encode("utf-8", "ignore")
+
+    @classmethod
+    def of(cls, b: bytes):
+        n = int.from_bytes(b[8:10], "little")
+        return cls(b[:8].decode(), np.frombuffer(b, np.uint64, n, 10), np.frombuffer(b, np.float32, n, 10 + 8 * n), b[10 + 12 * n:])
+
+    def said(self) -> list:
+        if isinstance(self.names, bytes):
+            self.names = self.names.decode("utf-8", "replace").split("\n")
+        return self.names
+
+
+def _mark(m: dict) -> str:
+    return hashlib.md5(m["title"].encode("utf-8", "ignore")).hexdigest()[:8]
+
+
+def _weigh(papers: list, counts: dict, freq: dict, size: int) -> dict:
+    """The vector of each of these documents. freq: in how many documents of the library an idea stands."""
+    counts, said = _ideas(counts, [m["id"] for m in papers])
+    out = {}
+    for m in papers:
+        i, c = m["id"], counts[m["id"]]
+        names = list(c)
+        seen = np.array([freq.get(w, 1) for w in names], float)
+        raw = (1 + np.log(np.array(list(c.values()), float))) * np.log(1 + size / seen) if names else np.zeros(0)
+        ok = np.flatnonzero(seen <= max(3, .4 * size))
+        v, head = raw[ok] / (np.sqrt((raw ** 2).sum()) or 1), fold(m["title"])
+        own = [said[i].get(names[j], names[j]) for j in ok.tolist()]
+        if len(v):
+            v = v * np.array([1.8 if w in head else 1 for w in own])
+        o = np.argsort(-v, kind="stable")
+        one = seen[ok][o] == 1                  # nobody shares it today, a file of tomorrow may
+        best = [*o[~one][:BEST].tolist(), *o[one][:ALONE].tolist()]
+        out[i] = _Vector(_mark(m), np.array([_number(names[ok[j]]) for j in best], np.uint64), v[best].astype(np.float32), [own[j] for j in best])
     return out
+
+
+class _Near:
+    """All vectors together, sorted by word, so that the documents that share a word stand side by side."""
+
+    def __init__(self, papers: list, vec: dict):
+        self.ids = [m["id"] for m in papers]
+        self.place, self.vec = {i: n for n, i in enumerate(self.ids)}, vec
+        self.same = {m["id"]: {*(m.get("same") or ())} for m in papers}
+        k = np.concatenate([vec[i].k for i in self.ids])
+        d = np.repeat(np.arange(len(self.ids)), [len(vec[i].k) for i in self.ids])
+        o = np.argsort(k, kind="stable")
+        self.k, self.d, self.v = k[o], d[o], np.concatenate([vec[i].v for i in self.ids]).astype(float)[o]
+
+    def score(self, i: str):
+        """How near every document is to this one, and which words did it."""
+        x = self.vec[i]
+        first, last = np.searchsorted(self.k, x.k), np.searchsorted(self.k, x.k, "right")
+        size = last - first
+        at = np.repeat(first - np.r_[0, np.cumsum(size)[:-1]], size) + np.arange(size.sum()) if len(x.k) else np.zeros(0, int)
+        who, part, of = self.d[at], self.v[at] * np.repeat(x.v.astype(float), size), np.repeat(np.arange(len(x.k)), size)
+        score, many = np.bincount(who, part, len(self.ids)), np.bincount(who, minlength=len(self.ids))
+        score[many < 3] = 0
+        score[[self.place[s] for s in {*self.same[i], i} if s in self.place]] = 0
+        return score, who, part, of
+
+    def row(self, i: str, j: int, got) -> list:
+        score, who, part, of = got
+        mine, x, y, shared = who == j, self.vec[i], self.vec[self.ids[j]], []
+        there = {k: n for n, k in enumerate(y.k.tolist())}
+        for n in of[mine][np.argsort(-part[mine], kind="stable")].tolist():
+            a, b = x.said()[n], y.said()[there[int(x.k[n])]]
+            if not any(a in s or s in a for s in shared):
+                shared.append(a if a == b or a[:4] == b[:4] else f"{a} = {b}")
+            if len(shared) == 4:
+                break
+        return [self.ids[j], round(float(score[j]), 3), shared]
+
+    def best(self, i: str, limit: int, got=None) -> list:
+        got = got or self.score(i)
+        return [self.row(i, j, got) for j in np.argsort(-got[0], kind="stable")[:limit].tolist() if got[0][j] >= LEAST]
+
+
+def similar(papers: list[dict], counts, limit=6, memo=None) -> dict:
+    """For each document, the ones that share its rarest words: {id: [[id, score, [shared words]]]}
+
+    counts: the words of each document, or a question that gives them for some documents. With a memo only new documents are compared with the
+    others: how rare a word is changes slowly, so everything is weighed again when the library has grown or shrunk by a tenth."""
+    memo = memo or NoMemo()
+    ask = counts if callable(counts) else lambda ids=None: counts
+    old = memo.recall("ideas").get("*")
+    base = json.loads(zlib.decompress(old)) if old else {}
+    here = {m["id"] for m in papers}
+    vec = {i: _Vector.of(b) for i, b in memo.recall("vec").items() if i in here} if base else {}
+    late = [m for m in papers if m["id"] not in vec or vec[m["id"]].mark != _mark(m)]
+    size = len(papers)
+    if not base or not .9 * base["n"] <= size <= 1.1 * base["n"] or len(late) > max(3, .1 * size):
+        return _all(papers, ask(), limit, memo)
+    words = ask([m["id"] for m in late]) if late else {}
+    vec |= (new := _weigh([m for m in late if m["id"] in words], words, base["freq"], base["n"]))
+    papers = [m for m in papers if m["id"] in vec]
+    if len(papers) < 2:
+        return {}
+    rows = {i: json.loads(v) for i, v in memo.recall("near").items() if i in vec}
+    gone = lambda i: i not in vec or i in new
+    todo = {*new, *(i for i, r in rows.items() if any(gone(x[0]) for x in r)), *(i for i in vec if i not in rows)}
+    if not todo:
+        return {i: r for i, r in rows.items() if r}
+    near, fresh = _Near(papers, vec), {}
+    for i in todo:
+        got = near.score(i)
+        fresh[i] = near.best(i, limit, got)
+        for j in np.flatnonzero(got[0] >= LEAST).tolist() if i in new else ():      # the others learn about the new one
+            o = near.ids[j]
+            r = fresh.get(o, rows.get(o))
+            if o in todo or r is None or i in near.same[o] or len(r) >= limit and r[-1][1] >= got[0][j]:
+                continue
+            fresh[o] = sorted([*r, near.row(o, near.place[i], near.score(o))], key=lambda x: -x[1])[:limit]
+    memo.keep("vec", {i: v.pack() for i, v in new.items()})
+    memo.keep("near", {i: json.dumps(r, ensure_ascii=False) for i, r in fresh.items()})
+    return {i: r for m in papers if (r := fresh.get(i := m["id"], rows.get(i)))}
+
+
+def _all(papers: list, counts: dict, limit: int, memo) -> dict:
+    papers = [m for m in papers if m["id"] in counts]
+    if len(papers) < 2:
+        return {}
+    freq: dict = {}
+    for c in _ideas(counts, [m["id"] for m in papers])[0].values():
+        for w in c:
+            freq[w] = freq.get(w, 0) + 1
+    freq = {w: n for w, n in freq.items() if n > 1}
+    vec = _weigh(papers, counts, freq, len(papers))
+    near = _Near(papers, vec)
+    out = {i: near.best(i, limit) for i in near.ids}
+    memo.keep("ideas", {"*": zlib.compress(json.dumps({"n": len(papers), "freq": freq}, ensure_ascii=False).encode("utf-8", "ignore"), 1)})
+    memo.keep("vec", {i: v.pack() for i, v in vec.items()})
+    memo.keep("near", {i: json.dumps(r, ensure_ascii=False) for i, r in out.items()})
+    return {i: r for i, r in out.items() if r}

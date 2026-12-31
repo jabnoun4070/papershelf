@@ -257,6 +257,9 @@ def print_pages(out, pid, which, notes=True, clean=False, to: Path | None = None
     else:
         p = room.shelve(name, "remake", [pid], folder=PDFS)
     to_pdf(Path(out), data, p, m["title"])
+    from . import fromphoto, seen
+    if any(fromphoto.arabic(d) for d in data["pages"]):
+        seen.note(p, [[[t["x0"] / d["w"], t["y0"] / d["h"], t["x1"] / d["w"], t["y1"] / d["h"], t["t"]] for t in fromphoto.things(d) if t["k"] == "text"] for d in data["pages"]] if not clean else [])
     if not clean:
         try:
             pdftext.lines(p)

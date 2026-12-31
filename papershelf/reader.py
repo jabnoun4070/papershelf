@@ -21,13 +21,13 @@ from .structure import APPENDIX, NUMBERED, REFERENCES, build_blocks, find_floats
 VERSION = 8             # raise it when results change, so that libraries are rebuilt
 
 
-def read_pdf(path: Path, out: Path, filename: str, scanned_pages=(), words=None, extra=None, mend=False, lang="") -> dict:
+def read_pdf(path: Path, out: Path, filename: str, scanned_pages=(), words=None, extra=None, mend=False, lang="", own=()) -> dict:
     pdf = pdfium.PdfDocument(str(path))
     out.mkdir(parents=True, exist_ok=True)
     pages = []
     for i in range(len(pdf)):
         pulse.beat()
-        pages.append(read_page(pdf, i, (words or {}).get(i + 1), (extra or {}).get(i + 1, ())))
+        pages.append(read_page(pdf, i, (words or {}).get(i + 1), (extra or {}).get(i + 1, ()), i + 1 in own))
     pulse.beat(1200)                            # what follows looks at the whole book at once
     if mend:                                    # Arabic letters stored wrongly, and no Tesseract to read them from the picture
         for ln in (a for p in pages for a in p.lines):

@@ -22,6 +22,7 @@ CREATE INDEX IF NOT EXISTS links_b ON links(b);
 CREATE TABLE IF NOT EXISTS cards(id TEXT PRIMARY KEY, stamp TEXT, card TEXT);
 CREATE TABLE IF NOT EXISTS rows(n INTEGER PRIMARY KEY, id TEXT, card INTEGER, ref INTEGER);
 CREATE INDEX IF NOT EXISTS rows_id ON rows(id);
+CREATE INDEX IF NOT EXISTS docs_stamp ON docs(id, stamp);
 CREATE VIRTUAL TABLE IF NOT EXISTS t USING fts5(look, body UNINDEXED, id UNINDEXED, kind UNINDEXED, i UNINDEXED, page UNINDEXED, ref UNINDEXED, tokenize='unicode61 remove_diacritics 2', prefix='3 4');
 CREATE VIRTUAL TABLE IF NOT EXISTS names USING fts5(path, id UNINDEXED, tokenize='trigram');
 """
@@ -42,6 +43,8 @@ def connect(out: Path) -> sqlite3.Connection:
                     raise sqlite3.DatabaseError("another version")
                 db.executescript(TABLES)
                 db.execute(f"PRAGMA user_version={SCHEMA}")
+            elif not db.execute("SELECT 1 FROM sqlite_master WHERE name = 'docs_stamp'").fetchone():      # libraries made before 2.27
+                db.execute("CREATE INDEX IF NOT EXISTS docs_stamp ON docs(id, stamp)")
             return db
         except sqlite3.OperationalError:        # busy or not writable: not a reason to throw it away
             if db:
@@ -114,12 +117,13 @@ class Store:
 
     # ---- the documents
     def stamps(self) -> dict:
-        return dict(self.db.execute("SELECT id, stamp FROM docs"))
+        return dict(self.db.execute("SELECT id, stamp FROM docs INDEXED BY docs_stamp"))
 
-    def put(self, pid: str, stamp: int, data: dict) -> None:
+    def put(self, pid: str, stamp: int, data: dict, late: set | None = None) -> None:
+        """late: many are put at once, and what has to be forgotten is only noted in it."""
         old = self.db.execute("SELECT read FROM docs WHERE id = ?", (pid,)).fetchone()
         if old and old[0] != data["read"]:      # read again: what was worked out from the old text is forgotten
-            self.forget([pid])
+            self.forget([pid]) if late is None else late.add(pid)
         self.db.execute("INSERT OR REPLACE INTO docs VALUES (?,?,?,?,?,(SELECT extra FROM docs WHERE id = ?))",
                         (pid, stamp, data["read"], _dump(data["meta"]), _dump(data["counts"]), pid))
 
@@ -127,8 +131,11 @@ class Store:
         """{id: (read, meta, extra)}"""
         return {i: (r, json.loads(m), json.loads(x) if x else {}) for i, r, m, x in self.db.execute("SELECT id, read, meta, extra FROM docs")}
 
-    def counts(self) -> dict:
-        return {i: json.loads(c) for i, c in self.db.execute("SELECT id, counts FROM docs")}
+    def counts(self, ids=None) -> dict:
+        """The words of all documents, or of these."""
+        if ids is None:
+            return {i: json.loads(c) for i, c in self.db.execute("SELECT id, counts FROM docs")}
+        return {i: json.loads(r[0]) for i in ids if (r := self.db.execute("SELECT counts FROM docs WHERE id = ?", (i,)).fetchone())}
 
     def extra(self, rows: dict) -> None:
         """What was decided by looking at the whole library: versions, project, subject."""
@@ -148,11 +155,11 @@ class Store:
         self.db.executemany("INSERT OR REPLACE INTO memo VALUES (?,?,?)", [(what, k, v) for k, v in rows.items()])
 
     def forget(self, ids) -> None:
-        ids = list(ids)
-        if len(ids) > 40:                       # a new version of the reader: all of it is worked out again
-            return self.db.execute("DELETE FROM memo") and None
-        for i in ids:                           # one file: its own rows, and every pair with it
-            self.db.execute("DELETE FROM memo WHERE id = ? OR id LIKE ? OR id LIKE ?", (i, f"{i}%", f"%|{i}%"))
+        """Everything worked out about these files: their own rows, and every pair with one of them."""
+        ids = set(ids)
+        if ids:
+            long = {len(i) for i in ids}
+            self.db.executemany("DELETE FROM memo WHERE what = ? AND id = ?", [(w, k) for w, k in self.db.execute("SELECT what, id FROM memo").fetchall() if any(p[:n] in ids for p in k.split("|") for n in long)])
 
     # ---- the graph
     def save_links(self, rows) -> None:

@@ -107,7 +107,7 @@ def cover(rows: list) -> dict | None:
 
 def read(out, m: dict) -> dict:
     """{post, cover} of one picture. Reading takes seconds, so it is done once."""
-    from . import eyes, people, studio
+    from . import eyes, people, seen, studio
     from .library import read_json, write_json
     if "picture" not in (m.get("what") or "").lower() or m.get("private"):
         return {}
@@ -116,9 +116,10 @@ def read(out, m: dict) -> dict:
         return old
     from . import gist
     had = gist.of(out, m["id"])                 # the eyes were here before
-    if not had and (not eyes.ready() or not _worth(out, m)):
+    got = had["rows"] if had else (seen.of(out, m["id"]) or [None])[0]
+    if got is None and (not eyes.ready() or not _worth(out, m)):
         return {}
-    rows = had["rows"] if had else people._seen(studio.picture(out, m["id"], 1).convert("RGB"))
+    rows = got if got is not None else people._seen(studio.picture(out, m["id"], 1).convert("RGB"))
     got = {"v": READ, "post": post(rows, m.get("changed") or dt.datetime.now().timestamp()), "cover": cover(rows)}
     if kept.parent.is_dir():
         write_json(kept, got)
@@ -155,6 +156,9 @@ def settle(out, papers: list) -> None:
         if "picture" not in (m.get("what") or "").lower() or m.get("title_source") not in ("document", "file name"):
             continue
         got = read_json(Path(out) / "papers" / m["id"] / "posted.json", None) or {}
+        from .gist import OFFICIAL
+        if m.get("is") in OFFICIAL:             # a diploma names a thesis too, and is none
+            continue
         if c := got.get("cover"):
             if len(c["title"].split()) > 2:
                 m["title"] = c["title"]

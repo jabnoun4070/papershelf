@@ -4,7 +4,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-RIGHT = 2               # raised when these rules change: every document gets one more look, without being read again
+RIGHT = 3               # raised when these rules change: every document gets one more look, without being read again
 BLANK = re.compile(r"^\W*\[.{3,80}\]\W*$|\binsert (?:here|your|the title)\b|\b(?:title of (?:your|the) (?:paper|article|manuscript)|(?:type|enter|your) (?:the |your )?(?:paper |document )?title(?: here)?|(?:paper|manuscript) title (?:here|\()|click (?:here )?to (?:add|enter)|lorem ipsum|titre (?:du document|de votre \w+)|saisir (?:le|un) titre|cliquez (?:ici )?pour|intitule du (?:poste|cours|projet)|your name|votre nom|template|modele de document)\b")
 ALONE = re.compile(r"\W*(?:abstract|resume|summary|introduction(?: generale)?|general introduction|contents|table of contents|table des matieres|sommaire|dedicaces?|dedications?|remerciements?|acknowledge?ments?|preface|foreword|avant propos|list of (?:figures|tables)|liste des (?:figures|tableaux)|references|bibliograph\w+|annexes?|appendix|page \d+|slide \d+|ملخص|الفهرس|اهداء|شكر وتقدير|مقدمه)\W*")
 WORKS = re.compile(r"\W*(?:these|thesis|(?:ph\.? ?d|doctoral|master'?s?) (?:thesis|dissertation)|these de doctorat|thesis report|rapport de these|memoire(?: de (?:master|mastere|fin d.etudes|recherche))?|dissertation|rapport(?: de (?:stage|projet|pfe|fin d.etudes))?|projet de fin d.etudes|final report|internship report|اطروحه(?: دكتوراه)?|رساله (?:ماجستير|دكتوراه)|مذكره)(?: \w+){0,2}\W*")
@@ -133,6 +133,20 @@ def writers(l: list, text: str) -> list:
     return out
 
 
+def _letters(pdf) -> bool:
+    """A long file that is one letter for many people."""
+    import pypdfium2 as pdfium
+
+    from .kinds import CALL, alike
+    from .metadata import fold
+    try:
+        with pdfium.PdfDocument(str(pdf)) as d:
+            pages = [d[i].get_textpage().get_text_range() for i in range(min(40, len(d)))]
+    except Exception:
+        return False
+    return alike(pages) and bool(CALL.search(fold(" ".join(pages[:3]))))
+
+
 def right(meta: dict, passages: list, name: str, pdf=None) -> dict:
     """What has to change in the title, the authors, the kind and the excerpt. Nothing is guessed: it is printed on the page, or it is the name of the file."""
     from . import people
@@ -144,6 +158,8 @@ def right(meta: dict, passages: list, name: str, pdf=None) -> dict:
     lines = [" ".join(str(x[4]).split()) for p in passages[:14] if p["p"] == 1 for x in p["l"]]
     many, paper = len(meta.get("pages") or []), meta.get("what") == "PDF" and not meta.get("scanned")
     seen = _printed(pdf) if pdf and paper else set()
+    if meta["kind"] == "Book" and pdf and paper and _letters(pdf):      # read before 2.27 knew it
+        out.update(kind="Administrative", subject="Economics, law and administration", subject_sure=.9)
     ff = re.sub(r"[_\W]+", " ", _flat(Path(name).stem))
     if re.search(r"\b(?:cv|curriculum|resume)\b", ff) and many <= 14 and meta["kind"] in ("Course", "Document", "Slides", "Exercises and exams", "Research paper", "Administrative") and "picture" not in str(meta.get("what")):
         if meta["kind"] != "Administrative":

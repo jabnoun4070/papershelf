@@ -9,13 +9,14 @@ import re
 import shutil
 import threading
 import time
+import zlib
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageOps
 
-from . import __version__, agenda, binder, chest, editions, exercises, facts, family, follow, guard, lookup, naming, ocr, plugins, power, pulse, refs, together, topics
+from . import __version__, agenda, binder, chest, cloud, editions, exercises, facts, family, follow, guard, lookup, missing, naming, ocr, plugins, power, pulse, refs, seen as sight_, together, topics
 from .arabic import RTL
 from .kinds import subject_of
 from .metadata import STOP, fold, suggest_keywords, tokens
@@ -115,30 +116,37 @@ def look_through(source: Path, out: Path) -> dict:
     return found
 
 
-BIG, MOST = 300_000_000, 20_000                 # of the other folders: larger files and older ones are found by name only
+BIG, MOST = 300_000_000, 60_000                 # of the other folders: larger files and older ones are found by name only, and the reader is told
 PROGRAMS = (".exe", ".msi", ".dll", ".iso", ".apk", ".sys", ".bin", ".dat", ".log", ".ini")
 
 
-def look_all(source: Path, more, out: Path, known=None, packs=None) -> dict:
-    """The files of the main folder and of the other folders of the reader. An unplugged disk does not empty the library."""
+def look_all(source: Path, more, out: Path, known=None, packs=None, away=None) -> dict:
+    """The files of the main folder and of the other folders of the reader. An unplugged disk does not empty the library.
+    packs: receives the folders that are one thing, and what was left out. away: receives the files that lie only in the cloud."""
     from . import bundles, business, choose
-    away = business.apart(out, [source, *(more or [])])      # the folder of a shop has a place of its own
+    shops = business.apart(out, [source, *(more or [])])      # the folder of a shop has a place of its own
     rule, packs = bundles.rules(out), packs if packs is not None else []
     only = choose.all_rules(out)
-    found = choose.narrow(bundles.look(source, out, rule, packs), only.get(os.path.normcase(str(source))))
-    extra: dict = {}
+    found = choose.narrow(bundles.look(source, out, rule, packs, away), only.get(os.path.normcase(str(source))))
+    extra, big = {}, []
     for top in more or []:
         if not os.path.isdir(top):
             mark = Path(top).as_posix().rstrip("/") + "/"
             extra.update({str(Path(k)): (v["size"], v["time"]) for k, v in (known or {}).items() if k.startswith(mark)})
             continue
-        for p, s in choose.narrow(bundles.look(Path(top), out, rule, packs), only.get(os.path.normcase(str(top)))).items():
-            if p not in found and s[0] <= BIG and not p.lower().endswith(PROGRAMS):
-                extra[p] = s
+        for p, s in choose.narrow(bundles.look(Path(top), out, rule, packs, away), only.get(os.path.normcase(str(top)))).items():
+            if p not in found and not p.lower().endswith(PROGRAMS):
+                if s[0] <= BIG:
+                    extra[p] = s
+                else:
+                    big.append(p)
+    if big:
+        packs.append({"path": "", "kind": "big", "files": len(big), "show": sorted(big, key=lambda p: os.path.basename(p).lower())[:40]})
     if len(extra) > MOST:
+        packs.append({"path": "", "kind": "old", "files": len(extra) - MOST, "most": MOST})
         extra = dict(sorted(extra.items(), key=lambda x: -x[1][1])[:MOST])
     both = {**extra, **found}
-    return {k: v for k, v in both.items() if not any(business._under(k, f) for f in away)} if away else both
+    return {k: v for k, v in both.items() if not any(business._under(k, f) for f in shops)} if shops else both
 
 
 def other_folders(out: Path) -> list:
@@ -196,24 +204,34 @@ def process(args) -> dict:
             empty = ocr.pages_without_text(pdf) if not info or info.get("scan") or kind.family in ("word", "slides") else []
             again, more = ocr.pages_to_repair(pdf) if not info else ([], [])
         unread, r, mend = [0] if info.get("later") else [], {}, False
+        says = sight_.told(path) if kind.family == "pdf" else {}      # made here, with its own words written into it
+        again = [i for i in again if i + 1 not in says]
+        eyed = info.pop("eyed", None)
+        if eyed and eyed["turn"]:               # the picture was turned before it became a page
+            eyed["turn"] = 0
         if use_ocr and not empty and (again or more) and not ocr.languages():
             mend, unread, again, more = bool(again), again, [], []      # without Tesseract, the letters are repaired as well as possible
         if (empty or again or more) and use_ocr:
             try:
                 readable = work / "readable.pdf"
-                r = ocr.add_text_layer(src, readable, empty, lang, again=again, more=more)
+                r = ocr.add_text_layer(src, readable, empty, lang, again=again, more=more, eyed={0: eyed} if eyed and empty else None)
                 scanned, src = r["pages"], readable if empty else src
             except ocr.OcrMissing as e:
                 note, unread = str(e), empty
         elif empty:
             note, unread = f"{len(empty)} scanned page(s) were not read because OCR is off.", empty
-        data = read_pdf(src, work, name, scanned, r.get("words"), r.get("extra"), mend, lang if use_ocr else "")
+        data = read_pdf(src, work, name, scanned, {**(r.get("words") or {}), **says} or None, r.get("extra"), mend, lang if use_ocr else "", {*says, *(r.get("seen") or ())})
         meta = data["meta"]
         if r.get("doubt"):                      # shown in the reader: words that may be wrong
             write_json(work / "doubt.json", r["doubt"])
             meta["doubt"] = {k: len(v) for k, v in r["doubt"].items()}
         if r.get("words") and not scanned:
             meta["repaired"] = sorted(r["words"])
+        looked = {**({1: sight_.kept(eyed)} if eyed else {}), **(r.get("seen") or {})}
+        if looked:
+            write_json(work / "seen.json", {"v": sight_.NOW, "pages": looked})
+        if (kind.family == "picture" or scanned) and sight_.ready():
+            meta["eyes"] = sight_.NOW
         meta.update(id=pid, note=note, unread=unread, what=kind.what, stored=path.stat().st_size, changed=int(path.stat().st_mtime))
         body = _describe(meta, data, info, kind, path, name) if info else ""
         if kind.family == "picture":
@@ -228,6 +246,15 @@ def process(args) -> dict:
         if why:
             _seal(meta, data, why, work)
             body = ""
+        elif kind.family == "picture" and eyed:
+            from . import gist
+            p = sight_.kept(eyed)
+            with Image.open(path) as im:
+                im.draft("RGB", (400, 400))
+                try:
+                    gist.first(folder.parent.parent, work, meta, [r[:5] for r in p["lines"]], p["size"], gist._even(im))
+                except Exception:               # a picture too large to be looked at whole: its meaning is asked later
+                    pass
         write_json(work / "text.json", data["passages"], True)
         write_json(work / "refs.json", data["refs"])
         write_json(work / "exercises.json", data["exercises"])
@@ -373,6 +400,7 @@ def _name(meta, data, name, scan=False):
         words = " ".join(first).split()
         if len(words) > 5:
             meta["title"] = (" ".join(words[:9]) + "…") if dull else file
+    meta["title"] = re.sub(r"^\W*الموضوع\s*:?\s+(?=.{10})", "", meta["title"])      # “Subject”, whose two points were not read
     y = re.findall(r"(?<!\d)(20[0-3]\d)(?!\d)", name)
     if len(y) == 1 and meta["kind"] != "Research paper" and int(y[0]) <= datetime.now().year + 1:
         meta["year"] = int(y[0])
@@ -394,7 +422,11 @@ def _seal(meta, data, why, work):
     im.save(work / "cover.webp", quality=80)
 
 
-def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, jobs=None, name="", log=print, progress=None) -> dict:
+LATE = 40                                       # so many old photos are read again at once: new files come in between
+
+
+def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, jobs=None, name="", log=print, progress=None, gone=False) -> dict:
+    """gone: the reader said that the files which are not there any more are meant to be gone, so their books go too."""
     source, out = Path(source).resolve(), Path(out).resolve()
     if not source.is_dir():
         raise SystemExit(f"Folder not found: {source}")
@@ -407,14 +439,16 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
     with opened(out) as db:
         known, failures, stamps = db.files(), db.failed(), db.stamps()
         packs: list = []
-        seen = look_all(source, more, out, known, packs)
+        away: dict = {}
+        seen = cloud.without(look_all(source, more, out, known, packs, away), away, known, lambda p: rel_of(p, source))
         docs = {i: m for i, (_, m, _) in db.docs().items()}
         unread = {i: 1 for i, m in docs.items() if m.get("unread")}
         poor = {i for i, m in docs.items() if not m.get("named") and POOR.fullmatch(m.get("title") or "")}      # named by a camera or a printer, before 2.1 knew better
+        dim = poorly_read(docs, out) if use_ocr else set()
     files = sorted(Path(p) for p in seen)
     if not files:
         log(f"No file found in {source} yet.")
-    entries, todo, copies, bad, inner, spare = {}, [], {}, {}, {}, []
+    entries, todo, late, copies, bad, inner, spare, marks = {}, [], [], {}, {}, {}, [], {}
     before = {f: dict(k) for f, k in known.items()}
     for p in files:                             # what each file is, looking inside the new ones only
         rel, (size, when) = rel_of(p, source), seen[str(p)]
@@ -442,7 +476,12 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         entries[pid] = rel
         if inside:
             inner[pid] = {"in": inside, "path": p.relative_to(out).as_posix()}
-        mark = _stamp(papers_dir / pid)
+        mark = marks[pid] = _stamp(papers_dir / pid)
+        if mark and str(p) in away:             # read before, and sent back to the cloud: it is not fetched to be read again
+            return
+        if mark and pid in dim:
+            late.append((str(p), str(papers_dir / pid), pid, lang, use_ocr, Path(rel).name, kind))
+            return
         if mark and pid in poor and kind[0] in ("pdf", "picture"):
             todo.append((str(p), str(papers_dir / pid), pid, lang, use_ocr, Path(rel).name, kind))
             return
@@ -464,6 +503,8 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
     for rel in names:                           # then the useful files inside the archives
         if known[rel]["kind"][0] == "archive" and rel not in owner:
             pid = known[rel]["id"]
+            if str(source / rel) in away and not (out / "chests" / pid / ".done").exists():
+                continue
             for f, n in chest.unpack(source / rel, out / "chests" / pid):
                 try:
                     k = identify(f)
@@ -497,26 +538,33 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
     here = {rel_of(p, source) for p in files}
     known = {k: v for k, v in known.items() if k in here}
     moves = follow.changed(out, before, known)
+    lost = {i: x for i, x in missing.look(out, before, known, source, more, moves, gone).items() if i not in entries}      # their file is gone, what was read stays
+    for pid, x in lost.items():
+        entries[pid], marks[pid] = x["file"], _stamp(papers_dir / pid)
     if any(Path(f).is_absolute() for f in here):        # the newest first: what the reader works on now
         todo.sort(key=lambda t: (Path(entries[t[2]]).is_absolute(), -seen.get(t[0], (0, 0))[1]))
+    todo += late[:LATE]
     log(f"{len(files)} files found, {len(entries) - len(todo)} already in the library, {len(todo)} to read.")
 
     def refresh(final=False):
-        return index(source, out, entries, copies, bad, settings, final and online, log if final else lambda *_: None, final, inner, spare, len(files))
+        return index(source, out, entries, copies, bad, settings, final and online, log if final else lambda *_: None, final, inner, spare, len(files), marks, lost)
     if todo:
-        done, shown = 0, time.monotonic()
+        done, shown, cost = 0, time.monotonic(), 0.0
         for t, r, fault in power.read(todo, process, bool(progress), jobs):
             done += 1
             r = r or {"ok": False, "note": f"Reading stopped unexpectedly ({fault})."}      # the process itself died
             rel = entries[t[2]]
+            marks[t[2]] = _stamp(papers_dir / t[2])
             if not r["ok"]:
                 bad[t[2]] = r["note"]
             log(f"  [{done}/{len(todo)}] {rel}" + ("" if r["ok"] else f"  NOT READ: {r['note']}"))
             if progress:
                 progress(done, len(todo), rel)
-                if time.monotonic() - shown > 6 and done < len(todo):       # finished ones appear while the rest is read
-                    refresh()
+                if time.monotonic() - shown > max(6, 8 * cost) and done < len(todo):       # finished ones appear while the rest is read, as often as the library is quick to write
                     shown = time.monotonic()
+                    refresh()
+                    cost = time.monotonic() - shown
+                    shown += cost
     with Store(out) as db:
         db.save_files(known)
         db.save_failed(bad, VERSION)
@@ -554,6 +602,19 @@ def opened(out: Path) -> Store:
     return db
 
 
+def poorly_read(docs: dict, out: Path) -> set:
+    """Photos and short scans that were read before the eyes did it. They are read once more, when nothing newer waits.
+    A book with corrections or rebuilt pages of the reader stays as it is: they name places on its pages."""
+    def old(m):
+        scan = m.get("scanned") if isinstance(m.get("scanned"), list) else []
+        return m.get("eyes", 0) < sight_.NOW and ((m.get("what") or "").endswith(" picture") and "PostScript" not in m["what"] or 0 < len(scan) <= sight_.FEW)
+    l = {i for i, m in docs.items() if old(m)}
+    if not l or not sight_.ready():
+        return set()
+    from . import fixes
+    return l - set(fixes.load(out)) - {f.name.split("-")[0] for f in (out / "remade").glob("*-*.*")} - set(missing.load(out))
+
+
 def _stamp(folder: Path) -> int:
     try:
         return (folder / "meta.json").stat().st_mtime_ns
@@ -564,9 +625,10 @@ def _stamp(folder: Path) -> int:
 DECIDED = ("edition_of", "editions", "same", "project", "placed", "subject", "suggested", "file")     # by looking at the whole library
 
 
-def index(source, out, entries, copies, bad, settings, online, log=print, final=True, inner=None, spare=(), total=0) -> dict:
+def index(source, out, entries, copies, bad, settings, online, log=print, final=True, inner=None, spare=(), total=0, marks=None, lost=None) -> dict:
+    """marks: when each document was last read, so that the disk is not asked again for all of them. lost: the books whose file is gone."""
     with opened(out) as db:
-        return _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total)
+        return _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total, marks, lost or {})
 
 
 def _titled(db, out, entries, source, docs) -> dict:
@@ -588,18 +650,21 @@ def _titled(db, out, entries, source, docs) -> dict:
     return db.docs() if late else docs
 
 
-def _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total) -> dict:
+def _index(db, source, out, entries, copies, bad, settings, online, log, final, inner, spare, total, marks=None, lost=()) -> dict:
     spells = read_json(out / "spells.json", {})
-    have = db.stamps()
+    have, late, marks = db.stamps(), set(), marks if marks is not None else {}
     for pid in entries:                         # only what is new or was read again is opened
-        mark = _stamp(out / "papers" / pid)
+        mark = marks[pid] if pid in marks else _stamp(out / "papers" / pid)
         if mark and have.get(pid) != mark:
             data = read_json(out / "papers" / pid / "meta.json", None)
-            if data and data.get("version") == VERSION:
-                db.put(pid, mark, data)
+            if data and pid in lost:            # nobody can read it again, so an older reading counts too
+                data["meta"], data["counts"] = missing.whole(data["meta"]), data.get("counts") or {}
+            if data and (data.get("version") == VERSION or pid in lost):
+                db.put(pid, mark, data, late)
             elif pid in have:
                 db.drop([pid])
-    db.drop([i for i in have if i not in entries or not (out / "papers" / i / "meta.json").exists()])
+    db.forget(late)
+    db.drop([i for i in have if i not in entries or not (marks[i] if i in marks else _stamp(out / "papers" / i))])
     papers, stamps = [], {}
     problems = [{"file": entries[k], "message": v} for k, v in bad.items() if k in entries]
     docs = _titled(db, out, entries, source, db.docs())
@@ -617,6 +682,9 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
             m["what"] = {"project": "App, kept whole", "parts": "Folder, kept whole", "set": "Dataset, kept whole"}[m["pack"]]
         else:
             m.pop("pack", None)
+        m.pop("missing", None)
+        if pid in lost:
+            m["missing"] = {"since": lost[pid].get("since", 0), "pages": int(any((out / "papers" / pid / n).exists() for n in ("readable.pdf", "source.pdf")))}
         if not final:
             m.update({k: v for k, v in before.items() if k in DECIDED and k != "file"})
         if rel in spells:                       # made by a spell: it knows what it was made from
@@ -629,7 +697,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
             problems.append({"file": rel, "message": m["note"]})
         papers.append(m)
         stamps[pid] = f"{read}+eyes" if (out / "papers" / pid / "gist.json").exists() and "picture" in (m.get("what") or "").lower() else read
-    by_file = {m["file"]: m for m in papers}
+    by_file = {m["file"]: m for m in sorted(papers, key=lambda m: "missing" not in m)}
     for x in spare:
         if x["owner"] in by_file:
             by_file[x["owner"]]["parts"].append({k: x[k] for k in ("file", "size", "what")})
@@ -718,12 +786,19 @@ def _suggest(db, papers: list) -> None:
         else:
             todo.append((m, mark))
     if todo:
-        counts, freq = db.counts(), {}
-        for c in counts.values():
-            for k in c:
-                freq[k] = freq.get(k, 0) + 1
+        old = db.recall("rare").get("*")
+        base = json.loads(zlib.decompress(old)) if old else {}
+        if base.get("size") != size or len(todo) > max(40, .1 * len(papers)):
+            counts, freq = db.counts(), {}
+            for c in counts.values():
+                for k in c:
+                    freq[k] = freq.get(k, 0) + 1
+            db.keep("rare", {"*": zlib.compress(json.dumps({"size": size, "of": {k: n for k, n in freq.items() if n > 1}}, ensure_ascii=False).encode("utf-8", "ignore"), 1)})
+        else:
+            counts, freq = db.counts([m["id"] for m, _ in todo]), base["of"]
         for m, _ in todo:
-            m["suggested"] = suggest_keywords(m["title"], m["abstract"], counts[m["id"]], freq, len(papers))
+            c = counts[m["id"]]
+            m["suggested"] = suggest_keywords(m["title"], m["abstract"], c, {k: freq.get(k, 1) for k in c}, len(papers))
         db.keep("words", {m["id"]: mark + json.dumps(m["suggested"], ensure_ascii=False) for m, mark in todo})
 
 
@@ -783,14 +858,14 @@ def original_of(out: Path, m: dict, entries: dict) -> Path | None:
     src = read_json(out / "source.json", {})
     inner = m.get("inside") and next((d for d in (out / "chests" / m["inside"]).rglob("*") if d.is_file() and digest(d) == m["id"]), None)
     p = inner or (Path(src["folder"]) / m["file"] if src.get("folder") else None)
-    return p if p and p.is_file() else None
+    return p if p and p.is_file() and not cloud.far(p) else None
 
 
 def connect(out: Path, papers: list, user: dict, ties, db) -> None:
     """References in common, similar documents and topics."""
     mine = [{**m, **{k: v for k, v in user.get(m["id"], {}).items() if k in ("title", "authors", "year", "keywords", "kind")}} for m in papers if not m.get("edition_of") and m["kind"] != "Magic book"]
     links = refs.compare(mine, _parts(out, papers, "refs", [], db), db)
-    links["similar"] = topics.similar(mine, db.counts())
+    links["similar"] = topics.similar(mine, db.counts, memo=db)
     links["ties"] = list(ties)
     write_script(out / "data" / "links.js", "LINKS", links)
     db.save_links([(a, b, why, 3) for a, b, why in ties] + [(m["id"], e, "version", 5) for m in papers if m.get("edition_of") for e in [m["edition_of"]]]

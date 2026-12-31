@@ -122,6 +122,10 @@ def test_a_new_file_changes_only_its_own_rows(lib, tmp_path):
     assert found(out, "polar bears") == {"new.txt"}
     (src / "new.txt").unlink()
     build(src, out, log=quiet)
+    assert found(out, "polar bears") == {"new.txt"}      # its file is gone, what was read stays until the reader forgets it
+    from papershelf import missing
+    assert missing.forget(out, "all") == 1
+    build(src, out, log=quiet)
     assert not found(out, "polar bears")
     with Store(out) as db:
         assert set(db.stamps()) == set(before) and db.db.execute("SELECT count(*) FROM rows").fetchone()[0] == rows

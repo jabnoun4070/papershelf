@@ -113,7 +113,7 @@ def _seen(im) -> list:
 def lines(out, m: dict, page: int, quick=False) -> list | None:
     """The lines of one page: from the text of a PDF, by the eyes for a picture, or from what the library read.
     quick: nothing, when only the eyes could tell: they take seconds for a page."""
-    from . import eyes
+    from . import eyes, seen
     from .library import paper_file, read_json
     got, pdf = [], paper_file(Path(out), m["id"])
     if pdf and "picture" not in (m.get("what") or "") and page not in (m.get("scanned") if isinstance(m.get("scanned"), list) else []) and not (m.get("scanned") is True):
@@ -125,6 +125,8 @@ def lines(out, m: dict, page: int, quick=False) -> list | None:
             doc.close()
     text = " ".join(l[4] for l in got)
     if len(text) < 40 or len(AR.findall(text)) > .4 * len(text) or "\ufffd" in text and text.count("\ufffd") > 5:       # a scan, or Arabic whose letters stand in the wrong order
+        if had := seen.of(out, m["id"], page):  # the library read it with the same eyes
+            return had[0]
         if quick:
             return None
         if eyes.ready():

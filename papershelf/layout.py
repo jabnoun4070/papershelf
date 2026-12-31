@@ -190,14 +190,14 @@ def join_lines(texts) -> str:
     return out
 
 
-def read_page(pdf: pdfium.PdfDocument, index: int, given: list | None = None, extra: list = ()) -> Page:
-    """given: the words of this page as they were recognised, used in place of the stored ones. extra: words read in its pictures."""
+def read_page(pdf: pdfium.PdfDocument, index: int, given: list | None = None, extra: list = (), own=False) -> Page:
+    """given: the words of this page as they were recognised, used in place of the stored ones. own: the stored ones are these very words. extra: words read in its pictures."""
     page = pdf[index]
     width, height = page.get_size()
     tp = page.get_textpage()
     words, side, tilted = _read_words(page, tp, width, height)
     if given is not None:                       # numbers and Latin words kept in the file are better than recognised ones
-        kept = [w for w in words if not RTL.search(w.text) and re.search(r"[A-Za-z]{2}|\d", w.text)]
+        kept = [w for w in words if not own and not RTL.search(w.text) and re.search(r"[A-Za-z]{2}|\d", w.text)]
         words, side = _recognised(given, kept), ""
     words += [w for w in _recognised(extra) if not any(min(w.x1, o.x1) - max(w.x0, o.x0) > 0 and min(w.bottom, o.bottom) - max(w.top, o.top) > .3 * (w.bottom - w.top) for o in words)]
     drawings = _read_drawings(page, width, height)
@@ -298,7 +298,7 @@ def _read_words(page, tp, width, height):
         # Superscripts glued to a word must not change its size.
         size = max(round(c[5], 1) for c in cur if c[0].isalpha()) if any(c[0].isalpha() for c in cur) else \
             weighted_mode([(round(c[5], 1), 1) for c in cur])
-        if b"GlyphLess" in name and not RTL.search(text):      # Tesseract counts the space after a word in its width
+        if b"GlyphLess" in name and b"Seen" not in name and not RTL.search(text):      # Tesseract counts the space after a word in its width
             last = cur[-1]
             cur[-1] = last[:3] + (last[3] + max(last[3] - last[1], 0),) + last[4:]
         # A word box is taller than its ink so that highlights cover the text.

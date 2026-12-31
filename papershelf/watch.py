@@ -8,8 +8,8 @@ import threading
 import time
 from pathlib import Path
 
-from . import facts, faults, naming, plugins, power, together, vault
-from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
+from . import cloud, facts, faults, missing, naming, plugins, power, together, vault
+from .library import _stamp, build, look_all, opened, other_folders, poorly_read, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
 
@@ -95,6 +95,7 @@ class Watcher:
         self.state = {"version": 1, "busy": False, "done": 0, "total": 0, "file": "", "error": ""}
         self.wake, self.stop = threading.Event(), threading.Event()
         self.seen, self.moved, self.agreed = None, False, False
+        self.gone = False                       # the reader said that the files which are away are meant to be gone
         self.fresh = False                      # something was learnt about the files: the shelves are worked out again
         self.plugged, self.again = plugins.mark(self.out), {}
 
@@ -117,7 +118,7 @@ class Watcher:
     def _fewer(self, now) -> bool:
         """More than half of the files are gone at once. That is seldom meant, so the shelves wait for a word."""
         if self.agreed:
-            self.state["fewer"] = None
+            self.gone, self.state["fewer"] = self.gone or bool(self.state.get("fewer")), None
             return False
         with opened(self.out) as db:
             known = db.files()
@@ -152,7 +153,15 @@ class Watcher:
             with opened(self.out) as db:
                 known = db.files()
         try:
-            return look_all(self.folder, more, self.out, known)
+            away: dict = {}
+            now = look_all(self.folder, more, self.out, known, None, away)
+            if away:                            # what lies only in the cloud counts when it was read before
+                if known is None:
+                    with opened(self.out) as db:
+                        known = db.files()
+                now = cloud.without(now, away, known, lambda p: rel_of(p, self.folder))
+            self.state["away"] = len(away)
+            return now
         except OSError:
             return None
 
@@ -195,7 +204,12 @@ class Watcher:
         can = None
         with opened(self.out) as db:
             stamps, docs = db.stamps(), db.docs()
+        lost = missing.load(self.out)
+        if self.settings.get("ocr", True) and poorly_read({k: d[1] for k, d in docs.items()}, self.out):
+            return True
         for k in read_json(self.out / "source.json", {}).get("files", {}):
+            if k in lost:                       # its file is gone: nobody can read it again
+                continue
             folder = self.out / "papers" / k
             if k in docs and stamps[k] == _stamp(folder):
                 if docs[k][1].get("right", 0) < naming.RIGHT:      # the titles are worked out better now
@@ -269,12 +283,20 @@ class Watcher:
                         continue
                     self.plugged = plugins.mark(self.out)
                     self.fresh = False
+                    old = self._old_photos()
                     self._build()
+                    self.fresh = 0 < len(self._old_photos()) < len(old)      # photos of an older reading go on a few at a time, as long as it gets them done
                     power.now = False
-                self.seen, self.state["fewer"], self.agreed = now, None, False
+                self.seen, self.state["fewer"], self.agreed, self.gone = now, None, False, False
             before = now
             self.wake.wait(min(self.every, 1.5) if not self.wake.is_set() else .4)
             self.wake.clear()
+
+    def _old_photos(self) -> set:
+        if not self.settings.get("ocr", True):
+            return set()
+        with opened(self.out) as db:
+            return poorly_read({k: d[1] for k, d in db.docs().items()}, self.out)
 
     def _wait(self, now) -> bool:
         """Many new files, or a long scan, wait for the plug when the computer runs on its battery."""
@@ -309,7 +331,7 @@ class Watcher:
                 s["version"] += 1
         try:
             build(self.folder, self.out, self.settings.get("lang", "eng+fra"), self.settings.get("ocr", True), self.settings.get("online", False),
-                  log=lambda *_: None, progress=progress)
+                  log=lambda *_: None, progress=progress, gone=self.gone)
             from .spells import tend
             for file, new in tend(self.out):    # the wishing books grow
                 s["news"] = {"file": file, "new": new, "at": int(time.time())}

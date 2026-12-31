@@ -88,6 +88,22 @@ for _s in _TERMS.values():
         _COMMON[_t] = _COMMON.get(_t, 0) + 1
 
 
+CALL = re.compile(r"\b(?:convocations?|convoque\w*|designe\w*|avis|attestation|bulletin|releve|notification|invitation|facture|invoice|payslip|certificat)\b|دعوه|استدعاء|شهاده|تكليف|تعيين|بطاقه")
+
+
+def repeated(pages) -> bool:
+    """A file of letters: the same page again and again, with another name on each. Such a file is long, but it is no book."""
+    return alike([" ".join(a.text for a in p.lines) for p in pages[:80]])
+
+
+def alike(pages: list[str]) -> bool:
+    if len(pages) < 4:
+        return False
+    words = [set(re.findall(r"[^\W\d_]{4,}", fold(t))) for t in pages]
+    near = [len(a & b) / len(a | b) if a | b else 0 for a, b in zip(words, words[1:])]
+    return statistics.median(map(len, words)) >= 10 and statistics.median(near) > .7
+
+
 def kind_of(pages, abstract_heading: bool, has_references: bool, info: dict, filename: str) -> str:
     n = len(pages)
     text = fold(" ".join(a.text for p in pages[:3] for a in p.lines))
@@ -95,6 +111,8 @@ def kind_of(pages, abstract_heading: bool, has_references: bool, info: dict, fil
     wide = sum(p.width > 1.15 * p.height for p in pages) / n
     per_page = statistics.median(sum(len(a.words) for a in p.lines) for p in pages)
     paperish = len(set(PAPER.findall(text)))
+    if CALL.search(text) and repeated(pages):
+        return "Administrative"
     if 2 <= n <= 90 and (abstract_heading and (has_references or paperish) or has_references and paperish):
         return "Research paper"
     if is_rtl(text):

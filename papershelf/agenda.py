@@ -235,9 +235,10 @@ def _calendar(meta: dict, passages: list, raw=None) -> dict | None:
 
 
 # ---------- invitations: a letter, or a file with one letter for each person ----------
-INVITE = re.compile(r"(?<!\w)(?:لل|ال|و)?دعوه(?!\w)|دعوتكم|ندعوكم|استدعاء|\b(?:invitations?|convocations?|convoque[es]*|(?:vous |de vous |to )(?:inviter?|convier)|invite you|(?:are|is|cordially) (?:hereby )?invited|vous (?:etes|sont) (?:cordialement )?(?:invite|convie)[es]*)\b")
-TO = re.compile(r"^\W*(?:(?:الي|الى) (?:السيده?|الاستاذه?|الدكتوره?|الانسه)|(?:a |a l.attention de )?(?:monsieur|madame|mademoiselle|m\.|mme\.?|mlle\.?|dr\.?|pr\.?)(?= )|(?:dear|to:?) (?:mr\.?|mrs\.?|ms\.?|dr\.?|prof\.?|professor)?)\s*(.{3,60})")
+INVITE = re.compile(r"(?<!\w)(?:لل|ال|و)?دعوه(?!\w)|دعوتكم|ندعوكم|استدعاء|\b(?:invitations?|convocations?|convoque[es]*|(?:vous |de vous |to )(?:inviter?|convier)|invite you|(?:are|is|cordially) (?:hereby )?invited|vous (?:etes|sont) (?:cordialement )?(?:invite|convie)[es]*|(?:avez ete|etes|have been) (?:designe|nomme|affecte|charge|convoque|appointed|assigned)\w*)\b|تم (?:تعيينكم|تكليفكم)|تكليفكم ب")
+TO = re.compile(r"^\W*(?:(?:الي|الى) (?:السيده?|الاستاذه?|الدكتوره?|الانسه)|(?:a |a l.attention de )?(?:monsieur|madame|mademoiselle|m\.|mr\.?|mme\.?|mlle\.?|dr\.?|pr\.?)(?:\s?[,/]\s?(?:monsieur|madame|mr\.?|mme\.?|mlle\.?|m\.))*(?= ?:| )|(?:dear|to:?) (?:mr\.?|mrs\.?|ms\.?|dr\.?|prof\.?|professor)?)\s*:?\s*(.{3,60})")
 ABOUT = re.compile(r"^\W*(?:الموضوع|objet|subject|object|re)\s*:\s*(.{6,})")
+SIGNED = re.compile(r"^\W*(?:[^\W\d]+[ '-]?){0,4}\W*(?:\b(?:le|on)|في)\b\W*\d{1,4}\W[^\W_]+\W\d{1,4}\W*$")      # “Tunis, le 3/2/2026”: the day it was written
 PLACE = re.compile(r"(?<!\w)(?:في|ب)?\s?((?:كليه|المعهد|معهد|قاعه|مدرج|مقر|جامعه|نزل)\s[^.,،؛:]{3,60})|\b((?:salle|amphi(?:theatre)?|faculte|institut|siege|hotel|room|hall|faculty|institute|building)\b[^.,;:]{2,60})")
 HOUR = {h: n for n, l in enumerate((("الواحده",), ("الثانيه",), ("الثالثه",), ("الرابعه",), ("الخامسه",), ("السادسه",), ("السابعه",), ("الثامنه",), ("التاسعه",), ("العاشره",), ("الحاديه عشره",), ("الثانيه عشره",)), 1) for h in l}
 SAIDHOUR = re.compile(rf"(?:الساعه )?({'|'.join(sorted(HOUR, key=len, reverse=True))})(?: (والنصف|والربع))?\s*(صباحا|مساء|بعد الزوال|زوالا|ظهرا)")
@@ -261,6 +262,10 @@ def letters(meta: dict, passages: list) -> dict | None:
     for p in passages:
         for x in p.get("l") or []:
             pages.setdefault(p.get("p", 1), []).append((x[1], x[4]))
+    tables: dict = {}
+    for t in meta.get("items") or []:
+        if t.get("kind") == "table" and t.get("rows"):
+            tables.setdefault(t.get("page", 1), []).append(t["rows"])
     out, n, topics, clocks = [], 0, {}, {}
     sent = dt.date.fromtimestamp(meta["changed"]) if meta.get("changed") else dt.date.today()
     for page in sorted(pages):
@@ -270,8 +275,9 @@ def letters(meta: dict, passages: list) -> dict | None:
             continue
         n += 1
         to = next((m for f in flat[:14] if (m := TO.search(f)) and re.search(r"[^\W\d]{2}", m[1])), None)
+        to = to if to and not re.search(r"\b(?:honneur|informer|vous|plaisir|inform|pleased)\b", to[1]) else None
         raw = next((t for t, f in zip(lines, flat) if to and f == to.string), "")
-        who = re.sub(r"[\s\d\W_]+$", "", re.sub(r"^\W*(?:إلى|الى)?\s*(?:السيدة?|الأستاذة?|الدكتورة?|الآنسة)?\s*", "", raw))[:60] if raw else ""
+        who = re.sub(r"^[\s\W_]+|[\s\d\W_]+$", "", " ".join(raw.split()[-len(to[1].split()):]))[:60] if raw else ""
         about = next((re.sub(r"^\W*[^:]{2,9}:\s*", "", t) for t, f in zip(lines, flat) if ABOUT.search(f)), "") or next((t for t, f in zip(lines, flat) if INVITE.search(f)), "")
         about = re.sub(r"\s*(?:بعنوان السنة.*|بعنوان$)", "", " ".join(about.split()))[:140]
         topics[about] = topics.get(about, 0) + 1
@@ -286,7 +292,7 @@ def letters(meta: dict, passages: list) -> dict | None:
             where = " ".join(t.replace("ـ", "").split()[a:a + z]).strip(" .,،؛:")
         got = []
         for k, (t, f) in enumerate(zip(lines, flat)):
-            if k < 5 and not INVITE.search(f) or YEARS.search(f):
+            if k < 5 and not INVITE.search(f) or YEARS.search(f) or SIGNED.match(f):
                 continue
             ds, span = days(f, [sent.year, sent.year + 1])
             ds = [d for d in ds if d >= sent and (d - sent).days < 500]
@@ -296,8 +302,18 @@ def letters(meta: dict, passages: list) -> dict | None:
             c = _clock(f) if _clock(f)[0] else clock
             for a, b in ([(ds[0], ds[-1])] if span else [(d, d) for d in ds]):
                 got.append({"say": label if len(label) < 40 else "", "about": about, "from": a.isoformat(), "to": b.isoformat(), "time": c[0], "end": c[1], **({"who": who} if who else {}), **({"where": where} if where else {}), "page": page})
-        have = {(e["from"], e.get("who")) for e in out}
-        out += [e for e in got[:12] if (e["from"], e.get("who")) not in have]
+        if not got:                             # its days stand in a table: one line for each
+            year = _years(" ".join(lines), sent)
+            for r in (r for t in tables.get(page, ()) for r in t):
+                r = [c or "" for c in r]
+                ds = next((d for c in r if (d := days(c, year)[0])), [])
+                if not ds or ds[0] < sent:
+                    continue
+                c = _clock(" ".join(x for x in r if not days(x, year)[0]))
+                rest = next((x for x in r if re.search(r"[^\W\d_]{2}", x) and not days(x, year)[0] and not hours(x)[0]), "")
+                got.append({"say": " ".join(rest.split())[:60], "about": about, "from": ds[0].isoformat(), "to": ds[-1].isoformat(), "time": c[0], "end": c[1], **({"who": who} if who else {}), **({"where": where} if where else {}), "page": page})
+        have = {(e["from"], e.get("who"), e["time"]) for e in out}
+        out += [e for e in got[:60] if (e["from"], e.get("who"), e["time"]) not in have]
     if not out or n < .5 * len(pages) and len(pages) > 3:
         return None
     most = max(topics, key=topics.get)           # the same letter for many people: the subject as most of them were read
@@ -354,9 +370,38 @@ def same(name: str, text: str) -> bool:
     return far and len(want) > 1 and len(a) > 1 and all(x in b for x in a)
 
 
-def of(events: list[dict], name: str) -> list[int]:
-    """The lines that carry this name, in any order, with or without accents, and in either script."""
-    return [n for n, e in enumerate(events) if name and same(name, f"{e.get('who', '')} {e['say']}")]
+def of(events: list[dict], name) -> list[int]:
+    """The lines that carry this name, or one of these, in any order, with or without accents, and in either script."""
+    for x in [name] if isinstance(name, str) else name:
+        if got := [n for n, e in enumerate(events) if x and same(x, f"{e.get('who', '')} {e['say']}")]:
+            return got
+    return []
+
+
+def mine(people: list[str], names: list[str]) -> list[int]:
+    """Which of these people is the reader. When only his first name is known, it counts if a single one has it."""
+    texts = people
+    for name in names:
+        if len(re.findall(r"\w+", name or "")) > 1 and (got := [n for n, t in enumerate(texts) if same(name, t)]):
+            return got
+    for name in names:
+        w = re.findall(r"\w+", name or "")
+        if len(w) == 1 and len(s := sound(w[0])) > 1:
+            got = [n for n, t in enumerate(texts) if any(sound(x) == s and len(x) > 2 for x in re.findall(r"[^\W\d_]+", t))]
+            if got and len({fold(texts[n]) for n in got}) == 1:
+                return got
+    return []
+
+
+def names(out) -> list[str]:
+    """What the reader is called: as he wrote it for forms, and as his mail addresses say it."""
+    from . import forms, post
+    d = forms.me(out)["facts"]
+    l = [d.get("name") or "", " ".join(d.get(k) or "" for k in ("first", "last")).strip()]
+    for a in post.state(out)["accounts"]:
+        w = [x for x in re.split(r"[\W\d_]+", str(a.get("address") or "").split("@")[0]) if len(x) > 2]
+        l.append(" ".join(w) if len(w) > 1 else "")
+    return [x for x in dict.fromkeys(l) if x]
 
 
 # ---------- the calendar of the reader ----------
@@ -484,9 +529,10 @@ def of_book(out, pid: str, name="", file: Path | None = None) -> dict:
     for e in a["events"]:
         if _key(_clean(e)) in have:
             e["in"] = True
-    for n in (mine := of(a["events"], name)):
+    who = [e.get("who", "") for e in a["events"]] if a.get("letters") else None
+    for n in (own := mine(who, [name, *names(out)]) if who else of(a["events"], [name, *names(out)])):
         a["events"][n]["me"] = True
-    return {**a, "mine": mine, "name": name, "title": m["title"], "book": pid}
+    return {**a, "mine": own, "name": name, "title": m["title"], "book": pid}
 
 
 def waiting(out, facts: dict, papers: dict) -> list[dict]:
@@ -495,12 +541,12 @@ def waiting(out, facts: dict, papers: dict) -> list[dict]:
     used = {e.get("book") for e in d["events"]}
     rows = [{"book": i, "title": papers[i]["title"], "added": papers[i].get("added") or "", **f["agenda"]} for i, f in facts.items() if f.get("agenda") and i in papers and i not in d["said"] and i not in used and f["agenda"]["to"] >= today and not papers[i].get("private")]
     if any("to_whom" in r for r in rows):
-        from . import forms
-        name = forms.me(out)["facts"].get("name") or ""
+        me = names(out)
         for r in rows:
             if l := r.pop("to_whom", None):
-                own = next((x for x in l if same(name, x[0])), None) or (l[0] if len({x[0] for x in l}) == 1 else None)
-                r["letter"] = {"page": own[1], "n": own[2], "from": own[3], "about": own[5], "you": same(name, own[0])} if own else {"others": len({x[1] for x in l}), "named": bool(name)}
+                at = mine([x[0] for x in l], me)
+                own = l[at[0]] if at else l[0] if len({x[0] for x in l}) == 1 else None
+                r["letter"] = {"page": own[1], "n": own[2], "from": own[3], "about": own[5], "you": bool(at)} if own else {"others": len({x[1] for x in l}), "named": bool(me)}
         words = lambda t: {w for w in re.findall(r"[^\W\d_]{5,}", fold(t))}
         have = [(e["from"], words(f"{e['say']} {e.get('set', '')} {e.get('also', '')}"), e.get("set") or e.get("book")) for e in d["events"]]
         rows = [r for r in rows if not ((l := r.get("letter")) and l.get("from") and any(day == l["from"] and len(w & words(l["about"])) > 1 and sum(s == s2 for _, _, s2 in have) >= l["n"] for day, w, s in have))]      # the same invitation in another file: its days stand there already

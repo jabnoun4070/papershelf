@@ -174,12 +174,15 @@ def _rest():
                 return
 
 
+THREADS = [0]                                   # set in the processes that read files beside each other
+
+
 def _s(name: str):
     _USED[0] = time.monotonic()
     if name not in _S:
         import onnxruntime as ort
         o = ort.SessionOptions()
-        o.intra_op_num_threads = max(1, min(4, power.cores() // 2))      # half of the computer stays with the reader
+        o.intra_op_num_threads = THREADS[0] or max(1, min(4, power.cores() // 2))      # half of the computer stays with the reader
         o.add_session_config_entry("session.intra_op.allow_spinning", "0")
         o.enable_cpu_mem_arena = o.enable_mem_pattern = False             # what a page needed is given back after it: pages differ in size, and an arena would keep the largest of each
         o.log_severity_level = 3

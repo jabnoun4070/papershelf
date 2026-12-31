@@ -13,13 +13,13 @@ ROOT = Path(__file__).resolve().parent.parent
 PARTS = {
     "Start, update, safety": "cli desk door swap faults update vault store gate locker backup disk power pulse stage __main__ report ready works keeper apart",
     "The server and what watches": "server watch remind calm guard naming fixes notice",
-    "Reading files": "library reader layout structure geometry grids ledger cells metadata facts gist kinds terms topics text pdftext parts formulas maths refs exercises office drafts editions bundles family scroll sniff arabic ocr",
+    "Reading files": "library reader layout structure geometry grids ledger cells metadata facts gist kinds terms topics text pdftext parts formulas maths refs exercises office drafts editions bundles family scroll sniff arabic ocr seen",
     "Pictures and rebuilding": "eyes glance sight sense look looks remake kept flat ruled suits fromphoto studio cutout pieces logos",
     "Making files": "write press twin latex typeset binder sheet sheets forms letters receipt tasks tray tongues variants order rewrite",
     "Finding and asking": "search meaning spells spirit wishes ways aide talk company folkask mailask suggest manual minds voice pen pen_helper mcp",
     "People, mail, calendar": "people folk bonds contacts appoint classes handed posted post mine signoff agenda",
     "Research, code, business": "scholar careful cite lookup follow hubs lab lab_helper lab_show trades business market towns",
-    "Files and other devices": "sorter moves choose chest share phone net together tokens plugins living",
+    "Files and other devices": "sorter moves choose cloud missing chest share phone net together tokens plugins living",
 }
 
 

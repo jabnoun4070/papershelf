@@ -26,7 +26,7 @@ const ALL = [
     ["Draw a circuit, logic gates, an automaton, a graph or a tree", "Say it in a few words. You get one figure for the students and one with the answers. FlowCraft has to be on this computer.", "figure", 1]]],
   ["Put my files in order", [
     ["Put a messy folder in order", "Open the folder in Files and press “Put in order”. Nothing moves before you agree.", "files", 1],
-    ["Find files that I have twice", "Files, then Equal files.", "files?see=copies", 1],
+    ["Find files that I have twice", "Files, then More, Files I have twice.", "files?see=copies", 1],
     ["See what fills my disk", "Files, then Space.", "files?see=space", 1],
     ["Undo a move, a new name or a deletion", "Files, then History. Deleted files are also in the recycle bin.", "files?see=history", 1],
     ["Choose which folders are read", "Files, then Folders of the library.", "files?see=folders", 1]]],

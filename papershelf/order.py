@@ -97,7 +97,7 @@ def plan(room, folder: str, only=None) -> list:
 def book_of(room) -> dict:
     """The book of each file, by its whole path."""
     main = Path(read_json(room.out / "source.json", {}).get("folder", ""))
-    return {str(main / f): m for m in room.all if not m.get("inside") for f in [m["file"], *(m.get("copies") or [])]}
+    return {str(main / f): m for m in room.all if not m.get("inside") and not m.get("missing") for f in [m["file"], *(m.get("copies") or [])]}
 
 
 __all__ = ["plan", "book_of", "rel_of"]

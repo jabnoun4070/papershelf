@@ -1,10 +1,15 @@
 # What each tool can and cannot do
 
-Measured on 31 December 2026; the rows about rebuilding, conversions and memory with version 2.26.0, the others with 2.25.0, on papers that nobody had in mind when the rules were written: 421 files from public test collections, 20 short texts, one page made worse step by step in English and Arabic, and 100 sentences for Warqa. Two processor cores. How: `tools/exam`.
+Measured on 31 December 2026; the rows about photos, large libraries, the cloud and missing files with version 2.27.0, those about rebuilding, conversions and memory with 2.26.0, the others with 2.25.0, on papers that nobody had in mind when the rules were written: 421 files from public test collections, 20 short texts, one page made worse step by step in English and Arabic, and 100 sentences for Warqa. Two processor cores. How: `tools/exam`.
 
 | Tool | Good | Partly | Not |
 |---|---|---|---|
 | **Reading files in** | 421 files in 7 minutes; 3000 short texts in 5 minutes | JSON and large XML: opened, hardly searchable | Apple Pages, Numbers and Keynote: only the print inside, when there is one |
+| **Photos and short scans** | print in Latin letters, also lying on its side; Arabic print of a letter, a contract or a diploma with its numbers. 5 to 20 seconds of one core for each | tables: the words are there, not always the rows; Arabic in drawn letters | handwriting; a page smaller than about 700 dots |
+| **Large libraries** | 15,000 files read, one new file on the shelf after 4 seconds; 2 GB of memory while it is worked out | 60,000 files of added folders at most, the rest is listed; when the library has grown by a tenth, all books are compared again, which takes under a minute for 15,000 | |
+| **Files in the cloud** | OneDrive and others that mark their files for Windows: known by name, never fetched by a look | tested with invented marks, not yet with a real OneDrive folder | a cloud program without such marks |
+| **Books whose file is gone** | documents, tables, pictures, mail: words, notes, cover | the pages of a PDF cannot be shown any more, only its words | code, data and archives |
+| **A letter for each person in one file** | its table of days, and yours by your name in both scripts | only a first name: when one person has it | a letter that begins without a name |
 | **Search, same words** | Word 14 of 16, PDF 13 of 14, slides and Excel all, notes and subtitles all | web pages 6 of 8 | calendars 1 of 4, XML 0 of 7, tick boxes in Word, filled PDF forms, pages after the first of a TIFF |
 | **Search, other words** | | 4 of 12 | another language 1 of 4 |
 | **Subject of a file** | law and administration | | 16 of 20 texts stay "Unsorted", also physics, mathematics and networks; in a mixed library most become "Computing" |

@@ -20,7 +20,7 @@ from pathlib import Path
 from . import contacts as C, vault
 from .spirit import _flat
 
-READ = 2
+READ = 3
 SURE = .5                                        # below this it is a guess, and is called one
 LOCK = threading.RLock()
 LETTER = re.compile(r"[^\W\d_]")
@@ -38,6 +38,12 @@ SORTS = {
     "ticket": ("Ticket or booking", r"\b(?:boarding pass|carte d.embarquement|booking ref\w*|flight|vol n|e-?ticket|billet|numero de reservation|check-?in|check-?out|departure|baggage)\b|تذكره|رحله", r"\b(?:arrival|depart|arrivee|terminal|passenger|passager|train|bus|gare|gate|seat|siege|airport|aeroport|reservation|confirmed|nights?|nuits?|room|chambre|cinema|concert)\b|حجز|المطار"),
     "certificate": ("Certificate or diploma", r"\b(?:attestation|certificate|certificat|diplom[ea]|diplome national|awarded to|attribuee? a|certifies? that|decerne|has successfully)\b|الشهاده|شهاده|دبلوم|يشهد", r"\b(?:participation|formation|formateur|training|completed|mention|jury|participated|directeur|edition)\b|مناقشه|الوطنيه|بملاحظه"),
     "notice": ("Official notice", r"^\W*(?:communique|avis (?:au public|important)|public notice|note de service|announcement|annonce officielle|circulaire)\b|^\W*(?:بلاغ|اعلان|اعلام|منشور)\W*$|(?:تعلم|يعلم) (?:وزار|ال)", r"\b(?:ministere|republique|municipalite|commune|direction|appel a|concours|candidatures?)\b|وزاره|الجمهوريه|بلديه|الاداره|المترشح|ابتداء|بدايه من"),
+    "call": ("Convocation", r"\bconvocations?\b|\bconvoque|avez ete (?:designe|convoque|nomme)|\bsummons\b|استدعاء", r"\b(?:session|examens?|surveillances?|reunion|horaire|convoquee?s?|mr|mme|salle)\b|الحضور|جلسه"),
+    "contract": ("Contract", r"\b(?:contrat (?:de|d.|a|n)|entre les soussignes|lease agreement|this agreement is)\b|^\W*(?:contrat|contract)\W*$|^\W*عقد\b|بين الممضيين|الممضيين اسفله|الطرف (?:الاول|الثاني)", r"\b(?:soussigne\w*|parties|clause|article \d+)\b|الفصل|المتعاقد|الامضاء"),
+    "deed": ("Property deed", r"\b(?:titre foncier|certificat de propriete|title deed|conservation fonciere)\b|شهاده ملكيه|الرسم العقاري|الملكيه العقاريه", r"\b(?:parcelle|lot|immatriculation|superficie|hectares?)\b|املاك الدوله|عقار|المساحه|مستخرج"),
+    "decision": ("Decision", r"^\W*(?:decision|arrete)\b|\b(?:arrete ce qui suit|decide ce qui suit|article premier)\b|^\W*(?:مقرر|قرار)\b|قرر ?ما ?(?:ياتي|يلي)|^\W*مقـ*ر+\W*$", r"\b(?:vu (?:la|le|l.)|sur proposition)\b|بعد الاطلاع|وعلي القانون|وعلي الامر|وزير"),
+    "minutes": ("Minutes of a meeting", r"\bproces.verbal\b|\bminutes of (?:the|a)\b|^\W*محضر (?:جلسه|اجتماع)", r"\b(?:ordre du jour|agenda|presents?|absents?|seance|reunion)\b|جدول الاعمال|الحاضر"),
+    "list": ("List of people", r"\bliste (?:des|nominative|alphabetique|d.)|\bfeuille d(?:e|.) ?(?:presence|notes|emargement)\b|\b(?:class list|attendance sheet)\b|^\W*قايمه\b|\bident\b.{0,30}\bnom\b", r"\b(?:prenoms?|cin|ident|emargement|signature|inscription|etudiants?|nom)\b|^n[°\"'.]?$|الاسم|اللقب|الامضاء"),
     "health": ("Health record", r"\b(?:carnet de (?:sante|vaccination)|vaccin\w*|dossier medical|ordonnance|prescription|allergies|analyses? (?:medicales?|de sang)|hemoglobine?|glyc[ae]mi[ea]|blood (?:test|type)|groupe sanguin|patient(?:e)?)\b|وصفه طبيه|تلقيح|تحاليل", r"\b(?:poids|taille|medecin|docteur|dr|age|weight|height|clinique|hopital|laboratoire|comprime|mg|dose|sante)\b|طبيب|مستشفي|صيدليه"),
     "login": ("Sign-in page", r"^(?:login|log ?in|sign ?in|connexion|se connecter|s.identifier.*|creer un (?:compte|nouveau)|create (?:an )?account)$|(?:pas de compte|forgot(?:ten)? password|mot de passe oublie)", r"\b(?:password|mot de passe|email|identifiant|username|mode invite|guest|captcha)\b"),
     "timetable": ("Timetable", r"\b(?:emploi du temps|time ?table|calendrier|planning|horaire des)\b|جدول الاوقات|رزنامه", r"\b(?:lundi|mardi|mercredi|jeudi|vendredi|samedi|monday|tuesday|wednesday|thursday|friday|saturday|\d{1,2}h\d{0,2})\b|الاثنين|الثلاثاء|الاربعاء|الخميس|الجمعه"),
@@ -53,6 +59,13 @@ SORTS = {
     "error": ("Error message", r"\b(?:error|erreur|exception|failed|echec|not found|introuvable|has stopped|a cesse de|traceback|denied|refuse)\b|خطا", r"\b(?:retry|reessayer|ok|cancel|annuler|close|details|code)\b"),
 }
 LEAD = {"bill": re.compile(r"\b(?:facture|invoice|receipt|recu|quittance|ticket|bon de|devis|releve)\b|فاتور|فواتير|وصل|مستحقات")}      # what such a page is called on itself
+OFFICIAL = ("call", "timetable", "certificate", "contract", "deed", "decision", "minutes", "list")      # papers whose first lines are the letterhead of an office
+OFFICE = re.compile(r"^\W*(?:(?:the )?(?:tunisian )?republi\w+|ministere|ministry|universite|university|institut|institute|faculte|faculty|direction|commune|gouvernorat|الجمهوريه|وزاره|جامعه|كليه|المعهد|بلديه|ولايه|اداره|الاداره)\b")
+WHOM = re.compile(r"(?:السيده?|الطالبه?|الانسه|الاستاذه?|الدكتوره?|\b(?:mr|mme|mlle|monsieur|madame|mademoiselle|mrs|ms)\b\.?)\s*:?\s*((?:[^\W\d_]{2,}\s+){1,3}[^\W\d_]{2,})", re.I)
+GIVEN = re.compile(r"تسند|اسند|يشهد|نشهد|الطالب|\b(?:attribue|decerne|awarded|certif\w+|atteste|soussigne|delivre|presented to)")      # the line that says to whom
+CHIEF = re.compile(r"^(?:وزير|رييس|مدير|عميد|والي|كاتب|مهندس|(?:ministre|president|directeur|doyen|minister|director|dean)\b)")
+BLANKS = {"timetable": ("Emploi du temps", "جدول الأوقات", "Timetable"), "list": ("Liste", "قائمة", "List"), "decision": ("Décision", "مقرر", "Decision"), "call": ("Convocation", "استدعاء", "Convocation"), "certificate": ("Attestation", "شهادة", "Certificate"), "contract": ("Contrat", "عقد", "Contract"), "deed": ("Titre de propriété", "شهادة ملكية", "Property deed"), "minutes": ("Procès-verbal", "محضر", "Minutes")}
+FORM = re.compile(r"^[A-Z]{2,5}[ -]?(?:FOR|FRM|DOC|ENR|PR)[ -]?\d+$|^V ?\d+$")      # the number of a form
 CODE = re.compile(r"\b(?:gst|vat|tva|rib|iban|matricule|rc|mf|siret|ref\w*|ticket|code|date|datum|kaufdatum|serien\w*|serial|index|compteur|id|reg|receipt|invoice|facture|cin|n°)\b[^:]{0,14}[:.n°]")
 NEAR = re.compile(r"\s*[·•⋅]\s*(?:1st|2nd|3rd\+?|1er|2e|3e\+?|you|vous)\s*$", re.I)
 AGE = re.compile(r"^\d{1,3} ?(?:mins?|m|hr?s?|h|days?|d|j|w|sem|mo|mois|yr?s?|ans?|y|س|ي|د)\b")
@@ -115,6 +128,8 @@ def _plain(r) -> bool:
     t = r[4]
     f = _flat(t).strip(" .:·•…*-|<>+()\"'")
     n = _letters(t)
+    if FORM.match(t.strip()):
+        return False
     if any(C.AR.search(w) and re.search(r"[A-Za-z]", w) for w in t.split()):      # two alphabets in one word: badly read
         return False
     if len(re.findall(r"[^\W\d_]+", t)) > 2.6 / 3 * n / 1.5 and max(map(len, re.findall(r"[^\W\d_]+", t)), default=0) < 4 or COST.search(f) or PLUS.search(t) or ROAD.search(f) and re.search(r"\d|,", f) or re.match(r"^(?:to|a|de|from|من|الي) ?: ", f):
@@ -354,7 +369,9 @@ def understand(rows: list, size, like=None, even=True) -> dict:
     elif k in ("chat", "mails"):
         l = [m[1].strip(" .…,") for r in rows if (m := re.match(r"\s*(?:to|à|a|من|الى) ?: ?(.{3,40})$", r[4], re.I))] if k == "mails" else [n for r in rows if (n := _who(r[4]))]
         name, title = "", ", ".join(list(dict.fromkeys(l))[:4]) or big
-    elif k in ("certificate", "notice", "bill", "ticket", "health", "login", "error"):
+    elif k in OFFICIAL:
+        title = _paper(k, rows, size, whose) if sure >= SURE else big
+    elif k in ("notice", "bill", "ticket", "health", "login", "error"):
         a = _RULE[k][0]
         a = LEAD.get(k, a)
         lead = next((r[4] for r in sorted(rows, key=lambda r: -_big(r)) if (f := _flat(r[4])) and a.search(f) and len(f.split()) < 9 and _letters(f) > 4 and not re.search(r"[:：]|\d{3}", f)), "") or big
@@ -363,14 +380,44 @@ def understand(rows: list, size, like=None, even=True) -> dict:
         title = f"{lead}: {rest}" if rest and _flat(rest) not in _flat(lead) else lead
         if sure < SURE:                          # only a guess: it is not called so
             title = big
+    elif k in ("", "text", "exercise", "report") and not whose and _letters(title) < 8:      # one loud word says less than the line that names the page
+        l = [r for r in rows if len(r[4].split()) > 2 and _letters(r[4]) > 12 and r[1] < .5 * size[1] and _plain(r) and not OFFICE.match(_flat(r[4]))]
+        title = max(l, key=lambda r: (round(_big(r) / 4), -r[1]))[4] if l else title
     elif whose and k not in SHOP:
         title = f"{big}: {whose}" if big and _flat(whose) not in _flat(big) else whose
+    title = re.sub(r"^\W*(?:الموضوع|objet|object|subject)\s*:?\s+(?=.{10})", "", title, flags=re.I)
     out = {"k": k if sure >= .3 or mark else "", "sure": sure, "name": (whose if whose and k not in SHOP else name)[:90], "title": " ".join(title.split())[:130], "facts": got, "pairs": two, "words": words}
     if why:
         out["why"] = why
     if mark and mark.get("of"):
         out["like"] = mark["of"]
     return out
+
+
+def _paper(k: str, rows: list, size, whose="") -> str:
+    """The title of a paper of an office: what it calls itself, and for whom or of what it is. The name of the office above it is not its title."""
+    a = LEAD.get(k, _RULE[k][0])
+    own = [r for r in rows if (f := _flat(r[4])) and a.search(f) and len(f.split()) < 10 and _letters(f) > 3 and not OFFICE.match(f) and not re.search(r"\d{4}", f) and not re.match(r"^\W*(?:objet|object|subject|الموضوع)\b", f)]
+    if k == "decision":
+        own = [r for r in own if re.match(r"^\W*(?:decision|arrete|مقرر|قرار)\b", _flat(r[4]))]
+    lead = max(own, key=lambda r: (_big(r), -r[1]))[4].strip(" .:،") if own else ""
+    text = " ".join(_flat(r[4]) for r in rows)
+    if not lead:
+        lead = BLANKS[k][1 if len(C.AR.findall(text)) > .4 * max(1, _letters(text)) else 0 if len(re.findall(r"\b(?:de|du|des|et|la|le|universite|annee)\b", text)) > 2 else 2]
+    for r in rows if not whose and k in ("certificate", "contract", "decision", "call") else ():
+        t = re.sub("[\u0640\u064b-\u0652]", "", r[4])
+        if (GIVEN.search(_flat(t)) or k in ("contract", "call")) and (m := WHOM.search(t)) and not CHIEF.match(_flat(m[1])) and _letters(m[1]) > 6 and not re.search(r"\b(?:honneur|vous|informer|avons)\b", _flat(m[1])):
+            whose = re.split(r"\s(?:تحت|عدد|رقم|من|المولود|صاحبه?|في|sous|ne|nee|titulaire|born)\s", f" {' '.join(m[1].split()[:4])} ")[0].strip()
+            break
+    if k == "list":                             # “Nom : …” is the first of the names, not whose list it is
+        whose = ""
+    if not whose:
+        two = [v for l, v in pairs(rows) if re.match(r"^(?:enseignant|professeur|teacher|classe|groupe|class|section|niveau|filiere|module|matiere|الاستاذ|القسم|الفوج)", _flat(l)) and _letters(v) > 2]
+        whose = two[0] if two else ""
+    if not whose and k in ("list", "timetable"):      # what stands above the first row says of what it is
+        top = [r for r in rows if r[1] < .3 * size[1] and _letters(r[4]) > 4 and r[4] != lead and not OFFICE.match(f := _flat(r[4])) and not re.match(r"^(?:page|annee|inst|n|nom|prenom|ident)\b", f) and not FORM.match(r[4])]
+        whose = ", ".join(r[4] for r in sorted(sorted(top, key=lambda r: -_big(r))[:3], key=lambda r: r[1]))
+    return f"{lead}: {whose}" if whose and _flat(whose) not in _flat(lead) else lead
 
 
 def _writer(rows: list) -> str:
@@ -483,7 +530,7 @@ def of(out, pid: str) -> dict | None:
 
 def read(out, m: dict) -> dict | None:
     """The lines of the first page and what they mean. The eyes take seconds for a picture, so it is done once."""
-    from . import eyes, people, studio
+    from . import eyes, people, seen, studio
     from .library import read_json, write_json
     if g := of(out, m["id"]):
         return g
@@ -495,10 +542,11 @@ def read(out, m: dict) -> dict | None:
         write_json(_file(out, m["id"]), g)
         return g
     if "picture" in (m.get("what") or "").lower():
-        if not eyes.ready():
+        had = seen.of(out, m["id"])             # the library read it with the same eyes
+        if not had and not eyes.ready():
             return None
         im = studio.picture(out, m["id"], 1).convert("RGB")
-        rows, size, even = people._seen(im), list(im.size), _even(im)
+        (rows, size), even = had or (people._seen(im), list(im.size)), _even(im)
     else:
         even = True
         rows, size = people.lines(out, m, 1, quick=True), [round(x) for x in (m.get("pages") or [[595, 842]])[0]]
@@ -509,7 +557,7 @@ def read(out, m: dict) -> dict | None:
     if mine := next((t for t in load(out)["taught"] if t["id"] == m["id"]), None):      # what the reader said about it stays
         g["gist"].update(k=mine["k"], sure=1.0, own=1)
     if _file(out, m["id"]).parent.is_dir():
-        if "picture" in (m.get("what") or "").lower() and rows:
+        if "picture" in (m.get("what") or "").lower() and rows and not seen.of(out, m["id"]):
             _words_of(out, m, rows, size)
         write_json(_file(out, m["id"]), g)
     return g
@@ -559,13 +607,21 @@ _NOT: set = set()
 CHANGED: set = set()                             # the reader taught something: the shelves are written again
 
 
+def first(out, folder: Path, m: dict, rows: list, size, even: bool) -> None:
+    """For a photo that was read a moment ago: what it is, before it stands on the shelf. folder: where the new book is being made."""
+    from .library import write_json
+    rows = [[*(round(float(x), 1) for x in r[:4]), r[4]] for r in rows][:400]
+    if not m.get("private") and _wanted({**m, "kind": "Picture"}):
+        write_json(Path(folder) / "gist.json", {"v": READ, "size": list(size), "even": even, "rows": rows, "gist": understand(rows, size, liker(out, m["id"]), even)})
+
+
 def known(out, pid: str) -> bool:
     return _file(out, pid).is_file()
 
 
 # ---------- what the rest of the library learns from it ----------
 DULL = re.compile(r"\W*(?:(?:\d+[ _.-]*)?(?:img|image|dsc|dcim|photo|pic|picture|whatsapp|screenshot|screen shot|capture|scan|scanned|document|doc|sans titre|untitled|fb|received|snapchat|messenger|inshot|téléchargement|download)(?![^\W\d_])|[\d_ .()-]+$|[\da-f_-]{14,}$)", re.I)
-PAPER = ("invitation", "bill", "ticket", "certificate", "notice", "health", "timetable", "form")
+PAPER = ("invitation", "bill", "ticket", "certificate", "notice", "health", "form", *(k for k in OFFICIAL if k != "certificate"))
 
 
 def rows(out, m: dict) -> list[dict]:

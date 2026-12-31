@@ -114,7 +114,7 @@ td{border:1px solid var(--line);padding:.25rem .5rem;white-space:nowrap}
 .add{justify-self:end}.bindery{grid-column:2;grid-row:1;justify-self:end;height:2.3rem}.bar:has(.add) .bindery{margin-right:7rem}
 [hidden]{display:none!important}
 #toast{position:fixed;left:50%;bottom:1.2rem;transform:translateX(-50%);background:var(--ink);color:var(--sheet);padding:.6rem 1rem;max-width:90vw;z-index:30}
-#toast:empty{display:none}
+#toast:empty{display:none}body:has(#work:not([hidden])) :is(#toast,.undo){bottom:3.6rem}body:has(#works) main{padding-bottom:6rem}
 footer{max-width:76rem;margin:auto;padding:0 1rem 2rem;color:var(--soft);font-size:.92rem}
 footer:empty{display:none}
 .empty{padding:2.5rem 0;max-width:34rem}

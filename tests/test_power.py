@@ -32,15 +32,17 @@ def pc(tmp_path, monkeypatch):
 
 def test_each_part_has_its_own_level(pc):
     p = pc()                                    # many cores and much memory, whatever the graphics chip is
-    assert (p["reading"]["level"], p["reading"]["jobs"], p["mind"]["level"]) == ("full", 8, "balanced")
+    assert (p["reading"]["level"], p["reading"]["jobs"], p["mind"]["level"]) == ("balanced", 4, "balanced")      # half of the cores: “full” is hot, and only when the reader says so
     p = pc(cores=2, memory=4, free=1.5, speed=20)
     assert (p["reading"]["level"], p["reading"]["jobs"], p["mind"]["level"]) == ("light", 1, "light")
     p = pc(cores=16, memory=64, free=50, speed=90)
-    assert (p["reading"]["jobs"], p["mind"]["level"], p["mind"]["threads"]) == (12, "full", 12)
+    assert (p["reading"]["jobs"], p["mind"]["level"], p["mind"]["threads"]) == (8, "full", 12)
     p = pc(cores=8, memory=16, speed=6)         # many slow cores
     assert (p["reading"]["level"], p["mind"]["level"]) == ("balanced", "light")
     assert pc(battery=OFF)["reading"]["jobs"] == 1
-    assert pc(free=2.0)["reading"] == {"choice": "auto", "level": "full", "why": pc(free=2.0)["reading"]["why"], "jobs": 2, "tight": True}
+    assert pc(free=2.0)["reading"] == {"choice": "auto", "level": "balanced", "why": pc(free=2.0)["reading"]["why"], "jobs": 2 if not power._eyes() else 1, "tight": True, "side": 2 if not power._eyes() else 4}
+    p = pc(cores=16, memory=32, free=20, battery=PLUG)["reading"]      # a laptop stays cool: a quarter of its cores
+    assert (p["level"], p["jobs"], p["side"]) == ("balanced", 4, 1)
 
 
 def test_the_choice_of_the_reader_wins(pc):
@@ -49,7 +51,7 @@ def test_the_choice_of_the_reader_wins(pc):
     p = pc()["reading"]
     assert (p["level"], p["jobs"], p["choice"], p["why"]) == ("light", 1, "light", "You chose this.")
     power.choose("reading", "auto")
-    assert pc()["reading"]["jobs"] == 8
+    assert pc()["reading"]["jobs"] == 4
     for bad in (("reading", "fast"), ("disk", "light"), ("battery", "full"), (None, None)):
         with pytest.raises(ValueError):
             power.choose(*bad)

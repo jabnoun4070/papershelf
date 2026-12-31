@@ -53,15 +53,15 @@ def best(crops: list) -> list[tuple[str, float]]:
     return out
 
 
-def upright(im: Image.Image) -> tuple[Image.Image, list]:
-    """The picture turned so that its lines can be read, with the lines found in it."""
+def upright(im: Image.Image, told=False) -> tuple:
+    """The picture turned so that its lines can be read, with the lines found in it. told: and how many quarter turns to the left it took."""
     import cv2
     im = ImageOps.exif_transpose(im).convert("RGB")
     q = eyes.find(im, 1280)
     if not q:
-        return im, q
+        return (im, q, 0) if told else (im, q)
     size = lambda x: (np.linalg.norm(x[0] - x[1]), np.linalg.norm(x[0] - x[3]))
-    long = sorted(q, key=lambda x: -max(size(x)))[:9]
+    long = sorted(q, key=lambda x: -max(size(x)))[:7]
     tall = sum(1 if size(x)[1] > size(x)[0] else -1 for x in long) > 0
     a = np.asarray(im)
 
@@ -73,16 +73,19 @@ def upright(im: Image.Image) -> tuple[Image.Image, list]:
             W, H = max(4, int(w * k)), max(4, int(h * k))
             c = cv2.warpPerspective(a, cv2.getPerspectiveTransform(x, np.array([[0, 0], [W, 0], [W, H], [0, H]], np.float32)), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
             crops.append(Image.fromarray(np.rot90(c, turned).copy()))
-        return sum(s ** 2 * min(20, len(t)) for t, s in best(crops))
+        got = best(crops)
+        n = sum(len(t) for t, _ in got)
+        return sum(s ** 2 * min(20, len(t)) for t, s in got), n > 30 and sum(s * len(t) for t, s in got) > .93 * n
     ways = (1, 3) if tall else (0, 2)
-    marks = [sure(w) for w in ways]
+    first, plain = sure(ways[0])                # letters on their head are never read so well: the other way is not tried
+    marks = [first, 0 if plain else sure(ways[1])[0]]
     turn = ways[int(marks[1] > marks[0] * 1.05)]
     if turn and max(marks) < 12:                # a few single letters, as in a drawing: nothing is turned for them
         turn = 0
     if turn:
         im = im.transpose({1: Image.ROTATE_90, 2: Image.ROTATE_180, 3: Image.ROTATE_270}[turn])
         q = eyes.find(im, 1600)
-    return im, q
+    return (im, q, turn) if told else (im, q)
 
 
 def grain(im: Image.Image) -> float:

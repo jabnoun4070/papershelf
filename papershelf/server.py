@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
+from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -569,7 +569,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _disk_state(self):
         d = self.server.disk
-        return {**d.state, "library": self._own_folders(), "personal": disk.personal(), "choices": disk.roots(), "desk": self.server.desk.state() if self.server.desk else None}
+        return {**d.state, "away": self.watcher.state.get("away", 0) if self.watcher else 0, "library": self._own_folders(), "personal": disk.personal(), "choices": disk.roots(), "desk": self.server.desk.state() if self.server.desk else None}
 
     def _called(self, pid, page=None) -> str:
         t = next((m["title"] for m in spells.Room(self.out).all if m["id"] == pid), "")
@@ -579,6 +579,8 @@ class Handler(SimpleHTTPRequestHandler):
         """What the library knows about these files."""
         books = self._books()
         for r in rows:
+            if "cloud" not in r and cloud.far(Path(r["dir"]) / r["name"]):
+                r["cloud"] = 1
             m = books.get(str(Path(r["dir"]) / r["name"]))
             if m:
                 r["id"], r["title"] = m["id"], m["title"] if not m.get("private") else ""
@@ -616,7 +618,7 @@ class Handler(SimpleHTTPRequestHandler):
                                 folders.append(e.name)
                         elif not e.name.startswith((".", "~$")):
                             s = e.stat()
-                            rows.append(self.server.disk._row(e.name, str(top), s.st_size, int(s.st_mtime), 0))
+                            rows.append({**self.server.disk._row(e.name, str(top), s.st_size, int(s.st_mtime), 0), "cloud": int(cloud.only(s))})
                     except OSError:
                         continue
         except (moves.Refused, OSError) as e:
@@ -701,7 +703,30 @@ class Handler(SimpleHTTPRequestHandler):
                 p = Path(str(d["path"])).expanduser()
                 if not p.is_absolute() or not p.is_dir():
                     raise moves.Refused(f"This folder was not found: {d['path']}")
-                return self._json({**choose.survey(p, self.out), "rule": choose.of(self.out, p.resolve()) or ({"skip": [], "ends": [], "most": 0} if self.watcher and p.resolve() == self.watcher.folder.resolve() else choose.first())})
+                return self._json({**choose.survey(p, self.out), "readers": power.plan()["reading"]["jobs"], "rule": choose.of(self.out, p.resolve()) or ({"skip": [], "ends": [], "most": 0} if self.watcher and p.resolve() == self.watcher.folder.resolve() else choose.first())})
+            elif do == "bring":                 # files that lie only in the cloud
+                p = str(Path(str(d["path"])).expanduser().resolve())
+                if p not in self._own_folders():
+                    raise moves.Refused("Add this folder to the library first.")
+                WORK.start(cloud.bring, self.out, p, about=Path(p).name)
+                return self._json(WORK.mine())
+            elif do == "missing":               # a book whose file is gone
+                pid = str(d.get("id") or "")
+                src = read_json(self.out / "source.json", {}).get("folder", "")
+                return self._json({"rows": missing.where(self.out, pid, dk, src) if d.get("look") else [], "words": missing.words(self.out, pid) if d.get("words") else [], "all": len(missing.load(self.out)), "names": bool(dk.ready)})
+            elif do == "forget":
+                n = missing.forget(self.out, d["ids"])
+                if self.watcher:
+                    self.watcher.fresh = True
+                    self.watcher.seen = None
+                    self.watcher.wake.set()
+                return self._json({"n": n})
+            elif do == "return":                # the file that was found goes back to its old folder
+                x = missing.load(self.out).get(str(d["id"]))
+                if not x:
+                    raise moves.Refused("This book has its file again.")
+                old = Path(x["file"]) if Path(x["file"]).is_absolute() else Path(read_json(self.out / "source.json", {}).get("folder", "")) / x["file"]
+                e = hands.move([d["path"]], str(old.parent))
             elif do == "packs":
                 return self._json({"rows": [{**p, "ends": [e for e, _ in p.get("ends", [])]} for p in read_json(self.out / "packs.json", [])], "opened": read_json(self.out / "folders.json", {}).get("opened", [])})
             elif do == "rule":                  # open a folder that was taken as one thing, or leave another one out

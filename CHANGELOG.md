@@ -1,5 +1,34 @@
 # What changed
 
+## 2.27.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.0-parts1.zip`. It holds everything of 2.26 too. After the start your photos and short scans are read once more by the better reader. That runs in the background; you can go on working.
+
+**Photos and scans**
+- **A photo is read by the same eyes that rebuild pages**, upright, freed of grain, in Latin letters and in Arabic. Before, the library read it with the simple reader only, so diplomas, contracts and covers lying on their side came out as signs. One reading now serves the text, the title, the dates, the names and the search; before, a photo was read up to three times.
+- **Papers of an office are known**: diploma and certificate, contract, property deed, decision, convocation, minutes, list of people, timetable. Their title is what the paper calls itself, not the ministry above it.
+- A page in Arabic that was rebuilt here keeps its words, so the library can read its own PDF.
+
+**Calendars in long files**
+- **A file with one letter for each person** is no book, however many pages it has. The days in the table of each letter are read, and yours are found by your name, in Arabic or Latin letters, also when only your first name or your mail address is known.
+
+**Large folders**
+- **A new file stands on the shelf after about 4 seconds, with 15,000 files too** (13 to 45 seconds before). Only what changed is worked out again.
+- **A new folder brings documents, tables, pictures and mail.** Code, web pages, data, archives, sound, films and programs stay out until you say otherwise, and the window says how long the first reading takes.
+- Folders of code without a project file, and pictures cut out of a film, count as one thing.
+- Nothing is left out in silence: files over 300 MB, and what goes beyond 60,000 files, are listed under **Folders kept whole**.
+- **A laptop stays cooler**: a quarter of its cores read, not all of them. “Full” is still there under **Performance**.
+
+**Files in the cloud**
+- Files that lie only in OneDrive, or a program like it, are known by name and are not downloaded by a look at them. **Fetch what is in the cloud** brings the kinds you chose, one after the other, and stops when you say so.
+
+**Books whose file is gone**
+- When a file is deleted or moved away, what was read from it and your notes stay, with the day since when it is missing. **Look for it** finds it on the computer by its content; it can be put back, its new folder can be read too, or the book can be forgotten. The page of a book shows every place where its file lies.
+
+**The page of files**
+- Three things stand in front: **My folders**, **Find a file**, **What the library reads**. The others are under **More**, and each says what it is for.
+- “Move to…” did not open. It does again.
+
 ## 2.26.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.26.0-parts1.zip`. It holds everything of 2.25 too, so you can go from any earlier version straight to this one.

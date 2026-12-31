@@ -15,6 +15,7 @@ from pathlib import Path
 
 import numpy as np
 
+from . import cloud
 from .metadata import fold
 
 NOISE = {"node_modules", "__pycache__", "site-packages", ".git", ".svn", "venv", ".venv", "dist-info", ".cache", ".gradle", ".m2", ".nuget", "vendor"}
@@ -69,7 +70,8 @@ def closed(name: str, entry=None) -> bool:
         return True
     if entry is not None and sys.platform == "win32":
         try:
-            return bool(entry.stat(follow_symlinks=False).st_file_attributes & (0x2 | 0x4 | 0x400))      # hidden, system, or a link to another place
+            s = entry.stat(follow_symlinks=False)
+            return bool(s.st_file_attributes & (0x2 | 0x4)) or cloud.leads_away(s)      # hidden, system, or a link to another place
         except (OSError, AttributeError):
             return True
     return False
@@ -499,6 +501,12 @@ class Disk:
             top = np.argsort(-self.size)[:limit + len(self.gone)]
             return [self._row(self.name(n), self.dirs[self.dir[n]], int(self.size[n]), int(self.time[n]), 0) for n in top.tolist() if n not in self.gone][:limit]
 
+    def sized(self, size: int, limit=40) -> list:
+        """The files of exactly this size."""
+        with self.lock:
+            l = [self._row(self.name(n), self.dirs[self.dir[n]], size, int(self.time[n]), 0) for n in np.flatnonzero(self.size == size)[:400].tolist() if n not in self.gone]
+            return (l + [self._row(n, d, s, t, 0) for d, files in self.new.items() for n, s, t in files if s == size])[:limit]
+
     def twins(self, step=None, least=200_000) -> list:
         """Files with the same content. Only files of the same size are opened, and most of them only at three places."""
         import hashlib
@@ -512,6 +520,8 @@ class Disk:
             groups = [(int(self.size[g[0]]), [self.path(n) for n in g.tolist()]) for g in np.split(order, cut) if len(g) > 1]
 
         def sign(p, size, whole):
+            if cloud.far(p):                    # it would have to be fetched for this
+                raise OSError
             h = hashlib.sha1()
             with open(p, "rb") as f:
                 if whole or size < 400_000:

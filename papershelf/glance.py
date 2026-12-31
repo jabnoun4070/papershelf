@@ -12,6 +12,8 @@ from pathlib import Path
 
 from PIL import Image, ImageOps
 
+from . import cloud
+
 SIDES = (320, 1000)
 KEEP = 150_000_000                              # the small pictures take at most this much room
 ONE = threading.Semaphore(2)                    # two at a time, so that the page stays quick
@@ -24,7 +26,7 @@ def thumb(out: Path, p: Path, side: int) -> Path | None:
     side = min(SIDES, key=lambda s: abs(s - side))
     s = p.stat()
     end = p.suffix.lower()
-    if end not in PICTURES and end != ".pdf" or not 0 < s.st_size < 400_000_000:
+    if cloud.only(s) or end not in PICTURES and end != ".pdf" or not 0 < s.st_size < 400_000_000:
         return None
     room = Path(out) / "thumbs"
     f = room / f"{hashlib.sha1(f'{p}|{s.st_mtime_ns}|{s.st_size}|{side}'.encode('utf-8', 'surrogatepass')).hexdigest()}.webp"

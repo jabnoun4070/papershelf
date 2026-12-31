@@ -11,7 +11,7 @@ import re
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from . import vault
+from . import cloud, vault
 from .library import SKIP_DIRS, SKIP_ENDS, SKIP_NAMES, read_json
 
 SYSTEM = {".dll", ".sys", ".ocx", ".drv", ".cpl", ".so", ".dylib", ".pdb", ".obj", ".o", ".a", ".lib", ".class", ".pyd", ".pak", ".cab", ".cat", ".mui", ".etl", ".dmp", ".mum", ".manifest", ".res", ".resources", ".nupkg", ".whl", ".vsix", ".idx", ".suo", ".user", ".cache", ".tlog", ".ilk", ".exp", ".node", ".wasm", ".asar", ".pck", ".jmod", ".sqm", ".hyb", ".aff", ".dic"}
@@ -24,7 +24,8 @@ MARKS = {"package.json": "Node.js", "pom.xml": "Java, Maven", "build.gradle": "G
 BUILT = {"node_modules", "bower_components", "dist", "build", "target", "out", "bin", "obj", "debug", "release", "x64", "x86", ".next", ".nuxt", "coverage", "vendor", "pods", "packages", "htmlcov", "eggs", "wheels", "deriveddata", "cmakefiles", "generated", "third_party", "thirdparty", "external", "jre", "jdk", "runtimes"}
 PROGRAM = re.compile(r"^(unins\w*|uninstall\w*|desinstall\w*)\.(exe|msi|dat|ini)$", re.I)
 CAMERA = re.compile(r"^(whatsapp|img|dsc|screenshot|capture|photo|scan|received|fb_img|signal|snap|pxl|mvimg|p_?\d{8}|20\d{6}|telegram|camscanner)", re.I)
-SMALL_PROJECT, MANY, SET = 60, 400, 300
+FRAME = re.compile(r"\d{1,2}h\d{1,2}m\d{1,2}s|^(?:frame|vlcsnap|thumb|tile|crop|patch|mask|sprite)[ _-]*\d", re.I)       # pictures that a program cut out of a film or of another picture
+SMALL_PROJECT, MANY, HEAP, SET, FRAMES = 60, 400, 120, 300, 30
 
 
 def rules(out) -> dict:
@@ -55,8 +56,8 @@ def program(names: list[str]) -> bool:
     return {"bin", "lib"} <= low and bool(low & {"jmods", "conf", "include", "libexec"}) and bool(low & {"release", "legal", "share", "license", "license.txt"})
 
 
-def look(source, out, rule=None, packs: list | None = None) -> dict:
-    """{path: (size, time)} of the files that deserve the shelves. packs receives the folders that are one thing."""
+def look(source, out, rule=None, packs: list | None = None, away: dict | None = None) -> dict:
+    """{path: (size, time)} of the files that deserve the shelves. packs receives the folders that are one thing, away those that lie only in the cloud."""
     rule = rule or {"opened": set(), "shut": set()}
     found, out_, root = {}, os.path.realpath(out), str(source)
     todo, projects, packs = [(root, "")], defaultdict(list), packs if packs is not None else []
@@ -101,6 +102,8 @@ def look(source, out, rule=None, packs: list | None = None) -> dict:
                         continue
                     s = e.stat()
                     v = (s.st_size, int(s.st_mtime))
+                    if away is not None and cloud.only(s):
+                        away[e.path] = v
                     if owner and owner != "\0":
                         projects[owner].append((e.path, end, v))
                     else:
@@ -124,7 +127,7 @@ def look(source, out, rule=None, packs: list | None = None) -> dict:
 
 def _heaps(found: dict, root: str, packs: list, rule) -> None:
     """Large heaps of technical files without the mark of a project, and datasets."""
-    if len(found) < SET:
+    if len(found) < FRAMES:
         return
     n, tech, by = Counter(), Counter(), defaultdict(list)
     for p in found:
@@ -138,7 +141,7 @@ def _heaps(found: dict, root: str, packs: list, rule) -> None:
             d = os.path.dirname(d)
     taken: list[str] = []
     inside = lambda d: any(d == t or d.startswith(t + os.sep) for t in taken) or any(os.path.normcase(d) == o or os.path.normcase(d).startswith(o + os.sep) for o in rule["opened"])
-    for d in sorted((d for d in n if n[d] >= MANY and tech[d] >= .85 * n[d]), key=len):
+    for d in sorted((d for d in n if n[d] >= MANY and tech[d] >= .85 * n[d] or n[d] >= HEAP and tech[d] >= .95 * n[d]), key=len):
         if inside(d) or os.path.normcase(d) in rule["opened"]:
             continue
         # the smallest folder that holds nearly all of it: a folder of mixed things is not one heap
@@ -151,7 +154,16 @@ def _heaps(found: dict, root: str, packs: list, rule) -> None:
         for p in gone:
             del found[p]
     for d, files in by.items():
-        if len(files) < SET or inside(d) or os.path.normcase(d) in rule["opened"]:
+        if len(files) < FRAMES or inside(d) or os.path.normcase(d) in rule["opened"]:
+            continue
+        cut = [p for p, e in files if e in PICTURES and p in found and FRAME.search(os.path.basename(p))]
+        if len(cut) >= FRAMES:                  # what else lies there keeps its books
+            end = Counter(os.path.splitext(p)[1].lower() for p in cut).most_common(1)[0][0]
+            packs.append({"path": d, "kind": "set", "files": len(cut), "kept": len(files) - len(cut), "size": sum(found[p][0] for p in cut), "ends": [(end, len(cut))], "show": sorted(os.path.basename(p) for p in cut)[:: max(1, len(cut) // 6)][:6]})
+            for p in cut:
+                del found[p]
+            continue
+        if len(files) < SET:
             continue
         end, k = Counter(e for _, e in files).most_common(1)[0]
         same = [p for p, e in files if e == end and p in found]
@@ -178,7 +190,7 @@ def _weight(n: int) -> str:
 
 def _read(p: Path, most=6000) -> str:
     try:
-        return p.read_bytes()[:most].decode("utf-8", "replace")
+        return "" if cloud.far(p) else p.read_bytes()[:most].decode("utf-8", "replace")
     except OSError:
         return ""
 

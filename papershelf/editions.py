@@ -946,9 +946,14 @@ def _picture(path, kind, target, name):
         if kind.what.startswith("HEIC"):
             raise Unreadable("iPhone pictures (HEIC) need one more package. Install it with: pip install pillow-heif") from e
         raise Unreadable("This picture is damaged and cannot be opened.") from e
-    words, turn = words_in(shown), 0
+    from . import seen
+    eyed = seen.page(shown) if seen.ready() and min(shown.size) > 60 else None      # the eyes read a photo as it is, also turned, in poor light, or Arabic
+    if eyed:
+        words, turn = [(r[4], r[6], r[8]) for r in seen.rows(eyed["lines"]) if r[5] > 55], -eyed["turn"]
+    else:
+        words, turn = words_in(shown), 0
     good = sum(bool(GOOD.match(w)) for w, _, _ in words)
-    if good < 6 and min(size) > 350:            # a page photographed sideways looks empty
+    if not eyed and good < 6 and min(size) > 350:            # a page photographed sideways looks empty
         best = good
         for a in (90, 270):
             w2 = words_in(shown.rotate(a, expand=True))
@@ -967,8 +972,8 @@ def _picture(path, kind, target, name):
     text = " ".join(w for w, _, _ in words)
     row = Counter(k for w, _, k in words if GOOD.match(w))
     page = good >= 30 and sum(n >= 5 for n in row.values()) >= 3        # lines of text, not the labels of a chart
-    info = {"seen": text[:6000], "date": d.isoformat() if d else "", "size": list(size), "year": d.year if d else None, "scan": page}
-    if not ocr.languages() & {"eng", "fra"}:    # read again when Tesseract is there
+    info = {**({"eyed": eyed} if eyed else {}), "seen": text[:6000], "date": d.isoformat() if d else "", "size": list(size), "year": d.year if d else None, "scan": page}
+    if not eyed and not ocr.languages() & {"eng", "fra"}:      # read again when Tesseract is there
         info["later"] = "This picture was not read, because Tesseract is not installed."
     if page:
         return info                             # a page of text: read it like any scan
