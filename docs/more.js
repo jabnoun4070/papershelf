@@ -49,7 +49,7 @@ function ghosts() {
 /* ---------- explore ---------- */
 const VIEWS = [["palace", "Memory palace", "Every folder is a building, every room has its place"], ["time", "River of time", "Your files, month after month"], ["map", "Map", "The places your papers speak about"], ["galaxy", "Galaxy", "Books that speak alike are neighbours"], ["city", "City", "Folders as districts, big files as towers"], ["colours", "Colours", "Find a file by the colour you remember"], ["album", "Album", "Pictures grouped by day"], ["ghosts", "Ghost books", "Files that are named but missing"], ["play", "Cards and duel", "Learn from a book, alone or against a friend"]];
 const ASIDE = {research: ["Research", "Papers from open sources, references, and what compares them."], code: ["Code", "Notebooks, and programs and data of GitHub and Hugging Face."], mail: ["Mail", "Your mail, sorted, with what matters first."]};
-function explore() { header("explore"); main.replaceChildren(h("div", { class: "tiles" }, [...(window.LESS || []).filter(k => ASIDE[k]).map(k => [k, ...ASIDE[k]]), ...VIEWS].map(([k, t, n]) => h("a", { href: route(k) }, h("b", {}, t), h("span", {}, n))))); }
+function explore() { header("explore"); main.replaceChildren(h("div", { class: "tiles" }, [...(window.LESS || []).filter(k => ASIDE[k]).map(k => [k, ...ASIDE[k]]), ...(window.CAN_SAVE ? [["business", "Business", "The orders, clients and goods of your shop, from your Excel files"]] : []), ...VIEWS].map(([k, t, n]) => h("a", { href: route(k) }, h("b", {}, t), h("span", {}, n))))); }
 
 /* ---------- the river of time ---------- */
 function time(o) {

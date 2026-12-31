@@ -1,5 +1,34 @@
 # What changed
 
+## 2.23.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.23.0-parts1.zip`.
+
+**Business: a place for a shop**
+- **Business** in the menu or in Explore. Say where your order books are: Excel files, CSV files, and delivery receipts in PDF, also in the folders inside. They are only read, never changed. The columns are known by their heads in English, French or Arabic.
+- The same order in two files is counted once, and the file that knows more is right. A receipt is joined to its order.
+- **Clients.** A client is known by the phone number. A new number or a new address with the same name moves the card along, and the one before stays under **Earlier** with its days. When a name comes back with another number in another place, the card asks whether it is the same person.
+- **Orders.** Search, filter by state and day, change the state, write a new order. Type the phone number first: a known client fills in the name and address, and you see how many of their orders came back. The list goes out as an Excel file.
+- **Products** with the last price, how many were sold and how many came back, and a picture when a file is called like the product. **Numbers**: what was delivered month by month, what came back, where the orders go, what sells most.
+- A file that you save in Excel is read again when you open the page.
+- It stays apart from everything else: not in the search, not in People, not seen by Warqa's mind or any service. It goes into your backup only when you tick it.
+
+**The backup**
+- Every form has **Cancel**, and a backup that is running has **Stop**.
+- When another account is signed in, or the folder was moved or deleted, Papershelf notices that its backup is not there. It sends nothing, tells you, and waits: sign in again with the account from before, or press **Make a whole new backup here**. A new account always gets the whole library.
+- **Use another place instead** keeps the old place until the new one is complete. The same account with another drive letter is found by itself. A folder that stays away for days is told to you, and too little room is said before the start.
+- The page says what happens in each case, under **If you change the account or the disk**.
+
+**Warqa**
+- Her voice is prepared first, and the notice appears together with it.
+- When she speaks by herself she begins softly with your name and grows to her volume, which you set in her settings.
+- A notice keeps its names and titles as they are. What she says aloud is one short sentence in one language.
+- She no longer speaks while you write.
+- “24/7” in an advert is no longer the 24th of July.
+
+**What a file is**
+- CVs, letters, and reports or theses are sorts of their own. A CV is no longer called a mail, and the report on a thesis is no longer a health record. A homework or a test that says so at its top is known as one, and a word cut out of a drawing is a figure, not a logo. What was read already is sorted again, and no picture is read twice.
+
 ## 2.22.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.22.0-parts1.zip`.

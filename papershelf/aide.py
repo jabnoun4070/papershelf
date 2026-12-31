@@ -11,7 +11,7 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import agenda, careful, disk, hubs, mine, post, ready, remind, scholar, vault
+from . import agenda, backup, careful, disk, hubs, mine, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
@@ -210,7 +210,7 @@ def brief(out, on_disk=False) -> dict:
         rows.append({"key": f"covers-{covers[0]}-{len(covers) // 5}", "kind": "news", "icon": "people", "say": "A cover in your library names people." if len(covers) == 1 else f"{len(covers)} covers in your library name people.", "why": "Author, supervisor, jury: I read them, and you say what is right.", "act": ["Look at the names", f"paper/{covers[0]}" if len(covers) == 1 else "people"]})
     from . import appoint
     rows += appoint.news(out)
-    rows += _mail(out) + careful.news(out) + ready.news(out)
+    rows += backup.news(out) + _mail(out) + careful.news(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
         k = sum(f["news"] for f in news)
@@ -243,7 +243,15 @@ def brief(out, on_disk=False) -> dict:
                 _save(out, e)
         rows.append(first)
     kinds = [f"{n} {k}" for k, n in c["kinds"].most_common(4)]
-    return {"notes": d["notes"], "rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+    return {"name": called(out), "notes": d["notes"], "rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+
+
+def called(out) -> str:
+    """How she calls the reader: the first name alone."""
+    from .folk import _me
+    w = [x for x in _me(out).split() if len(x) > 1 and not x.endswith(".")]
+    first = [x for x in w if not (x.isupper() and x.upper() != x.lower())] or w      # DARAVEL Côme
+    return first[0].capitalize() if first and first[0].isupper() else first[0] if first else ""
 
 
 def _quote(t):

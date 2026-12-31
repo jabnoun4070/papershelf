@@ -225,3 +225,96 @@ def test_a_backup_of_a_later_version_waits_for_the_update(lib, tmp_path, monkeyp
     (tmp_path / "other").mkdir()
     with pytest.raises(ValueError, match="99.0.0.*Update this one first"):
         B.fetch(tmp_path / "other", tmp_path / "drive", PASS)
+
+
+# ---------- another account, another letter, another disk ----------
+def place_of(d, path):
+    return next(p for p in d["places"] if p["path"] == str(path))
+
+
+def finish(w):
+    for _ in range(400):
+        if not w.state.get("busy"):
+            return w.state
+        time.sleep(.02)
+
+
+def test_another_account_in_the_same_drive_gets_nothing_until_asked(lib, tmp_path):
+    drive, away = tmp_path / "My Drive", tmp_path / "account one"
+    ready(lib, drive)
+    B.copy_all(lib)
+    whole = B.state(lib)["places"][0]["all"]
+    os.rename(drive, away)                      # another account is signed in: the same folder, with other things in it
+    drive.mkdir()
+    (drive / "holiday.jpg").write_bytes(b"x")
+    k = B.Keeper(lib, keeper.Work())
+    assert place_of(k.about(), drive)["now"] == "gone" and not k.due()
+    with pytest.raises(ValueError, match="not in this folder any more"):
+        B.copy_all(lib)
+    assert [p.name for p in drive.iterdir()] == ["holiday.jpg"]
+    n = B.news(lib)
+    assert n and n[0]["kind"] == "due" and "Another account" in n[0]["why"]
+    w = keeper.Work()
+    B.do(lib, {"do": "renew", "path": str(drive)}, w)
+    assert finish(w)["ok"], w.state
+    p = B.state(lib)["places"][0]
+    assert p["new"] > .9 * whole and B.look(drive, PASS)[0]["n"] == B.look(away, PASS)[0]["n"]      # the whole library, not only the last part, and the same password
+    assert "keeps" not in p and (away / "Papershelf backup" / "lock.json").is_file() and B.news(lib) == []
+    os.rename(drive, tmp_path / "account two")
+    os.rename(away, drive)                      # and back to the first account: only what is new goes there
+    assert place_of(k.about(), drive)["now"] == "here"
+    B.copy_all(lib)
+    assert B.state(lib)["places"][0]["new"] < .3 * whole
+
+
+def test_the_same_drive_with_another_letter_is_found(lib, tmp_path, monkeypatch):
+    ready(lib, tmp_path / "G")
+    B.copy_all(lib)
+    os.rename(tmp_path / "G", tmp_path / "H")
+    monkeypatch.setattr(B, "places", lambda: [{"kind": "drive", "path": str(tmp_path / "H")}])
+    B._FOUND.clear()
+    d = B.Keeper(lib, keeper.Work()).about()
+    assert [(p["path"], p["now"]) for p in d["places"]] == [(str(tmp_path / "H"), "here")] and B.state(lib)["places"][0]["path"].endswith("H")
+    B._FOUND.clear()
+
+
+def test_the_backup_of_somebody_else_is_not_touched(lib, tmp_path):
+    ready(lib, tmp_path / "drive")
+    B.copy_all(lib)
+    strange = tmp_path / "strange"
+    strange.mkdir()
+    B.begin(strange, "another password")
+    os.rename(tmp_path / "drive", tmp_path / "old")
+    os.rename(strange, tmp_path / "drive")
+    assert B.Keeper(lib, keeper.Work()).about()["places"][0]["now"] == "other"
+    with pytest.raises(ValueError, match="another key"):
+        B.copy_all(lib)
+    with pytest.raises(ValueError):
+        B.do(lib, {"do": "renew", "path": str(tmp_path / "drive")}, keeper.Work())
+    assert not (tmp_path / "drive" / "Papershelf backup" / "packs").exists()
+
+
+def test_a_new_place_takes_over_when_it_is_complete(lib, tmp_path):
+    ready(lib, tmp_path / "one")
+    B.copy_all(lib)
+    (tmp_path / "two").mkdir()
+    with pytest.raises(ValueError, match="not the password"):
+        B.do(lib, {"do": "begin", "path": str(tmp_path / "two"), "password": "a wrong password", "instead": str(tmp_path / "one")}, keeper.Work())
+    B.do(lib, {"do": "begin", "path": str(tmp_path / "two"), "password": PASS, "instead": str(tmp_path / "one")}, keeper.Work())
+    assert len(B.state(lib)["places"]) == 2
+    B.copy_all(lib)
+    assert [p["path"] for p in B.state(lib)["places"]] == [str(tmp_path / "two")] and B.look(tmp_path / "one", PASS)
+
+
+def test_no_room_and_no_drive_for_days(lib, tmp_path, monkeypatch):
+    ready(lib, tmp_path / "drive")
+    monkeypatch.setattr(B.shutil, "disk_usage", lambda p: type("U", (), {"free": 5000})())
+    with pytest.raises(ValueError, match="not enough room"):
+        B.copy_all(lib)
+    monkeypatch.undo()
+    monkeypatch.setattr(B, "places", lambda: [])
+    d = B.state(lib)
+    d["places"][0].update(at=int(time.time()) - 9 * 86400, why="")
+    B._keep(lib, d)
+    os.rename(tmp_path / "drive", tmp_path / "x")
+    assert "9 days" in B.news(lib)[0]["say"]

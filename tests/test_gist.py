@@ -104,3 +104,20 @@ def test_the_address_book_of_a_phone(tmp_path):
     from papershelf import editions
     text = "BEGIN:VCARD\nFN:Lina Perdrel\nTEL;CELL:+216 98 111 222\nEMAIL:Lina@perdrel.example\nTITLE:Baker\nEND:VCARD\nBEGIN:VCARD\nN;CHARSET=UTF-8;ENCODING=QUOTED-PRINTABLE:Vernet;=C3=89mile;;;\nTEL:22 333 444\nEND:VCARD\n"
     assert editions.contacts_in(text) == [["Lina Perdrel", "+216 98 111 222", "lina@perdrel.example", "Baker", ""], ["Vernet Émile", "22 333 444", "", "", ""]]
+
+
+def test_papers_of_every_day_and_a_drawing():
+    lines = lambda *t: page(*[(40, 40 + 30 * n, 16, x) for n, x in enumerate(t)], size=(595, 842))
+    assert lines("CV", "Lina Perdrel", "Education", "2019 master in botany", "Skills", "python, french, english", "Experience", "teacher since 2020")["k"] == "cv"
+    assert lines("Lina Perdrel", "Objet : candidature au poste de jardinier", "Madame, Monsieur,", "je vous prie d'agréer mes salutations distinguées")["k"] == "letter"
+    assert lines("Rapport d'évaluation de la thèse", "présentée par Lina Perdrel", "Le docteur en médecine a examiné les patients et la dose", "Faculté des mousses", "rapporteur")["k"] == "report"
+    assert (g := lines("CS 12 : Foundations", "Homework 6", "1. Give a machine that reads moss."))["k"] == "exercise" and g["sure"] >= G.SURE
+    assert page((40, 40, 60, "Output"), size=(300, 200))["k"] == "figure" and page((40, 40, 60, "Mossy"), size=(300, 200))["k"] == "logo"
+
+
+def test_a_page_of_an_earlier_version_is_understood_without_the_eyes(tmp_path):
+    f = tmp_path / "papers" / "a" / "gist.json"
+    f.parent.mkdir(parents=True)
+    f.write_text(json.dumps({"v": G.READ - 1, "size": [595, 842], "even": True, "rows": [[40, 40, 200, 56, "Homework 6"], [40, 80, 300, 96, "1. Give a machine."]], "gist": {"k": "logo", "sure": .5}}))
+    m = {"id": "a", "what": "PNG picture", "kind": "Unknown"}
+    assert G.of(tmp_path, "a") is None and G.look(tmp_path, [m]) == 1 and G.of(tmp_path, "a")["gist"]["k"] == "exercise"

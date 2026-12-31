@@ -136,10 +136,11 @@ def begin(place, password: str, keys: Keys | None = None) -> Keys:
     return keys
 
 
-def unlock(place, password: str) -> Keys:
+def unlock(place, password: str, text="") -> Keys:
+    """text: the lock as it was kept on this computer, when the place itself cannot be asked."""
     f = root_of(place) / "lock.json"
     try:
-        d = json.loads(f.read_text(encoding="utf-8"))
+        d = json.loads(text or f.read_text(encoding="utf-8"))
         salt, n, key = bytes.fromhex(d["salt"]), int(d["n"]), bytes.fromhex(d["key"])
     except (OSError, ValueError, KeyError, TypeError):
         raise ValueError("No backup of Papershelf was found in this folder.") from None
@@ -307,7 +308,7 @@ FILTER = [{"id": lzma.FILTER_LZMA2, "preset": 4}]
 def state(out) -> dict:
     d = vault.shaped(vault.load(Path(out) / STATE, {}), places=list)
     return {"on": bool(d.get("on")), "every": d.get("every") if d.get("every") in EVERY else 2, "size": d.get("size") if d.get("size") in ("small", "whole", "all") else "whole",
-            "places": [p for p in d.get("places") or [] if isinstance(p, dict) and p.get("path")][:4]}
+            "lock": d.get("lock") if isinstance(d.get("lock"), str) else "", "places": [p for p in d.get("places") or [] if isinstance(p, dict) and p.get("path")][:4]}
 
 
 def _keep(out, d: dict) -> None:
@@ -328,12 +329,16 @@ def sort_of(rel: str) -> str:
 
 def files(out, size="whole"):
     """(name in the backup, path on the disk) of all that belongs to it."""
+    from . import business
     out = Path(out)
+    shop = business.state(out)["backup"]         # clients leave this computer only when the reader said so
     for d, dirs, names in os.walk(out):
         rel = Path(d).relative_to(out).as_posix()
         dirs[:] = sorted(x for x in dirs if not (rel == "." and (x in PROGRAM or x == "backups")) and not x.startswith("."))
         for n in sorted(names):
             r = n if rel == "." else f"{rel}/{n}"
+            if r.startswith("business.") and not shop:
+                continue
             s = sort_of(r)
             if s == "small" or s and size != "small":
                 yield "library/" + r, Path(d) / n
@@ -397,7 +402,10 @@ def places() -> list[dict]:
             mine = next((d / n for n in ("My Drive", "Mon Drive", "Mon disque", "Mi unidad", "Meine Ablage", "ملفاتي") if (d / n).is_dir()), None)
         except OSError:
             continue
-        add("drive", mine) if mine else None
+        if mine:
+            add("drive", mine)
+            if who := _who(d):
+                got[-1]["who"] = who
     for n in ("Google Drive", "GoogleDrive", "My Drive", "Mon Drive"):
         add("drive", home / n)
         add("drive", home / n / "My Drive")
@@ -412,6 +420,109 @@ def places() -> list[dict]:
             if d.is_dir() and not any(x["path"].startswith(str(d)) for x in got):
                 add("usb" if ctypes.windll.kernel32.GetDriveTypeW(str(d)) == 2 else "disk", d)
     return got
+
+
+def _who(drive) -> str:
+    """The account that Google Drive writes on its disk, when several are signed in."""
+    if os.name != "nt":
+        return ""
+    import ctypes
+    b = ctypes.create_unicode_buffer(261)
+    try:
+        ok = ctypes.windll.kernel32.GetVolumeInformationW(str(drive), b, 261, None, None, None, None, 0)
+    except OSError:
+        return ""
+    m = re.search(r"[\w.+-]+@[\w.-]+", b.value) if ok else None
+    return m[0].rstrip(".") if m else ""
+
+
+# ---------- is it still the same place? ----------
+def _mark(lock: str) -> str:
+    return hashlib.sha256(lock.encode()).hexdigest()[:20]
+
+
+def _lock(place) -> str:
+    try:
+        return (root_of(place) / "lock.json").read_text(encoding="utf-8")
+    except (OSError, ValueError):
+        return ""
+
+
+def _opens(place, keys: Keys) -> bool:
+    """Is what lies there locked with our key? An empty one can be anybody's."""
+    for f in sorted((root_of(place) / "lists").glob("*.list"), reverse=True)[:1]:
+        try:
+            keys.open(f.read_bytes())
+            return True
+        except (OSError, ValueError):
+            pass
+    return False
+
+
+def look_at(p: dict, keys: Keys | None) -> str:
+    """here: our backup is there. away: the folder cannot be reached, the program of the Drive is not open or the disk is out. gone: the folder is there without our backup: another account, or it was moved or deleted. other: a backup with another key lies there."""
+    t = _lock(p["path"])
+    if t:
+        if p.get("mark") == _mark(t):
+            return "here"
+        if keys and _opens(p["path"], keys):       # from before the mark was kept
+            p["mark"] = _mark(t)
+            return "here"
+        return "here" if not p.get("mark") and not keys else "other"
+    try:
+        return "gone" if Path(p["path"]).is_dir() else "away"
+    except OSError:
+        return "away"
+
+
+_FOUND: dict = {}
+
+
+def _keys(out) -> Keys | None:
+    k = locker.get(out, SLOT)
+    return Keys(bytes.fromhex(k)) if k else None
+
+
+def checked(out, d: dict) -> dict:
+    """Every place with how it is now. A Drive that got another letter, or a disk that was put in elsewhere, is found again by its lock."""
+    keys, before = _keys(out), json.dumps(d, sort_keys=True)
+    for p in d["places"]:
+        now = look_at(p, keys)
+        if now == "here" and not d["lock"]:
+            d["lock"] = _lock(p["path"])
+        if now in ("away", "gone") and p.get("mark"):
+            at, found = _FOUND.get("places", (0, []))
+            if time.time() - at > 60:
+                found = places()
+                _FOUND["places"] = (time.time(), found)
+            new = next((f for f in found if f["path"] not in {q["path"] for q in d["places"]} and (t := _lock(f["path"])) and _mark(t) == p["mark"]), None)
+            if new:
+                p.update(path=new["path"], kind=new["kind"])
+                now = "here"
+        p["now"] = now
+    if json.dumps({**d, "places": [{k: v for k, v in p.items() if k != "now"} for p in d["places"]]}, sort_keys=True) != before:
+        with LOCK:
+            kept = state(out)
+            if [p["path"] for p in kept["places"]] == [p["path"] for p in json.loads(before)["places"]]:      # nobody changed it meanwhile
+                _keep(out, {**kept, "lock": d["lock"], "places": [{k: v for k, v in p.items() if k != "now"} for p in d["places"]]})
+    return d
+
+
+def news(out) -> list[dict]:
+    """What Warqa has to say about it: a backup that is no longer where it was, or that nobody could make for days."""
+    d = state(out)
+    if not d["on"] or not d["places"]:
+        return []
+    d, rows, late = checked(out, d), [], []
+    for p in d["places"]:
+        days = int((time.time() - p["at"]) // 86400) if p.get("at") else 0
+        if p["now"] in ("gone", "other"):
+            rows.append({"key": f"backup-{p['now']}-{p.get('mark', '')[:8]}", "kind": "due", "icon": "shield", "say": "Your backup is not in this folder any more.", "why": "Another account may be signed in there, or the folder was moved. I wait for you before I send anything.", "act": ["Look at it", "care"]})
+        elif p["now"] == "away" and p.get("at") and days >= d["every"] + 3:
+            late.append(days)
+    if late and not any(p["now"] == "here" for p in d["places"]):
+        rows.append({"key": f"backup-late-{date.today().isoformat()[:7]}-{min(late) // 7}", "kind": "due", "icon": "shield", "say": f"There was no backup for {min(late)} days.", "why": "The folder of the backup cannot be reached. Is Google Drive open, or the disk plugged in?", "act": ["Look at it", "care"]})
+    return rows
 
 
 # ---------- making a copy ----------
@@ -620,35 +731,48 @@ class Keeper:
 
     def due(self) -> bool:
         d = state(self.out)
-        return d["on"] and any(time.time() - (p.get("at") or 0) > d["every"] * 86400 - 3600 and root_of(p["path"]).is_dir() for p in d["places"])
+        if not d["on"] or not any(time.time() - (p.get("at") or 0) > d["every"] * 86400 - 3600 for p in d["places"]):
+            return False
+        return any(time.time() - (p.get("at") or 0) > d["every"] * 86400 - 3600 and p["now"] == "here" for p in checked(self.out, d)["places"])
 
     def all(self, step) -> str:
         return copy_all(self.out, step, self.end.is_set, only_due=True)
 
     def about(self) -> dict:
-        d = state(self.out)
+        d = checked(self.out, state(self.out))
+        d.pop("lock")
         for p in d["places"]:
-            p["here"] = root_of(p["path"]).is_dir()
+            p["here"] = p["now"] == "here"
         if not self.sizes or time.time() - self.sizes[0] > 120:
             self.sizes = (time.time(), measure(self.out))
         return {**d, "found": places(), "sizes": self.sizes[1], "next": max(0, min((int(p.get("at") or 0) + d["every"] * 86400 for p in d["places"]), default=0))}
 
 
 def copy_all(out, step=lambda *a: None, stop=lambda: False, only_due=False) -> str:
-    d, said, told, good = state(out), [], 0, 0
+    d, said, told, good = checked(out, state(out)), [], 0, 0
     key = locker.get(out, SLOT)
+    STOP.clear()
+    halt = lambda: STOP.is_set() or stop()
     if not key:
         raise ValueError("The key of the backup is not on this computer. Write your password again.")
     for p in d["places"]:
         if only_due and time.time() - (p.get("at") or 0) < d["every"] * 86400 - 3600:
             continue
-        if not root_of(p["path"]).is_dir():
-            said.append("The folder of the backup cannot be reached now.")
+        if p["now"] != "here":                  # nothing goes to a folder that is not the one that was chosen
+            said.append(WHY[p["now"]])
             continue
         try:
-            r = run(out, p["path"], Keys(bytes.fromhex(key)), d["size"], lambda a, b: step(a, b, "backup"), stop)
+            if not p.get("at"):
+                _room(out, p["path"], d["size"])
+            r = run(out, p["path"], Keys(bytes.fromhex(key)), d["size"], lambda a, b: step(a, b, "backup"), halt)
         except InterruptedError:
+            if STOP.is_set():
+                raise ValueError("The backup was stopped. What was sent already is used the next time.") from None
             break
+        except ValueError as e:
+            p["why"] = str(e)
+            said.append(p["why"])
+            continue
         except OSError as e:
             p["why"] = "There is no more room there." if getattr(e, "errno", 0) == 28 else "The folder of the backup could not be written."
             said.append(p["why"])
@@ -659,11 +783,29 @@ def copy_all(out, step=lambda *a: None, stop=lambda: False, only_due=False) -> s
     with LOCK:
         now = state(out)
         by = {p["path"]: p for p in d["places"]}
-        now["places"] = [{**p, **{k: v for k, v in by.get(p["path"], {}).items() if k not in ("path", "kind")}} for p in now["places"]]
+        now["places"] = [{**p, **{k: v for k, v in by.get(p["path"], {}).items() if k not in ("path", "kind", "now")}} for p in now["places"]]
+        for p in [p for p in now["places"] if p.get("instead") and p.get("at") and not p.get("why")]:      # the new place holds everything: the old one is not needed any more
+            old = p.pop("instead")
+            now["places"] = [q for q in now["places"] if q["path"] != old]
         _keep(out, now)
     if said and not good:
         raise ValueError(said[0])
     return f"The backup is made. {_size(told)} were new."
+
+
+WHY = {"away": "The folder of the backup cannot be reached now. Is Google Drive open, or the disk plugged in?", "gone": "Your backup is not in this folder any more. Another account may be signed in there, or the folder was moved.", "other": "Another backup lies there, with another key. Choose another folder."}
+STOP = threading.Event()
+
+
+def _room(out, place, size: str) -> None:
+    """The first copy is the large one: better said before than after an hour."""
+    need = measure(out)[size]
+    try:
+        free = shutil.disk_usage(place).free
+    except OSError:
+        return
+    if 0 < free < 1.03 * need:
+        raise ValueError(f"There is not enough room there: {_size(need)} are needed and {_size(free)} are free.")
 
 
 def _size(n: int) -> str:
@@ -683,13 +825,20 @@ def do(out, b: dict, work) -> dict | None:
                 raise ValueError("Choose a folder outside of the library.")
             have = locker.get(out, SLOT)
             keys = Keys(bytes.fromhex(have)) if have and d["places"] else None
+            d = checked(out, d)
             if keys and not (root_of(path) / "lock.json").is_file():      # a second place opens with the same password
-                unlock(d["places"][0]["path"], word) if root_of(d["places"][0]["path"]).is_dir() else None
+                if d["lock"]:
+                    unlock("", word, d["lock"])
+                elif at := next((p["path"] for p in d["places"] if p["now"] == "here"), ""):
+                    unlock(at, word)
             got = begin(path, word, keys)
             if keys and got.root != keys.root:
                 raise ValueError("A backup with another key lies there. Choose another folder.")
             locker.put(out, SLOT, got.root.hex())
-            d["places"] = [p for p in d["places"] if p["path"] != path] + [{"path": path, "kind": str(b.get("kind") or "disk")[:12], "at": 0}]
+            t, old = _lock(path), str(b.get("instead") or "")
+            old = old if old != path and any(p["path"] == old for p in d["places"]) else ""
+            d["lock"] = d["lock"] or t
+            d["places"] = [{k: v for k, v in p.items() if k != "now"} for p in d["places"] if p["path"] != path] + [{"path": path, "kind": str(b.get("kind") or "disk")[:12], "at": 0, "mark": _mark(t), **({"instead": old} if old else {})}]
             d.update(on=True, size=b.get("size") if b.get("size") in ("small", "whole", "all") else d["size"], every=b.get("every") if b.get("every") in EVERY else d["every"])
             _keep(out, d)
         elif what == "set":
@@ -697,8 +846,27 @@ def do(out, b: dict, work) -> dict | None:
             _keep(out, d)
         elif what == "leave":                       # the copies there stay; only no new ones are made
             d["places"] = [p for p in d["places"] if p["path"] != b.get("path")]
+            for p in d["places"]:
+                if p.get("instead") == b.get("path"):
+                    p.pop("instead")
             d["on"] = d["on"] and bool(d["places"])
+            if not d["places"]:                     # the next one may have another password
+                d["lock"] = ""
             _keep(out, d)
+        elif what == "renew":                       # the folder is there and our backup is not: a whole new one, with the same password
+            p = next((p for p in d["places"] if p["path"] == b.get("path")), None)
+            if not p or look_at(p, _keys(out)) != "gone":
+                raise ValueError("Load the page again: this place has changed.")
+            if not d["lock"] or not _keys(out):
+                raise ValueError("The key of the backup is not on this computer. Write your password again.")
+            r = root_of(p["path"])
+            _put(r / "Read me.txt", README.encode("utf-8"))
+            _put(r / "lock.json", d["lock"].encode("utf-8"))
+            p.update(at=0, mark=_mark(d["lock"]), why="", new=0, all=0)
+            _keep(out, d)
+            work.start(lambda step: copy_all(out, step))
+        elif what == "stop":
+            STOP.set()
         elif what == "now":
             work.start(lambda step: copy_all(out, step))
         elif what == "look":

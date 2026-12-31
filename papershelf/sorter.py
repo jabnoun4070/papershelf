@@ -225,7 +225,7 @@ def days(subj: str, text: str, at: float) -> list[dict]:
     """Days in the future that a mail speaks of with a word such as "before" or "meeting": [{say, day, time}]."""
     now, out, seen = dt.datetime.fromtimestamp(at), [], set()
     for x in re.split(r"(?<=[.!?؟;])\s+|\n+", f"{subj}\n{fresh_part(text)[:12_000]}"):
-        x = " ".join(x.split())
+        x = re.sub(r"\b(?:24|24h)\s?/\s?7(?:j|d)?\b(?!\s?/)|\b7\s?j?\s?/\s?7j?\b(?!\s?/)", "always", " ".join(x.split()), flags=re.I)      # “24/7” is no 24 July
         if not 8 < len(x) < 420 or not CUE.search(fold(x)):
             continue
         day, hour = "", ""

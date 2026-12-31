@@ -946,7 +946,7 @@ def hints(out, n=40) -> list[dict]:
     if not any_(out):
         return []
     with store(out) as db:
-        return [dict(r) for r in db.execute("SELECT h.*, m.name AS who, m.addr, m.subj, m.at FROM hint h JOIN msg m ON m.id=h.msg WHERE h.state='new' AND h.day>=? ORDER BY h.day, h.time LIMIT ?", (dt.date.today().isoformat(), n))]
+        return [dict(r) for r in db.execute("SELECT h.*, m.name AS who, m.addr, m.subj, m.at FROM hint h JOIN msg m ON m.id=h.msg WHERE h.state='new' AND h.day>=? ORDER BY h.day, h.time LIMIT ?", (dt.date.today().isoformat(), n)) if not re.search(r"\b24(?:h)?\s?/\s?7\b", r["say"])]
 
 
 def waiting(out) -> dict:

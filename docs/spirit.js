@@ -144,16 +144,19 @@ async function minds() {
   log.append(out); down(); out.scrollIntoView({block: "start"});
 }
 let bubble = null; const unsay = quiet => { bubble?.remove(); bubble = null; if (!quiet) nap(); };
-const free_ = read => !document.hidden && !box && !bubble && !busy && !tucked && !kept().away && !document.querySelector("dialog[open],#coach,.bellbox") && !(read ? /^#\/(writing|code|remake|sheet)\b/ : /^#\/(writing|code|read|remake|sheet)\b/).test(location.hash) && !document.activeElement?.closest?.("input,textarea,[contenteditable=true]");
+const free_ = read => !document.hidden && !box && !bubble && !coming && !busy && !tucked && !kept().away && !document.querySelector("dialog[open],#coach,.bellbox") && !(read ? /^#\/(writing|code|remake|sheet)\b/ : /^#\/(writing|code|read|remake|sheet)\b/).test(location.hash) && !document.activeElement?.closest?.("input,textarea,[contenteditable=true]");
 const tr = t => window.T ? T(t) : t;
 /* A few words from her, with one or two things to press. They go away by themselves when nobody wants them. */
-function talkTo(text, acts, card) {
+/* aloud: what she says, when it is not the text itself. It is made before anything is seen, so that both come together; nothing comes when somebody began to write meanwhile. */
+let coming = 0; async function talkTo(text, acts, card, aloud, mine) {
+  const me = ++coming, w = aloud || (text ? mine ? Aide.spoken(null, tr(text)) : {open: "", text: tr(text), lang: window.Lang?.code || "en"} : null), v = await Aide.prepare(w);
+  if (me !== coming || mine && (document.hidden || box || Date.now() - typed < 2500 || document.querySelector("dialog[open],#coach,.bellbox"))) { v?.drop(); if (me === coming) coming = 0; return false; } coming = 0;
   unsay(true); bubble = h("div", {id: "wsay", role: "status"}, text && h("p", {dir: "auto"}, text), card, h("div", {class: "wmore"}, (acts || []).map(([t, f], n) => h("button", {class: n ? "do" : "do main", onclick: () => { unsay(); f?.(); }}, t)))); const own = bubble;
-  bubble.addEventListener("click", e => { if (e.target.closest(".btn.main")) setTimeout(unsay, 100); }); document.body.append(seat(bubble)); pose("talk"); setTimeout(() => bubble === own && pose("up"), Math.min(5000, 900 + 45 * String(text || "").length)); if (text) Aide.speak(tr(text));
+  bubble.addEventListener("click", e => { if (e.target.closest(".btn.main")) setTimeout(unsay, 100); }); document.body.append(seat(bubble)); pose("talk"); setTimeout(() => bubble === own && pose("up"), Math.min(5000, 900 + 45 * String(w?.text || "").length)); v?.play();
   /* Long enough to read it and to decide, then it goes by itself. Under the mouse it waits. */
   const read = Math.min(20_000, 15_000 + 25 * own.textContent.length), line = h("i", {class: "wleft", "aria-hidden": "true", style: {animationDuration: read + "ms"}}); own.append(line); let left = read, since = Date.now(), t = 0;
   const run = () => { since = Date.now(); clearTimeout(t); t = setTimeout(() => bubble === own && unsay(), left); own.classList.remove("held"); }, hold = () => { clearTimeout(t); left = Math.max(5000, left - (Date.now() - since)); own.classList.add("held"); };
-  own.addEventListener("pointerenter", hold); own.addEventListener("pointerleave", () => own.matches(":focus-within") || run()); own.addEventListener("focusin", hold); own.addEventListener("focusout", () => own.matches(":hover") || run()); run();
+  own.addEventListener("pointerenter", hold); own.addEventListener("pointerleave", () => own.matches(":focus-within") || run()); own.addEventListener("focusin", hold); own.addEventListener("focusout", () => own.matches(":hover") || run()); run(); return true;
 }
 /* Has it to be said now? What is due, once a day; a day that comes near, twice at most; everything else once. */
 const fits_ = r => { const [n, day] = r.said || [0, ""], d = new Date(), today = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; return r.kind === "mail" && r.n === 0 ? false : r.kind === "due" ? day !== today : r.kind === "date" ? n < 2 && day !== today : !n; };
@@ -169,9 +172,9 @@ async function notes_() {
 /* Once a day she says the things that matter most. */
 async function wakeUp() {
   if (document.querySelector("dialog[open],#coach") || /^#\/(writing|code)\/./.test(location.hash)) return void setTimeout(wakeUp, 8000);      // not over a dialog, and not while somebody writes
-  if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } b.rows = b.rows.filter(fits_); if (!b.set.speak || !b.rows.length || box) return;
-  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; say_(c); act("stretch", 1600); pose("up");
-  talkTo(hi, [b.rows.length > 1 && [`${b.rows.length - 1} more`, () => open("What do I have to do?")], ["Later", null]].filter(Boolean), Aide.card(c, () => setTimeout(unsay, 200))); Aide.speak(`${tr(hi)} ${tr(c.say)}`);
+  if (kept().away || document.hidden || box || kept().day === new Date().toDateString()) return; let b; try { b = await Aide.ask("api/aide"); } catch { return; } b.rows = b.rows.filter(fits_); if (!b.set.speak || !b.rows.length || box) return; Aide.me = b.name;
+  keep({day: new Date().toDateString()}); const c = b.rows[0], hour = new Date().getHours(), hi = hour < 12 ? "Good morning." : hour < 18 ? "Good afternoon." : "Good evening."; const w = Aide.spoken(c); w.open = tr(hi).replace(/[.!]$/, "") + (b.name && (w.lang === "ar") === /[\u0600-\u06ff]/.test(b.name) ? `, ${b.name}.` : ".");
+  if (!await talkTo(hi, [b.rows.length > 1 && [`${b.rows.length - 1} more`, () => open("What do I have to do?")], ["Later", null]].filter(Boolean), Aide.card(c, () => setTimeout(unsay, 200)), w, true)) { keep({day: ""}); return void setTimeout(wakeUp, 20_000); } say_(c); act("stretch", 1600);
 }
 /* What she has said already is not said again. */
 const told = k => { const l = kept().told || []; if (k) keep({told: [...l.filter(x => x !== k), k].slice(-120)}); return l; };
@@ -180,21 +183,22 @@ let spoke = Date.now(), typed = 0; addEventListener("keydown", () => { typed = D
 async function notice() {
   if (free_(true) && Date.now() - touched < 5 * 60_000 && Date.now() - typed > 5000 && kept().day === new Date().toDateString()) {
     let b = null; try { b = await Aide.ask("api/aide"); } catch { /* the library is closed */ } const known = told();
+    if (b) Aide.me = b.name;
     if (b?.set.speak && free_(true)) {
       const reads = !free_(), id = here(), l = b.rows.filter(r => fits_(r) && !known.includes(r.key) && (!reads || r.kind === "cite" && r.book === id)), c = l.find(r => r.kind === "cite" && r.book === id) || l.find(r => ["mail", "due"].includes(r.kind)) || l.find(r => ["cite", "date", "agenda", "news"].includes(r.kind)), gap = Date.now() - spoke;
-      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { spoke = Date.now(); say_(c); act("hop", 900); if (c.kind === "mail" && c.n) mailCame(c); else talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200))); if (!(c.kind === "mail" && c.n)) Aide.speak(tr(c.say)); }
+      if (c && gap > (["mail", "due"].includes(c.kind) || c.kind === "cite" && c.book === id ? 90_000 : life() === "lively" ? 10 * 60_000 : 40 * 60_000)) { if (c.kind === "mail" && c.n ? await mailCame(c) : await talkTo("", [["Later", null]], Aide.card(c, () => setTimeout(unsay, 200)), Aide.spoken(c), true)) { spoke = Date.now(); say_(c); act("hop", 900); } }
       else if (!c && life() === "lively" && gap > 50 * 60_000) { spoke = Date.now(); quip(Math.random() < .5 ? "work" : "play"); }
     }
   }
   setTimeout(notice, 45_000);
 }
 function mailCame(c) {
-  const one = c.n === 1; talkTo(one ? `${c.who} sent you an email. Will you not have a look?` : `${c.n} new emails that matter are here. Shall I tell you what they want?`,
-    [[one ? "What does it say?" : "Tell me", () => open(one ? `${tr("Sum up the last mail from")} ${c.who}` : tr("Sum up my new mails"))], ["Open it", () => Aide.go(c.go || c.act[1])], ["Later", null]], h("p", {class: "wq1 notr", dir: "auto"}, one ? c.one || "" : ""));
+  const one = c.n === 1; return talkTo(one ? `${c.who} sent you an email. Will you not have a look?` : `${c.n} new emails that matter are here. Shall I tell you what they want?`,
+    [[one ? "What does it say?" : "Tell me", () => open(one ? `${tr("Sum up the last mail from")} ${c.who}` : tr("Sum up my new mails"))], ["Open it", () => Aide.go(c.go || c.act[1])], ["Later", null]], h("p", {class: "wq1 notr", dir: "auto"}, one ? c.one || "" : ""), Aide.spoken(c), true);
 }
 /* Small things to say, never twice in a row, and only when nobody is writing. */
 const QUIPS = {back: ["You are back! I kept your place.", "There you are. I counted the books twice while you were away."], work: ["You have been at it for a while. A glass of water?", "Shall we stretch? I begin.", "If something can wait until tomorrow, tell me. I remind you."], play: ["I found a book that is older than me. It still smells of ink.", "Do you know that I can draw a circuit from one sentence? Try me.", "I tried to read upside down. Not recommended.", "Press me when you cannot find something. That is my favourite game."]};
-function quip(kind) { if (!free_() || life() !== "lively") return; const l = QUIPS[kind].filter(t => t !== kept().quip), t = l[Math.floor(Math.random() * l.length)]; keep({quip: t}); if (kind === "work") act("stretch", 1600); else act("loop", 1500); spoke = Date.now(); talkTo(t); }
+function quip(kind) { if (!free_() || life() !== "lively") return; const l = QUIPS[kind].filter(t => t !== kept().quip), t = l[Math.floor(Math.random() * l.length)]; keep({quip: t}); if (kind === "work") act("stretch", 1600); else act("loop", 1500); spoke = Date.now(); talkTo(t, null, null, null, true); }
 
 /* ---------- how she lives ---------- */
 const still = matchMedia("(prefers-reduced-motion:reduce)"); function act(k, ms) { if (still.matches) return; she.classList.remove("loop", "hop", "wave", "look", "stretch"); void she.offsetWidth; she.classList.add(k); setTimeout(() => she.classList.remove(k), ms); }

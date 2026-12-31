@@ -20,7 +20,7 @@ from pathlib import Path
 from . import contacts as C, vault
 from .spirit import _flat
 
-READ = 1
+READ = 2
 SURE = .5                                        # below this it is a guess, and is called one
 LOCK = threading.RLock()
 LETTER = re.compile(r"[^\W\d_]")
@@ -45,8 +45,11 @@ SORTS = {
     "recipe": ("Recipe", r"\b(?:ingredients?|preparation ?:|cuisson|preheat|prechauffer|serves \d|pour \d+ personnes)\b|المقادير|طريقه التحضير", r"\b(?:tbsp|tsp|cuilleres?|farine|sucre|oeufs?|beurre|flour|sugar|butter|eggs?|four|oven|melanger|stir)\b|دقيق|سكر"),
     "form": ("Form to fill in", r"\b(?:formulaire|application form|fiche (?:de renseignements|d.inscription)|please (?:fill|complete)|a remplir|cochez|tick)\b|استماره|مطبوعه|بطاقه ارشادات", r"_{4,}|\.{8,}|□|☐|\b(?:nom et prenom|signature|date et lieu|cachet)\b|الامضاء"),
     "product": ("Product with its price", r"\b\d+(?:[.,]\d+)? ?[x*×] ?\d+(?:[.,]\d+)?(?: ?[x*×] ?\d+)? ?(?:cm|mm|m)\b|\b(?:prix|price|السعر|الثمن) ?: ?\d|^\W*\d+(?:[.,]\d+)? ?(?:dt|tnd|€|eur|\$)\W*$", r"\b(?:promo|offer|offre|dim(?:ension)?s?|taille|size|couleur|colou?r|ref|code|new|gm|pm|xl|disponible|stock)\b"),
-    "exercise": ("Exercise or exam", r"\b(?:exercices?|exercises?|devoir (?:de|surveille|maison)|epreuve|examen|exam|quiz|homework|worksheet|problem \d|question \d)\b|(?:ال)?تمرين|(?:ال)?فرض|امتحان|السؤال", r"\b(?:duree|bareme|points?|niveau|enseignant|note|classe|justifie[rz]?|calcule[rz]?|complete[rz]?|solve|prove|answer|marks)\b|احسب|بين ان|عملا موفقا|اكمل"),
+    "exercise": ("Exercise or exam", r"\b(?:exercices?|exercises?|devoir (?:de|surveille|maison)|epreuve|examen|exam|midterm|quiz|homework(?: \d+)?|worksheet|problem \d|question \d)\b|(?:ال)?تمرين|(?:ال)?فرض|امتحان|السؤال", r"\b(?:duree|bareme|points?|niveau|enseignant|note|classe|justifie[rz]?|calcule[rz]?|complete[rz]?|solve|prove|answer|marks)\b|احسب|بين ان|عملا موفقا|اكمل"),
     "invitation": ("Invitation", r"\b(?:request the pleasure|(?:you are|cordially) invited|invit(?:ation|e[esz]?)\b.{0,40}\b(?:to|a|au|cordialement)\b|faire.part|rsvp|wedding|mariage|vernissage|birthday party|anniversaire de)\b|يشرفنا|دعوه|حفل زفاف", r"\b(?:ceremony|ceremonie|reception|party|guest|together with|families|familles|soiree|at \d\d?[:h]|programme?)\b|بحضوركم|العايله"),
+    "cv": ("CV", r"\bcurriculum vitae\b|^\W*(?:my |mon )?cv\b|السيره الذاتيه|^\W*(?:(?:work |professional |teaching )?experiences?|experiences? professionnelles?|education|formations?(?: academique)?|parcours(?: \w+)?|competences(?: \w+)?|(?:technical )?skills|langues|languages|cursus \w+|(?:selected )?publications|centres? d.interets?|hobbies|diplomes|الخبرات?|المهارات|اللغات|التكوين)\W*$", r"\b(?:stage|internship|licence|master|baccalaureat|bachelor|python|java|anglais|francais|english|french|permis|linkedin|github|since|depuis)\b"),
+    "letter": ("Letter", r"^\W*(?:objet|subject|re|الموضوع) ?: ?.{3,}|\b(?:lettre (?:de (?:motivation|recommandation|demission)|d.(?:intention|admission|engagement))|(?:cover|recommendation|motivation) letter|letter of|to whom it may concern|a l.attention d\w+|veuillez agreer|je vous prie d.agreer|salutations distinguees|yours (?:sincerely|faithfully))\b|تفضلوا بقبول", r"\b(?:madame|monsieur|dear|sir|cordialement|sincerely|je soussigne\w*|candidature|application|poste|signature)\b|سيدي|تحيه"),
+    "report": ("Report or thesis", r"\b(?:rapport (?:d.evaluation|de (?:stage|these|soutenance|projet)|preliminaire|annuel)|projet de fin d.etudes?|memoire (?:de|presente|mastere?)|these de (?:doctorat|3)|(?:master|phd|doctoral) thesis|dissertation|evaluation report|annual report)\b|مذكره|اطروحه|تقرير", r"\b(?:jury|encadre\w*|rapporteur\w*|examinateur\w*|supervis\w+|soutenue?|universite|faculte|annee universitaire|abstract|resume|introduction|conclusion)\b|اشراف"),
     "error": ("Error message", r"\b(?:error|erreur|exception|failed|echec|not found|introuvable|has stopped|a cesse de|traceback|denied|refuse)\b|خطا", r"\b(?:retry|reessayer|ok|cancel|annuler|close|details|code)\b"),
 }
 LEAD = {"bill": re.compile(r"\b(?:facture|invoice|receipt|recu|quittance|ticket|bon de|devis|releve)\b|فاتور|فواتير|وصل|مستحقات")}      # what such a page is called on itself
@@ -57,8 +60,9 @@ WHEN = re.compile(r"(?<!\d)\d{1,2}([-./])\d{1,2}\1(?:19|20)\d\d(?!\d)|(?<!\d)(?:
 HELLO = re.compile(r"^\W*(?:bonjour|bonsoir|salut|hello|dear|cher|chere|hi|good (?:morning|evening)|مساء|صباح|السلام|تحيه|envoye|sent|sujet|subject|objet)\b")
 SHOP = ("place", "ad", "profile", "sign", "contact", "invitation")   # numbers on such a page belong to the name that stands above them
 _RULE = {k: (re.compile(a), re.compile(b)) for k, (_, a, b) in SORTS.items()}
-NAMES = {**{k: v[0] for k, v in SORTS.items()}, "sign": "Sign or poster", "logo": "Logo", "photo": "Photo", "text": "Page of text"}
+NAMES = {**{k: v[0] for k, v in SORTS.items()}, "sign": "Sign or poster", "logo": "Logo", "figure": "Figure", "photo": "Photo", "text": "Page of text"}
 # words of buttons and menus: they never are the name of a thing
+PART = re.compile(r"^(?:(?:\w+ )?(?:layers?|encoders?|decoders?|inputs?|outputs?|steps?|blocks?|diagram\w*|figure|fig|comparison|model|modele|loss|accuracy|epochs?|scores?(?: \w+)?|softmax|attention|embeddings?|entree|sortie|couche|etape|legend|axis))(?: [\dnt]+)?$")      # a word of a drawing, not of a logo
 UI = re.compile(r"^(?:x|q|ok|open|save|share|call|directions|website|menu|more|all|photos?|reels|message|messages|send|send message|follow|following|followers|posts?|like|comment|reply|forward|reply all|compose|inbox|sent|search.*|login|sign ?in|connexion|home|back|next|cancel|edit|delete|done|chats?|stories|notifications?|view.*|see more|hide filters|date|to|from|attachment|places|open in maps|more places|menu highlights|create story|chat with us|active now|now|new"
                 r"|modifier|enregistrer|partager|appel|appeler|video|envoyer.*|repondre.*|transferer|suivre|suivi|abonnes?|publications?|rechercher.*|accueil|retour|suivant|annuler|fermer|voir (?:plus|tout)|notes?|favoris|recents?|contacts?|clavier|messagerie|messenger|facebook|instagram|whatsapp|truecaller|gmail|linkedin|autres|write a comment.*|ajouter.*|add to.*|photo et .*|map data.*|terms|ask meta.*|bienvenue.*|welcome.*|e.?mail|tel(?:ephone)?|adresse|address|promo|sponsored.*"
                 r"|تعديل|حفظ.*|مشاركه|رد|بحث.*|الرييسيه|المزيد|متابعه|اتصال|رساله)$")
@@ -253,7 +257,7 @@ def sort(rows: list, phone: bool, got: dict, size) -> tuple[str, float, dict]:
     for k, (a, b) in _RULE.items():
         strong = sum(min(3, len(a.findall(f))) for f in flat)
         weak = len({m if isinstance(m, str) else m[0] for f in flat for m in b.findall(f)})
-        if strong or weak > 1:
+        if strong or weak > 1 and k not in ("cv", "letter", "report"):      # a thesis is spoken of in many places
             score[k] = min(3, strong) + .3 * min(5, weak)
     more = lambda k, n: score.__setitem__(k, score.get(k, 0) + n)
     if phone and any(r[1] < .14 * size[1] and re.search(r"[^\W\d_]{3}.*\s\d{1,2} ?(?:h|m|min|d|j|w|sem|ي|س)$", _flat(r[4])) for r in rows):
@@ -266,6 +270,9 @@ def sort(rows: list, phone: bool, got: dict, size) -> tuple[str, float, dict]:
         for k in ("post", "profile", "chat", "login", "mails"):
             if k in score:
                 score[k] *= .7
+    for k in ("exercise", "report", "letter", "cv"):      # a line of its own at the top says what the page is
+        if k in score and any(len(f.split()) < 6 and _RULE[k][0].search(f) for f in flat[:8]):
+            more(k, .7)
     if got.get("phones") and words < 60 and not phone and not score.get("bill") and not score.get("invitation") and len(pairs(rows)) < 3:
         more("sign", 1.4)
     if "mails" in score and any(_RULE["mails"][0].search(f) for f in flat):
@@ -313,7 +320,7 @@ def understand(rows: list, size, like=None, even=True) -> dict:
     if mark:
         k, sure = mark["k"], max(sure, mark["sure"])
     if not k and words <= 14 and not got and head(rows)[0]:
-        k, sure = ("logo", .5) if even and ink > .01 else ("photo", .5) if ink < .05 else ("sign", .5)
+        k, sure = ("figure", .5) if any(PART.match(_flat(r[4]).strip(" .:")) for r in rows) else ("logo", .5) if even and ink > .01 else ("photo", .5) if ink < .05 else ("sign", .5)
     if not k and words > 60:
         k, sure = "text", .5
     tel = next((where[x, v] for x in ("phones", "mails") for v in got.get(x, [])[:1]), None)
@@ -477,11 +484,16 @@ def of(out, pid: str) -> dict | None:
 def read(out, m: dict) -> dict | None:
     """The lines of the first page and what they mean. The eyes take seconds for a picture, so it is done once."""
     from . import eyes, people, studio
-    from .library import write_json
+    from .library import read_json, write_json
     if g := of(out, m["id"]):
         return g
     if not _wanted(m):
         return None
+    had = read_json(_file(out, m["id"]), None)
+    if isinstance(had, dict) and had.get("rows") and had.get("size"):      # read by an earlier version: only the meaning is asked again, not the eyes
+        g = {**had, "v": READ, "gist": understand(had["rows"], had["size"], liker(out, m["id"]), had.get("even", True)) if not had.get("gist", {}).get("own") else had["gist"]}
+        write_json(_file(out, m["id"]), g)
+        return g
     if "picture" in (m.get("what") or "").lower():
         if not eyes.ready():
             return None

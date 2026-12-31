@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, backup, bundles, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -276,6 +276,19 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(sight.about(self.server, self.out, "pics" in ask))
         if path == "/api/logos":
             return self._json(self._logos_state())
+        if path == "/api/business":
+            try:
+                return self._json(business.ask(self.out, ask) if ask.get("see") else business.about(self.out, self.server.till))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
+        if path == "/api/business/good.webp":
+            b = business.picture(self.out, ask.get("code", ""))
+            return self._send(200, b, "image/webp") if b else self._send(404, b"")
+        if path == "/api/business/orders.xlsx":
+            with tempfile.TemporaryDirectory() as t:
+                p = Path(t) / "orders.xlsx"
+                business.export(self.out, p, ask)
+                return self._send(200, p.read_bytes(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", {"Content-Disposition": f'attachment; filename="Orders {time.strftime("%Y-%m-%d")}.xlsx"'})
         if path == "/api/gist":
             try:
                 return self._json(gist.do(self.out, {"id": ask.get("id")}))
@@ -378,7 +391,7 @@ class Handler(SimpleHTTPRequestHandler):
             own = _languages(self.out)
             langs = f"window.OWNLANGS={json.dumps(own, ensure_ascii=False)};".replace("<", "\\u003c") if own else ""
             r = ready.state(self.out)
-            start = f"window.LESS={json.dumps(r['less'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
+            start = f"window.LESS={json.dumps(r['less'])};window.SHOP={json.dumps(business.state(self.out)['on'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
             return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}{start}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
         m = PAGE.match(path)
         if m:
@@ -1969,7 +1982,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/gist", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/gist", "/api/business", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -2050,6 +2063,14 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._people(d)
                 except (ValueError, KeyError, OSError) as e:
                     return self._json({"error": str(e) if isinstance(e, ValueError) else "This was not found. Load the page again."}, 400)
+            if self.path == "/api/business":
+                try:
+                    if d.get("do") == "pick":
+                        from . import desk
+                        return self._json({"folder": str(desk.choose() or "")})
+                    return self._json(business.do(self.out, d, self.server.till))
+                except (ValueError, KeyError, TypeError, OSError) as e:
+                    return self._json({"error": str(e) if isinstance(e, ValueError) else "The request could not be read."}, 400)
             if self.path == "/api/gist":
                 try:
                     r = gist.do(self.out, d)
@@ -2211,6 +2232,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.lab = lab.Lab(out)
     srv.getter = ready.Getter(out, srv.spirit)
     srv.looker = sight.Looker(out, srv.spirit, *_looks(out, srv, watcher))
+    srv.till = keeper.Work()                    # the order books of the reader's shop
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
     srv.saver = backup.Keeper(out, keeper.Work(), lambda: bool(WORK.state.get("busy") or watcher and watcher.state.get("busy")))
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
