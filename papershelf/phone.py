@@ -287,6 +287,8 @@ class Phones:
 
     def _run(self, job, folder, files, title) -> None:
         def step(done, total, say=None):
+            if job.get("halt"):
+                raise ValueError("Stopped. The photos that were kept before are in the library.")
             job.update(done=done, total=total, **({"say": say} if say else {}))
         try:
             with self.turn:                     # one after the other
@@ -366,15 +368,21 @@ class Phones:
                     box["bad"] = str(e)
                     raise
             try:
-                self.work.start(run, *a)
+                run_ = self.work.start(run, *a).get("run")
                 break
             except ValueError:
                 step(0, 0, "Waiting for another task of the computer")
                 time.sleep(1)
-        while self.work.state.get("busy"):
+        while (s := self.work.of(run_)).get("busy"):
+            if s.get("waiting"):
+                try:
+                    step(0, 0, "Waiting for another task of the computer")
+                except ValueError:
+                    self.work.stop(run_)
+                    raise
             time.sleep(.2)
         if "say" not in box:
-            raise ValueError(box.get("bad") or self.work.state.get("say") or "It stopped.")
+            raise ValueError(box.get("bad") or s.get("say") or "It stopped.")
         return box["say"]
 
     def _book(self, p: Path, wait=0) -> str | None:

@@ -357,7 +357,8 @@ def said(r: dict, lang: str) -> dict:
 class Bell:
     """Looks twice a minute whether something has to be said."""
 
-    def __init__(self, out, tell):
+    def __init__(self, out, tell, busy=lambda: False):
+        self.busy = busy
         self.out, self.tell, self.end, self.fresh = Path(out), tell, threading.Event(), []
         self.asked = self.listed = 0
 
@@ -370,22 +371,23 @@ class Bell:
         if time.time() - self.asked < 3600:
             return
         self.asked = time.time()
-        from . import scholar
+        from . import scholar, works
         s = scholar.state(self.out)
         if s["weekly"] and s["follow"]:
-            threading.Thread(target=scholar.ask, args=(self.out,), daemon=True).start()
+            works.aside(self.out, "Looking for new papers", lambda step: scholar.ask(self.out))
         from . import hubs
         if hubs.state(self.out)["repos"]:       # programs whose new versions were asked for
-            threading.Thread(target=hubs.look, args=(self.out,), daemon=True).start()
+            works.aside(self.out, "Looking for new versions of programs", lambda step: hubs.look(self.out))
 
     def references(self):
         """The list of references of one paper, the one that is being read first. It stops when nothing is left to look at."""
-        if time.time() - self.listed < 60:
+        if time.time() - self.listed < 60 or self.busy():       # what the reader asked for goes first
             return
         self.listed = time.time()
-        from . import careful
-        if careful.state(self.out)["auto"]:
-            threading.Thread(target=careful.go, args=(self.out,), daemon=True).start()
+        from . import careful, works
+        s = careful.state(self.out)
+        if s["auto"] and time.time() > s["rest"] and (p := careful.turn(self.out)):
+            works.aside(self.out, "Checking references", careful.go, self.out, about=p["title"])
 
     def _run(self):
         self.end.wait(8)                        # the start of the program comes first

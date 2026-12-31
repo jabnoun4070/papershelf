@@ -140,32 +140,44 @@ STEPS = ["Turning the page", "Making it flat", "Looking at its parts", "Reading 
 
 
 def rebuild(out, pid, which, step) -> str:
-    from . import remake
+    """Each page is read by a helper outside the program. A page that breaks it is left out, and the others go on."""
+    from . import apart
     _need()
     todo = list(range(1, pages(out, pid) + 1)) if which == "all" else [int(which)]
     bad = 0
-    for n, page in enumerate(todo):
-        tell = lambda s, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + s)
-        try:
-            im = picture(out, pid, page)
-            seen = remake.see(im, tell)
-            model = remake.build(seen, tell)
-            if seen.get("ground") and (page > FIGURE or paper_file(Path(out), pid) != original(Path(out), pid)) and kept.diagram(model):
-                model = {**kept.drawing(im), "view": [0, 0, *seen["flat"].size]}
-        except ValueError:
-            if len(todo) == 1:
-                raise
-            bad += 1
-            continue
-        x0, y0, x1, y1 = model.pop("view")
-        seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
-        model["first"] = True
-        write_json(place(out, pid, page), model)
-        if model.get("kept") not in ("arabic", "diagram"):       # there the first reading is better: it knows Arabic
-            said(out, pid, page, " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
+    with apart.Helper() as h:
+        for n, page in enumerate(todo):
+            tell = lambda _d=0, _t=0, s=None, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + (s or "Starting"))
+            try:
+                text = h.call("studio:_page", str(out), pid, page, step=tell)
+            except ValueError:
+                if len(todo) == 1:
+                    raise
+                bad += 1
+                continue
+            if text:
+                said(out, pid, page, text)
     if bad == len(todo):
         raise ValueError("No printed text was found on these pages.")
     return "The page is rebuilt." if len(todo) == 1 else f"{len(todo) - bad} pages are rebuilt." + (f" {bad} had no printed text." if bad else "")
+
+
+def _page(out, pid, page, step) -> str:
+    """In the helper: read one page, keep what came out, and give back its words."""
+    from . import remake
+    tell = lambda s: step(0, 0, s)
+    im = picture(out, pid, page)
+    seen = remake.see(im, tell)
+    model = remake.build(seen, tell)
+    if seen.get("ground") and (page > FIGURE or paper_file(Path(out), pid) != original(Path(out), pid)) and kept.diagram(model):
+        model = {**kept.drawing(im), "view": [0, 0, *seen["flat"].size]}
+    x0, y0, x1, y1 = model.pop("view")
+    seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
+    model["first"] = True
+    write_json(place(out, pid, page), model)
+    if model.get("kept") in ("arabic", "diagram"):               # there the first reading is better: it knows Arabic
+        return ""
+    return " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"])
 
 
 def said(out, pid, page, text) -> None:
@@ -184,8 +196,8 @@ def said(out, pid, page, text) -> None:
 
 def suits(out, pid, page) -> dict:
     """What can be expected of a rebuild, before a minute is spent on it."""
-    from . import suits as s
-    return s.look(picture(out, pid, page))
+    from . import apart
+    return apart.call("studio:_suits", str(out), pid, page)
 
 
 def load(out, pid, page) -> dict:
@@ -279,24 +291,35 @@ def word(out, pid, page, notes=True) -> Path:
 
 
 # ---------- sheets ----------
+def _exercises(out, pid, page, step) -> dict:
+    return sheet.read(picture(out, pid, page), lambda s: step(0, 0, s))
+
+
+def _suits(out, pid, page, step) -> dict:
+    from . import suits as s
+    return s.look(picture(out, pid, page))
+
+
 def gather(out, ids, sid, step) -> str:
     """Read the exercises of these pictures and put them at the end of a sheet, in the order of their numbers."""
     _need()
     new, cut, bad = [], 0, 0
     jobs = [(i, n) for i in ids for n in range(1, min(pages(out, i), 12) + 1)]
-    for k, (pid, page) in enumerate(jobs):
-        step(k * 10, len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}")
-        tell = lambda s, k=k: step(k * 10 + (6 if "formulas" in s else STEPS.index(s) + 1 if s in STEPS else 0), len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}: {s[0].lower()}{s[1:]}")
-        try:
-            got = sheet.read(picture(out, pid, page), tell)
-        except ValueError:
-            bad += 1
-            continue
-        cut += got["cut"]
-        for e in got["exercises"]:
-            e["from"] = [pid, page]
-            new.append(e)
-        said(out, pid, page, " ".join(re.sub(r"[$\\{}]", " ", f"{e['word']} {e['n']} {e['title']} {e['text']}") for e in got["exercises"]))
+    from . import apart
+    with apart.Helper() as h:
+        for k, (pid, page) in enumerate(jobs):
+            tell = lambda _d=0, _t=0, s=None, k=k: step(k * 10 + (6 if s and "formulas" in s else STEPS.index(s) + 1 if s in STEPS else 0), len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}" + (f": {s[0].lower()}{s[1:]}" if s else ""))
+            tell()
+            try:
+                got = h.call("studio:_exercises", str(out), pid, page, step=tell)
+            except ValueError:
+                bad += 1
+                continue
+            cut += got["cut"]
+            for e in got["exercises"]:
+                e["from"] = [pid, page]
+                new.append(e)
+            said(out, pid, page, " ".join(re.sub(r"[$\\{}]", " ", f"{e['word']} {e['n']} {e['title']} {e['text']}") for e in got["exercises"]))
     if not new:
         raise ValueError("No exercise was found on these pictures.")
     new.sort(key=lambda e: int(e["n"]) if str(e["n"]).isdigit() else 999)

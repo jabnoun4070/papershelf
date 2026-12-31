@@ -94,12 +94,25 @@ class Tray:
         self.out, self.root = Path(out), root(out)
         self.lock, self.wake, self.queue, self.pool, self.end = threading.RLock(), threading.Event(), [], None, None
         self.stops: set = set()
+        self.shut = False
         self.runner = None
         for f in self.root.glob("jobs/*/job.json"):      # work that was cut by closing the program
             j = read_json(f, {})
             if j.get("state") in ("waiting", "busy"):
-                write_json(f, {**j, "state": "stopped", "now": ""})
+                if j.get("again", 0) < 2 and all(x.get("book") or Path(str(x.get("path"))).is_file() for x in j.get("inputs") or []):
+                    write_json(f, {**j, "state": "waiting", "now": "", "again": j.get("again", 0) + 1})      # it goes on with the file where it was
+                    self.queue.append((j.get("at", 0), j["id"]))
+                else:                           # it was cut twice: perhaps it is the reason
+                    write_json(f, {**j, "state": "stopped", "now": ""})
+        self.queue = [i for _, i in sorted(self.queue)]
         self.tidy()
+
+    def go_on(self):
+        """The tasks that the last closing has cut, after the start."""
+        with self.lock:
+            if self.queue and not self.runner:
+                self.runner = threading.Thread(target=self._run, daemon=True)
+                self.runner.start()
 
     # ---------- what comes in
 
@@ -196,16 +209,19 @@ class Tray:
                     return
                 i = self.queue.pop(0)
             f = self.root / "jobs" / i / "job.json"
-            at = 0
+            at = len(read_json(f, {}).get("items") or [])        # not from the beginning when it was cut before
             while True:
                 try:
                     at = self._pool().submit(work, str(self.out), i, at).result()
                     break
                 except BrokenProcessPool:       # this file broke its reader: say so, and go on with the next one
+                    if self.shut:
+                        return
                     self.pool = None
                     j = read_json(f, {})
                     if i in self.stops:
                         break
+                    faults.keep("tray", None, "A file broke the program that reads it.", kind="Crash", code=[s.get("do") for s in j.get("steps") or []])
                     n = len(j.get("items", []))
                     j.setdefault("items", []).append({"name": j["inputs"][n]["name"] if n < len(j["inputs"]) else "", "error": "This file broke the program that reads it. It was left out."})
                     j["done"] = at = len(j["items"])
@@ -250,6 +266,13 @@ class Tray:
             if self.pool and not self.runner:
                 self.pool.shutdown(wait=False, cancel_futures=True)
                 self.pool = None
+
+    def end_now(self) -> None:
+        """The program closes. What is not finished stays as it is, and goes on after the next start."""
+        self.shut = True
+        with self.lock:
+            for p in list((self.pool._processes or {}).values()) if self.pool else []:
+                p.terminate()
 
     def stop(self, i: str) -> None:
         with self.lock:

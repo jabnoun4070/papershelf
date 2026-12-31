@@ -133,6 +133,7 @@ def start(out) -> dict | None:
 def _native(text: str) -> list[str]:
     """A crash below Python leaves only the lines of code where it happened."""
     import re
+    text = text.split("Current thread", 1)[-1].split("\n\n")[0]        # the thread that broke, not the others that slept
     return [f"{'/'.join(m[0].replace(chr(92), '/').split('/')[-2:])}:{m[1]} {m[2]}" for m in re.findall(r'File "(.+?)", line (\d+) in (\S+)', text)][:8]
 
 

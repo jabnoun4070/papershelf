@@ -24,37 +24,103 @@ FREE = {"study", "read_all"}                     # these only ask the internet: 
 
 
 class Work:
-    """One long task at a time, with its progress. It can be asked to end, and says what it was when the program closes under it."""
+    """One long task at a time, with its progress. It can be asked to end, and says what it was when the program closes under it.
 
-    def __init__(self, called="Working"):
+    With `line`, a second task waits for its turn instead of being refused. Every task has a number, and its end can be asked for by this number.
+    """
+
+    def __init__(self, called="Working", line=False):
         self.state, self.one, self.called, self.run, self.name = {"busy": False}, threading.Lock(), called, None, ""
+        self.long, self.line, self.past, self.n, self.shut, self.tell = line, [], {}, 0, False, lambda: None
+        self.me = threading.local()
 
-    def start(self, fn, *a, about=""):
+    def start(self, fn, *a, about="") -> dict:
+        n = getattr(fn, "__name__", "")
         with self.one:
+            job = {"fn": fn, "a": a, "name": n, "about": about, "what": CALLED.get(n, self.called), "run": f"{self.n + 1}"}
             if self.state.get("busy"):
-                raise ValueError(f"Something is still running: {self.state.get('what') or 'another task'}. Wait until it is done, or stop it.")
-            n, run = getattr(fn, "__name__", ""), {"halt": False}
-            self.name, self.run = n, run
-            self.state = {"busy": True, "done": 0, "total": 0, "say": "", "what": CALLED.get(n, self.called), "about": about, "firm": n in FIRM}
-        threading.Thread(target=self._run, args=(fn, a, run), daemon=True).start()
+                if any(j["name"] == n and j["a"] == a and j["about"] == about and n not in ("run", "count", "") for j in (self.now, *self.line)):
+                    raise ValueError(f"This is at work already: {job['what']}.")
+                if not self.long or len(self.line) >= 20 or self.shut:
+                    raise ValueError(f"Something is still running: {self.state.get('what') or 'another task'}. Wait until it is done, or stop it.")
+                self.line.append(job)
+            else:
+                self.shut = False
+                self._go(job)
+            self.n += 1
+            self.me.run = job["run"]
+        self.tell()
+        return self.of(job["run"])
 
-    def stop(self) -> bool:
-        """The work ends at its next step."""
-        if not self.state.get("busy") or self.state.get("firm"):
+    def _go(self, job):
+        run = {"halt": False, "id": job["run"]}
+        self.now, self.name, self.run = job, job["name"], run
+        self.state = {"busy": True, "done": 0, "total": 0, "say": "", "what": job["what"], "about": job["about"], "firm": job["name"] in FIRM, "run": job["run"]}
+        threading.Thread(target=self._run, args=(job["fn"], job["a"], run), daemon=True).start()
+
+    def of(self, run) -> dict:
+        """The state of one task: waiting, at work, or how it ended."""
+        with self.one:
+            for k, j in enumerate(self.line, 1):
+                if j["run"] == run:
+                    return {"busy": True, "waiting": k, "done": 0, "total": 0, "say": f"It waits for: {self.state.get('what') or 'another task'}", "what": j["what"], "about": j["about"], "run": run}
+            if self.state.get("run") == run or run not in self.past:
+                return dict(self.state)
+            return dict(self.past[run])
+
+    def find(self, name, *of) -> str:
+        """The number of a task of this kind for this thing, when it is at work or waits."""
+        with self.one:
+            for j in ([self.now] if self.state.get("busy") else []) + self.line:
+                if j["name"] == name and all(x in j["a"] for x in of):
+                    return j["run"]
+        return ""
+
+    def mine(self) -> dict:
+        """The state of the task that this thread has started last."""
+        return self.of(getattr(self.me, "run", None))
+
+    def stop(self, run=None) -> bool:
+        """The work ends at its next step. One that still waits is taken out of the line."""
+        with self.one:
+            j = next((j for j in self.line if j["run"] == run), None)
+            if j:
+                self.line.remove(j)
+                self._past(run, {"busy": False, "say": "Stopped before it began.", "ok": False, "stopped": True, "run": run})
+                return True
+        if not self.state.get("busy") or self.state.get("firm") or run and self.state.get("run") != run:
             return False
-        run = self.run
-        run["halt"], self.state["ending"] = True, True
+        r = self.run
+        r["halt"], self.state["ending"] = True, True
         if self.name in FREE:
-            t = threading.Timer(1.5, lambda: self._end(run, {"busy": False, "say": "Stopped. What was done before is kept.", "ok": False, "stopped": True}))
+            t = threading.Timer(1.5, lambda: self._end(r, {"busy": False, "say": "Stopped. What was done before is kept.", "ok": False, "stopped": True}))
             t.daemon = True
             t.start()
         return True
 
+    def close(self) -> list[dict]:
+        """The program ends: nothing new begins. Returns what still waited."""
+        with self.one:
+            self.shut, l = True, self.line
+            self.line = []
+        self.stop()
+        return l
+
+    def _past(self, run, state):
+        self.past[run] = state
+        while len(self.past) > 40:
+            self.past.pop(next(iter(self.past)))
+
     def _end(self, run, state):
         """The end of one run. One that was given up before has nothing more to say."""
         with self.one:
-            if self.run is run:
-                self.run, self.state = None, state
+            if self.run is not run:
+                return
+            self.run, self.state = None, {**state, "run": run["id"]}
+            self._past(run["id"], self.state)
+            if self.line and not self.shut:
+                self._go(self.line.pop(0))
+        self.tell()
 
     def _run(self, fn, a, run):
         def step(done, total, say=None):
@@ -70,6 +136,8 @@ class Work:
         except ValueError as e:
             self._end(run, {"busy": False, "say": str(e), "ok": False})
         except Exception as e:
+            from . import faults
+            faults.caught(getattr(fn, "__name__", "work"))
             self._end(run, {"busy": False, "say": f"It stopped ({type(e).__name__}: {e}). Your own files are unchanged.", "ok": False})
 
 

@@ -146,8 +146,12 @@ class Disk:
         if self.state["busy"]:
             return
         self.state.update(busy=True, done=0, at="")
+        self.stop.clear()
         try:
-            self._put(self.look(self.state["roots"], self._tell))
+            got = self.look(self.state["roots"], self._tell)
+            if self.stop.is_set():              # half a walk would forget the other half: the names of last time stay
+                return
+            self._put(got)
             self._save()
         finally:
             self.state["busy"] = False

@@ -1086,6 +1086,7 @@ class Post:
     def __init__(self, out, tell, folder):
         self.out, self.tell, self.folder = Path(out), tell, folder
         self.wake, self.end, self.busy, self.at = threading.Event(), threading.Event(), "", [0, 0, ""]
+        self.halt = False                       # the reader stopped this look: the next one comes at its time
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
@@ -1142,12 +1143,15 @@ class Post:
         remove(self.out, i, forget)
 
     def look(self, a: dict):
-        self.busy = a["id"]
+        self.busy, self.halt = a["id"], False
         first = not a.get("full")
         try:
-            r = Reader(self.out, a, lambda n, t, k: setattr(self, "at", [n, t, k]), lambda: self.end.is_set() or not self.on(a["id"]))
+            r = Reader(self.out, a, lambda n, t, k: setattr(self, "at", [n, t, k]), lambda: self.end.is_set() or self.halt or not self.on(a["id"]))
             new = r.run()
             if not self.on(a["id"]):            # paused or cut off in the middle
+                return
+            if self.halt:
+                change(self.out, a["id"], last=int(time.time()))
                 return
             change(self.out, a["id"], state="ok", said="", last=int(time.time()), ok=int(time.time()), full=True)
         except Refused as e:

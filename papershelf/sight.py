@@ -629,7 +629,7 @@ class Looker:
     def __init__(self, out, sp, papers, busy=lambda: False, told=lambda pids: None):
         self.out, self.sp, self.papers, self.busy, self.told = Path(out), sp, papers, busy, told
         self.wake, self.end, self.now, self.say = threading.Event(), False, "", ""
-        self.at, self.queue, self.drop = [0, 0], [], False
+        self.at, self.queue, self.drop, self.until = [0, 0], [], False, 0.0
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True).start()
@@ -643,6 +643,14 @@ class Looker:
     def stop(self) -> None:
         with _L:
             self.queue, self.drop = [], True
+
+    def halt(self) -> None:
+        """The reader stopped it in the list of works: what it does by itself rests for an hour."""
+        self.stop()
+        self.until = time.monotonic() + 3600
+
+    def off(self) -> bool:
+        return time.monotonic() < self.until
 
     def state(self) -> dict:
         return {"now": self.now, "at": self.at, "waiting": len(self.queue), "say": self.say}
@@ -661,30 +669,32 @@ class Looker:
 
     def turn(self) -> None:
         P = self.papers()
+        if self.off() and not self.queue:
+            return
         if glance_ready() and "glance" not in settings(self.out)["test"] and not self.busy():
             test(self.out, self.sp, only="glance")      # a few seconds, before anything is believed
         if settings(self.out)["sort"] and not self.busy() and not power.must_wait(0, glance_ready()):
             def step(n, whole):
                 self.now, self.at = "sort", [n, whole]
-            if look(self.out, P, lambda: self.end or bool(self.queue), step, kind=True):
+            if look(self.out, P, lambda: self.end or self.off() or bool(self.queue), step, kind=True):
                 self.told([])
             self.now = ""
         from . import logos
         if logos.load(self.out)["on"] and not self.busy() and not power.must_wait(0, True):
             def seen(n, whole):
                 self.now, self.at = "logos", [n, whole]
-            logos.look(self.out, P, seen, lambda: self.end or bool(self.queue) or not logos.load(self.out)["on"])
+            logos.look(self.out, P, seen, lambda: self.end or self.off() or bool(self.queue) or not logos.load(self.out)["on"])
             self.now = ""
         if not self.busy() and not power.must_wait(0, True):
             from . import folk, gist
             def sorts(n, whole):
                 self.now, self.at = "gist", [n, whole]
-            if gist.look(self.out, P, sorts, lambda: self.end or bool(self.queue)) or gist.CHANGED:
+            if gist.look(self.out, P, sorts, lambda: self.end or self.off() or bool(self.queue)) or gist.CHANGED:
                 gist.CHANGED.clear()
                 self.told([])
             def read(n, whole, _=""):
                 self.now, self.at = "contacts", [n, whole]
-            folk.from_files(self.out, read, lambda: self.end or bool(self.queue))
+            folk.from_files(self.out, read, lambda: self.end or self.off() or bool(self.queue))
             self.now = ""
         by = {p["id"]: p for p in pictures(P)}
         n = 0

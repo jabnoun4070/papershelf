@@ -115,11 +115,11 @@ def main(argv=None):
 
 
 def _door(out, port, watch=True, locked=True):
-    from . import door, faults, power, vault
+    from . import door, faults, power, vault, works
     from .gate import key
     from .server import make_server
     from .watch import Watcher
-    faults.start(out)
+    cut = faults.start(out)
     for p in ([port] if port == 0 else range(port, port + 20)):
         if not p or door.free(p, tell=_hung):
             srv = make_server(out, p, watcher=Watcher(out).start() if watch else None, key=key(out) if locked else None)
@@ -131,10 +131,13 @@ def _door(out, port, watch=True, locked=True):
                 srv.post.start()
                 _after(30, srv.looker.start)
                 srv.saver.start()
+                _after(12, srv.tray.go_on)
                 _after(20, srv.getter.go)       # what the reader asked for and did not get yet
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
             faults.note(out, srv.server_address[1])
+            if cut:                             # the last one ended without closing: the reader hears what was at work
+                srv.left += [{"what": w, "about": a} for w, _, a in (str(x).partition(": ") for x in cut["doing"]) if w not in works.SELF]
             _after(5, power.measure)
             return srv
     sys.exit(f"The ports {port} to {port + 19} are in use. Choose another one with --port.")
@@ -189,12 +192,23 @@ def _app(a):
         srv.shutdown()
         srv.server_close()
         READERS.close()
-        srv.tray.close()
+        srv.tray.end_now()
         faults.close(out)
         _leave()
     except (Exception, SystemExit) as e:
         faults.caught("start")
         desk.tell(f"Papershelf could not start: {e}\n\nDetails are in {out / 'papershelf.log'}")
+
+
+def _break(how, step=None):
+    """For the tests: what a broken page can do to a helper."""
+    import ctypes
+    import time
+    if how == "crash":
+        ctypes.string_at(0)
+    if how != "fine":
+        time.sleep(60) if how == "sleep" else 1 / 0
+    return how
 
 
 def _hung(say):

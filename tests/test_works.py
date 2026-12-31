@@ -81,18 +81,18 @@ def test_closing_writes_down_what_was_cut_short(srv, tmp_path, monkeypatch):
     slow(monkeypatch)
     lib, about = keeper.Work(), {"id": "b" * 12, "title": "Lamps", "book": ""}
 
-    def rebuild(step):
+    def tidy(step):
         while True:
             step(1, 9)
             time.sleep(.01)
     def study(*a):
         return scholar.doctor(*a)
     srv.study.start(study, tmp_path, ROWS, scholar.place(tmp_path, "b" * 12), about)
-    lib.start(rebuild, about="page 3")
+    lib.start(tidy, about="page 3")
     until(lambda: srv.study.state.get("done", 0) > 6)
     works.pause(srv, lib, None)
     assert not lib.state["busy"] and not srv.study.state["busy"] and scholar.begun(tmp_path)[0]["going"]      # the check goes on by itself after the start
-    assert works.left(tmp_path) == [{"what": "Rebuilding a page", "about": "page 3"}] and works.left(tmp_path) == []
+    assert works.left(tmp_path) == ([{"what": "Making a tidy copy", "about": "page 3"}], []) and works.left(tmp_path) == ([], [])
 
 
 def test_the_server_tells_and_an_update_asks_first(tmp_path):
@@ -135,3 +135,117 @@ def test_the_program_ends_although_questions_still_wait():
     code = "import concurrent.futures as c, time, threading\nfrom papershelf import cli\np = c.ThreadPoolExecutor(2)\n[p.submit(time.sleep, 3) for _ in range(20)]\ncli._leave()"
     t = time.monotonic()
     assert subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parent.parent, env={**os.environ}, timeout=25).returncode == 0 and time.monotonic() - t < 12
+
+
+# ---------- one manager for all ----------
+def test_a_second_task_waits_for_its_turn_and_each_has_its_own_end(srv):
+    lib, go = keeper.Work(line=True), threading.Event()
+
+    def first(step):
+        while not go.is_set():
+            step(1, 2, "busy")
+            time.sleep(.01)
+        return "one"
+
+    def second(x, step):
+        return "two " + x
+
+    def third(step):
+        raise ValueError("no")
+    a, b = lib.start(first)["run"], lib.start(second, "lamps", about="Lamps")["run"]
+    c, d = lib.start(third)["run"], lib.start(second, "tides")["run"]
+    with pytest.raises(ValueError, match="already"):
+        lib.start(second, "tides")
+    assert lib.of(b)["waiting"] == 1 and "It waits for" in lib.of(b)["say"] and lib.of(d)["waiting"] == 3
+    rows = works.running(srv, lib, None)
+    assert [(r["id"], bool(r.get("waiting"))) for r in rows] == [("lib", False), (f"lib:{b}", True), (f"lib:{c}", True), (f"lib:{d}", True)]
+    works.stop(srv, lib, None, f"lib:{d}")
+    go.set()
+    until(lambda: not lib.state["busy"])
+    assert [lib.of(x)["say"] for x in (a, b, c, d)] == ["one", "two lamps", "no", "Stopped before it began."] and lib.of(d)["stopped"]
+
+
+def test_what_the_program_does_by_itself_is_seen_and_stopped(srv, tmp_path):
+    seen = []
+
+    def quietly(x, step):
+        for n in range(1000):
+            step(n, 1000, x)
+            seen.append(n)
+            time.sleep(.01)
+    works.aside(tmp_path, "Looking for new papers", quietly, "lamps", about="Lamps")
+    works.aside(tmp_path, "Looking for new papers", quietly, "twice")             # the first one is not finished
+    until(lambda: seen)
+    r, = works.running(srv, keeper.Work(), None)
+    assert r["own"] and r["say"] == "lamps" and r["stop"]
+    works.stop(srv, keeper.Work(), None, r["id"])
+    until(lambda: not works.running(srv, keeper.Work(), None))
+    n = len(seen)
+    time.sleep(.1)
+    assert len(seen) == n < 1000
+
+
+def test_a_cut_task_is_started_again(srv, tmp_path, monkeypatch):
+    lib, go = keeper.Work(line=True), threading.Event()
+
+    def rebuild(out, pid, page, step):
+        while not go.is_set():
+            step(0, 1)
+            time.sleep(.01)
+    rebuild.__module__ = "papershelf.studio"
+    lib.start(rebuild, tmp_path, "a" * 12, 1, about="A page")
+    lib.start(rebuild, tmp_path, "b" * 12, "all")
+    assert works.pause(srv, lib, None) == []
+    left, again = works.left(tmp_path)
+    assert left == [] and [g["a"] for g in again] == [["a" * 12, 1], ["b" * 12, "all"]]
+    did = []
+    monkeypatch.setattr("papershelf.studio.rebuild", lambda out, pid, page, step: did.append((pid, page)))
+    new = keeper.Work(line=True)
+    srv.spirit = None
+    works.go_on(srv, new, [*again, {"work": "lib", "name": "rmtree", "of": "studio", "a": ["x"]}])
+    until(lambda: len(did) == 2 and not new.state["busy"])
+    assert did == [("a" * 12, 1), ("b" * 12, "all")]
+
+
+def test_quick_tasks_go_on_after_a_cut(tmp_path):
+    from papershelf import tray
+    t = tray.Tray(tmp_path)
+    (tmp_path / "a.md").write_text("# Lamps\n\nA text about lamps.")
+    j = t.start([{"file": t.point([str(tmp_path / "a.md")])[0]["file"]}], [{"do": "convert", "to": ["txt"]}])
+    t.end_now()
+    f = tmp_path / "quick" / "jobs" / j["id"] / "job.json"
+    d = json.loads(f.read_text())
+    f.write_text(json.dumps({**d, "state": "busy", "items": [], "done": 0}))
+    u = tray.Tray(tmp_path)
+    assert u.queue == [j["id"]]
+    u.go_on()
+    until(lambda: u.job(j["id"])["state"] == "done", 60)
+    assert u.job(j["id"])["items"][0]["files"]
+    f.write_text(json.dumps({**d, "state": "busy", "again": 2}))
+    assert tray.Tray(tmp_path).queue == [] and json.loads(f.read_text())["state"] == "stopped"
+    u.end_now()
+
+
+# ---------- a helper beside the program ----------
+def test_a_page_that_breaks_the_reader_does_not_break_the_library(tmp_path, monkeypatch):
+    from papershelf import apart, faults
+    monkeypatch.setenv(faults.PLACE, str(tmp_path))
+    with apart.Helper() as h:
+        assert h.call("cli:_break", "fine") == "fine"
+        with pytest.raises(apart.Broke, match="left out"):
+            h.call("cli:_break", "crash")
+        assert h.call("cli:_break", "fine")                                       # the next one gets a new helper
+        with pytest.raises(RuntimeError, match="ZeroDivisionError"):
+            h.call("cli:_break", "fault")
+        first = threading.Event()
+
+        def step(*a):
+            if first.is_set():
+                raise works.Stopped
+            first.set()
+        t = time.monotonic()
+        with pytest.raises(works.Stopped):                                        # also when the helper says nothing
+            h.call("cli:_break", "sleep", step=step)
+        assert time.monotonic() - t < 15
+    kinds = [r["kind"] for r in faults.rows(tmp_path)]
+    assert "Crash" in kinds and "ZeroDivisionError" in kinds
