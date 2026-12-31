@@ -6,10 +6,9 @@ import struct
 import sys
 import threading
 import time
-import traceback
 from pathlib import Path
 
-from . import facts, naming, plugins, power, together, vault
+from . import facts, faults, naming, plugins, power, together, vault
 from .library import _stamp, build, look_all, opened, other_folders, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
@@ -316,7 +315,7 @@ class Watcher:
                 s["news"] = {"file": file, "new": new, "at": int(time.time())}
                 self.wake.set()
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("watch")
             s["error"] = f"The new files could not be read ({type(e).__name__}). The rest of the library is unchanged."
         s.update(took=round(time.monotonic() - start, 1), read=read[0])
         s["version"] += 1

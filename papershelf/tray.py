@@ -12,11 +12,10 @@ import secrets
 import shutil
 import threading
 import time
-import traceback
 import zipfile
 from pathlib import Path
 
-from . import vault
+from . import faults, vault
 from .library import digest, original, paper_file, read_json, write_json
 from .sniff import identify
 
@@ -214,7 +213,7 @@ class Tray:
                     if at > len(j["inputs"]):
                         break
                 except Exception as e:
-                    traceback.print_exc()
+                    faults.caught("tray")
                     j = read_json(f, {})
                     write_json(f, {**j, "state": "failed", "now": "", "error": f"The work stopped ({type(e).__name__}). Your files are unchanged."})
                     break
@@ -441,12 +440,12 @@ def work(out: str, i: str, at: int) -> int:
                 except ValueError as e:
                     item["say"].append({"do": s["do"], "bad": str(e)})
                 except Exception as e:
-                    traceback.print_exc()
+                    faults.caught("tray")
                     item["say"].append({"do": s["do"], "bad": f"This step failed ({type(e).__name__}). The other steps went on."})
         except ValueError as e:
             item["error"] = str(e)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("tray")
             item["error"] = f"This file could not be read ({type(e).__name__})."
         job["items"].append(item)
         job["done"] = n + 1
@@ -477,7 +476,7 @@ def work(out: str, i: str, at: int) -> int:
         except ValueError as e:
             item["error"] = str(e)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("tray")
             item["error"] = f"It failed ({type(e).__name__}). Your files are unchanged."
         job["items"].append(item)
         job["done"] = job["total"]

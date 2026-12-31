@@ -229,7 +229,7 @@ class Updates:
         return self.about()
 
     # ---------- the change ----------
-    def apply(self, port: int, quit, root: Path | None = None, start: list | None = None) -> str:
+    def apply(self, port: int, quit, root: Path | None = None, start: list | None = None, pid: int = 0) -> str:
         """Copy the notes, unpack beside the program, and let swap.py do the rest when the program is closed."""
         import subprocess
         root = root or home()
@@ -256,7 +256,8 @@ class Updates:
             tmp = Path(tempfile.mkdtemp(prefix="papershelf-swap-"))
             shutil.copyfile(HERE / "swap.py", tmp / "swap.py")
             from .desk import command
-            plan = {"app": str(app), "pack": str(new), "port": port, "version": about["version"], "before": __version__, "result": str(root / RESULT), "start": start or [*command(), "-o", str(self.out), "--port", str(port), "--hidden"]}
+            plan = {"app": str(app), "pack": str(new), "port": port, "version": about["version"], "before": __version__, "result": str(root / RESULT), "start": start or [*command(), "-o", str(self.out), "--port", str(port), "--hidden"],
+                    "pid": pid or os.getpid(), "library": str(self.out.resolve()), "log": str(self.out / "papershelf.log")}
             (tmp / "plan.json").write_text(json.dumps(plan), encoding="utf-8")
             exe = (start or command())[0]
             flags = {"creationflags": 0x08000000 | 0x00000200} if os.name == "nt" else {"start_new_session": True}

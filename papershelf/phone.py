@@ -295,8 +295,8 @@ class Phones:
         except ValueError as e:
             job.update(ok=False, say=str(e))
         except Exception as e:
-            import traceback
-            traceback.print_exc()
+            from . import faults
+            faults.caught("phone")
             job.update(ok=False, say=f"It stopped ({type(e).__name__}). The photos are safe on the computer.")
         finally:
             job["busy"] = False

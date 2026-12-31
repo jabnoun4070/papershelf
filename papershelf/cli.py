@@ -115,12 +115,13 @@ def main(argv=None):
 
 
 def _door(out, port, watch=True, locked=True):
-    from . import power, vault
+    from . import door, faults, power, vault
     from .gate import key
     from .server import make_server
     from .watch import Watcher
+    faults.start(out)
     for p in ([port] if port == 0 else range(port, port + 20)):
-        if not p or not _taken(p):
+        if not p or door.free(p, tell=_hung):
             srv = make_server(out, p, watcher=Watcher(out).start() if watch else None, key=key(out) if locked else None)
             if watch:
                 from .together import show_card
@@ -133,6 +134,7 @@ def _door(out, port, watch=True, locked=True):
                 _after(20, srv.getter.go)       # what the reader asked for and did not get yet
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
+            faults.note(out, srv.server_address[1])
             _after(5, power.measure)
             return srv
     sys.exit(f"The ports {port} to {port + 19} are in use. Choose another one with --port.")
@@ -141,15 +143,15 @@ def _door(out, port, watch=True, locked=True):
 def _app(a):
     """No console: what goes wrong is written in papershelf.log of the library and said in a window."""
     import threading
-    import traceback
 
-    from . import desk
+    from . import desk, faults
     from .gate import address, key
     from .library import read_json, start_library
     out = a.out.expanduser()
     out.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None or sys.stderr is None:
         sys.stdout = sys.stderr = _log(out)
+    faults.place(out)
     try:
         known = read_json(out / "source.json", {}).get("folder")
         files = [str(p.expanduser().resolve()) for p in getattr(a, "files", [])]
@@ -182,15 +184,23 @@ def _app(a):
         from . import works
         from .power import READERS
         from .server import WORK
+        srv.closing = True                      # a second start waits for this one, and does not open its window
         works.pause(srv, WORK, getattr(srv, "watcher", None))
         srv.shutdown()
         srv.server_close()
         READERS.close()
         srv.tray.close()
+        faults.close(out)
         _leave()
     except (Exception, SystemExit) as e:
-        traceback.print_exc()
+        faults.caught("start")
         desk.tell(f"Papershelf could not start: {e}\n\nDetails are in {out / 'papershelf.log'}")
+
+
+def _hung(say):
+    from . import faults
+    print(say, flush=True)
+    faults.keep("program", None, say, kind="Hung")
 
 
 def _leave():
@@ -263,6 +273,7 @@ def _log(out):
 
 
 def _serve(out, port, browser, watch, locked=True):
+    from . import faults
     from .backup import land
     from .gate import address
     if not _running(Path(out), port):
@@ -276,6 +287,9 @@ def _serve(out, port, browser, watch, locked=True):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    srv.server_close()
+    faults.close(out)
+    _leave()                                    # the questions that still wait would hold the window for minutes
 
 
 def _sendto(a):
@@ -340,6 +354,7 @@ def _known(library) -> dict:
 def _running(out, port):
     """The address of this same library when it is already open."""
     import json
+    import time
     import urllib.request
     for p in range(port, port + 20):
         if not _taken(p):
@@ -347,6 +362,12 @@ def _running(out, port):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{p}/api/where", timeout=2) as r:
                 d = json.load(r)
+                if d.get("library") == str(Path(out).resolve()) and d.get("closing"):
+                    for _ in range(80):         # it is just putting its things away
+                        if not _taken(p):
+                            break
+                        time.sleep(.25)
+                    return None
                 if d.get("library") == str(Path(out).resolve()):
                     if d.get("version") != __version__:
                         raise SystemExit("An older Papershelf is still open. Close its black window (or quit it beside the clock), then start again.")

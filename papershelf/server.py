@@ -11,7 +11,6 @@ import sys
 import tempfile
 import threading
 import time
-import traceback
 import urllib.parse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
@@ -20,7 +19,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
+from . import __version__, agenda, aide, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -158,7 +157,7 @@ class Handler(SimpleHTTPRequestHandler):
         except ConnectionError:
             raise
         except Exception:
-            traceback.print_exc()
+            faults.caught("server")
             self.close_connection = True
             if not self.begun:
                 self._json({"error": "Something went wrong inside Papershelf. Try again. If it comes back, make a report in “Safety and updates”."}, 500)
@@ -202,7 +201,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._send(403, b"{}")
         gate = self.server.gate
         if path == "/api/where":                # so that a second start finds the library that is open
-            return self._json({"library": str(self.out), "version": __version__})
+            return self._json({"library": str(self.out), "version": __version__, **({"closing": True} if getattr(self.server, "closing", False) else {})})
         if path.startswith("/enter/"):
             got = gate.enter(path)
             if got:
@@ -548,7 +547,7 @@ class Handler(SimpleHTTPRequestHandler):
         except KeyError:
             return self._json({"error": "The request is incomplete."}, 400)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("server")
             return self._json({"error": f"The spell failed ({type(e).__name__}). Your files are unchanged."}, 500)
         if r.get("shelf") and self.watcher:
             self.watcher.wake.set()
@@ -905,7 +904,7 @@ class Handler(SimpleHTTPRequestHandler):
         except ValueError as e:
             put({"error": str(e)})
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("server")
             put({"error": f"She stumbled ({type(e).__name__}). Ask again."})
         put({"end": True})
         if spirit_ := self.server.spirit:
@@ -990,7 +989,7 @@ class Handler(SimpleHTTPRequestHandler):
         except (KeyError, TypeError):
             return self._json({"error": "The request is incomplete."}, 400)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("server")
             return self._json({"error": f"It could not be done ({type(e).__name__}). Your files are unchanged."}, 500)
         return self._json(r)
 
@@ -1997,7 +1996,7 @@ class Handler(SimpleHTTPRequestHandler):
         except OSError as e:
             if isinstance(e, ConnectionError):
                 raise
-            traceback.print_exc()
+            faults.caught("server")
             return self._json({"error": f"Nothing was saved. {moves._why(e)}"}, 500)
 
     def _post(self):
@@ -2182,7 +2181,7 @@ class Server(ThreadingHTTPServer):
     def handle_error(self, request, address):
         """A window that is closed before its answer arrives is no fault, so it does not fill the log."""
         if not isinstance(sys.exc_info()[1], ConnectionError):
-            traceback.print_exc()
+            faults.caught("server")
 
 
 def _said(out, book: str) -> str:
