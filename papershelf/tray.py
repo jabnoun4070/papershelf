@@ -505,7 +505,12 @@ def work(out: str, i: str, at: int) -> int:
         job["done"] = job["total"]
         save()
     shutil.rmtree(f.parent / "tmp", ignore_errors=True)
-    (f.parent / "rows.json").unlink(missing_ok=True)
+    for wait in (.1, .4, 1, 0):                 # Windows refuses while the page is reading it, and the finished work must not be called a failure for that
+        try:
+            (f.parent / "rows.json").unlink(missing_ok=True)
+            break
+        except OSError:
+            time.sleep(wait)
     job["done"], job["state"], job["now"] = job["total"], "done", ""
     for s in job["steps"]:
         s.pop("word", None)
