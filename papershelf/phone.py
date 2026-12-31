@@ -22,7 +22,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .library import read_json, write_json
+from .library import origin, read_json, write_json
 
 PORT, MINUTES, MOST = 8790, 10, 300_000_000
 WAYS = ("keep", "pdf", "sheet", "page")
@@ -390,7 +390,7 @@ class Phones:
         end = time.time() + wait
         rel = p.relative_to(self.watcher.folder).as_posix()
         while True:
-            for pid, f in read_json(self.out / "source.json", {}).get("files", {}).items():
+            for pid, f in origin(self.out).get("files", {}).items():
                 if f == rel and (self.out / "papers" / pid / "meta.json").exists() and not self.watcher.state["busy"]:
                     return f"paper/{pid}"
             if time.time() >= end:
@@ -496,7 +496,7 @@ class Knock(BaseHTTPRequestHandler):
         if path == "/state":
             from . import eyes
             self.door._seen(me)
-            return self._say(200, {"name": me["name"], "library": read_json(self.door.out / "source.json", {}).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6],
+            return self._say(200, {"name": me["name"], "library": origin(self.door.out).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6],
                                    "box": [{"id": k, "name": v["name"], "size": v["size"]} for k, v in reversed(self.door.box.items()) if v["me"] == me["id"] and time.time() - v["on"] < 86400][:50]})
         m = re.fullmatch(r"/box/([0-9a-f]{16})", path)
         v = self.door.box.get(m[1]) if m else None

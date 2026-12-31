@@ -5623,5 +5623,6 @@ Lang.add({
 "When a file holds one letter for each person, I look for your name and offer only your days for the calendar.": "Quand un fichier contient une lettre par personne, je cherche votre nom et ne propose que vos jours pour le calendrier.",
 "A new folder brings documents and pictures only, unless you say otherwise. What lies in OneDrive is known by name. When a file is gone, what I read from it stays.": "Un nouveau dossier n’apporte que documents et images, sauf si vous dites autrement. Ce qui est dans OneDrive est connu par son nom. Quand un fichier disparaît, ce que j’y ai lu reste.",
 "{} files, {}": "{} fichiers, {}",
-"{} file, {}": "{} fichier, {}"
+"{} file, {}": "{} fichier, {}",
+"Of your {} books, the {} with the most ties are shown.": "Sur tes {} livres, les {} qui ont le plus de liens sont montrés."
 });

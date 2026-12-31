@@ -17,7 +17,7 @@ import pypdfium2 as pdfium
 from PIL import Image, ImageDraw, ImageFilter
 
 from . import facts, family, guard, ledger, press, vault
-from .library import digest, original, paper_file, read_json
+from .library import digest, origin, original, paper_file, read_json
 from .metadata import STOP, fold
 from .search import Index, stem, words
 from .sniff import read_text
@@ -48,13 +48,10 @@ class Room:
 
     def __init__(self, out: Path):
         self.out = Path(out)
-        src = read_json(self.out / "source.json", {})
+        src = origin(self.out)
         self.folder, self.files = Path(src.get("folder", "")), src.get("files", {})
-        try:
-            raw = (self.out / "data" / "library.js").read_text(encoding="utf-8")
-            papers = json.loads(raw[raw.index("=") + 1:-1])["papers"]
-        except (OSError, ValueError, KeyError):         # damaged; the start of the program makes it again
-            papers = []
+        from .remind import _script
+        papers = _script(self.out, "library.js").get("papers", [])      # none when it is damaged; the start of the program makes it again
         user = read_json(self.out / "user.json", {})
         self.all = [{**m, **{k: v for k, v in user.get(m["id"], {}).items() if k in ("title", "authors", "year", "kind", "subject") and v}} for m in papers]
         from . import fixes

@@ -1045,7 +1045,7 @@ def _photo(out, m: dict) -> list[str]:
     kept = Path(out) / "papers" / m["id"] / "lines.json"
     got = read_json(kept, None)
     if got is None:
-        from . import people, studio
+        from . import people, seen, studio
         rows, got, last = sorted((seen.of(out, m["id"]) or [None])[0] or people._seen(studio.picture(out, m["id"], 1).convert("RGB")), key=lambda r: (round(r[1] / 8), r[0])), [], None
         for r in rows:
             if last and r[1] - last[3] > 1.4 * (r[3] - r[1]):

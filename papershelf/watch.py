@@ -9,7 +9,7 @@ import time
 from pathlib import Path
 
 from . import cloud, facts, faults, missing, naming, plugins, power, together, vault
-from .library import _stamp, build, look_all, opened, other_folders, poorly_read, read_json, rel_of, write_source
+from .library import _stamp, build, look_all, opened, origin, other_folders, poorly_read, read_json, rel_of, write_source
 from .ocr import languages
 from .reader import VERSION
 
@@ -90,7 +90,7 @@ class Watcher:
 
     def __init__(self, out: Path, every=3.0):
         self.out, self.every = Path(out).resolve(), every
-        src = read_json(self.out / "source.json", {})
+        src = origin(self.out)
         self.folder, self.settings = Path(src["folder"]), src.get("settings", {})
         self.state = {"version": 1, "busy": False, "done": 0, "total": 0, "file": "", "error": ""}
         self.wake, self.stop = threading.Event(), threading.Event()
@@ -207,7 +207,7 @@ class Watcher:
         lost = missing.load(self.out)
         if self.settings.get("ocr", True) and poorly_read({k: d[1] for k, d in docs.items()}, self.out):
             return True
-        for k in read_json(self.out / "source.json", {}).get("files", {}):
+        for k in origin(self.out).get("files", {}):
             if k in lost:                       # its file is gone: nobody can read it again
                 continue
             folder = self.out / "papers" / k
@@ -228,7 +228,7 @@ class Watcher:
 
     def _old_facts(self) -> bool:
         """At the start: a library made before facts were collected, or by an older reading of them."""
-        for k in read_json(self.out / "source.json", {}).get("files", {}):
+        for k in origin(self.out).get("files", {}):
             f = read_json(self.out / "papers" / k / "facts.json", None)
             if (self.out / "papers" / k / "meta.json").exists():
                 return not f or f.get("v") != facts.FACTS

@@ -383,7 +383,24 @@ def _stamp(out, p: dict):
     return (gist.READ / 1000 if gist.known(out, p["id"]) else 0) + C.READ + posted.READ / 10 * ("picture" in (p.get("what") or "").lower()) + trades.READ / 100 * (p.get("kind") in C.trades_of)
 
 
-def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
+def rows_apart(out, ids: list, step) -> dict:
+    """What stands in these files, read in a process of its own. Nothing is written here."""
+    papers, own, got = _papers(out), _own(out), {}
+    for n, p in enumerate(papers[i] for i in ids if i in papers):
+        step(n, len(ids), "contacts")
+        got[p["id"]] = _said(out, p, own)
+    return got
+
+
+def _said(out, p: dict, own) -> list:
+    try:
+        return bonds.rows_of(out, p, C.of_file(out, p, own))
+    except Exception as e:                      # one odd file does not stop the others
+        print(f"The contacts of a file could not be read: {type(e).__name__}", flush=True)
+        return []
+
+
+def from_files(out, step=lambda *a: None, stop=lambda: False, helper=None) -> int:
     """Read the files that are new in the library."""
     try:
         now = (Path(out) / "data" / "library.js").stat().st_mtime_ns
@@ -399,33 +416,61 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
         if not wait:
             _SEEN[str(out)] = now
             return 0
-    own, got = _own(out), {}
-    for n, p in enumerate(wait):
+    own, got, all_ = _own(out), {}, 0
+
+    def keep() -> int:
+        """What was read so far goes into the book of people: a program that is closed in the middle loses little."""
+        if not got:
+            return 0
+        with LOCK:
+            d = load(out)
+            _again(d)
+            ix = Index(d)
+            for i, rows in got.items():
+                p = papers[i]
+                pic = "picture" in (p.get("what") or "").lower()
+                enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic and not any(r.get("said") or r.get("work") or r.get("shown") for r in rows) else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
+                d["file"][i] = _stamp(out, p)
+            for k in [k for k in d.get("was") or {} if k[0] == "f" and k[1:] in got]:
+                d["was"].pop(k)
+            scripts(d)
+            _done(out, d, papers)
+            d.pop("hand", None)                     # a new list of a class may name those who sent something
+            _save(out, d)
+        n = len(got)
+        got.clear()
+        return n
+    for n in range(0, len(wait), 40) if helper and len(wait) > 3 else ():      # many of them: apart, forty at a time, so that a stop loses little
+        from . import apart
+        from .keeper import Stopped
+
+        def tell(k=0, _=0, __=None):
+            if stop():
+                raise Stopped
+            step(n + k, len(wait), "contacts")
+        try:
+            got.update(helper.call("folk:rows_apart", str(out), [p["id"] for p in wait[n:n + 40]], step=tell))
+        except Stopped:
+            break
+        except apart.Broke:                     # one of the forty broke the helper: each alone, and the bad one is left out
+            for p in wait[n:n + 40]:
+                try:
+                    got.update(helper.call("folk:rows_apart", str(out), [p["id"]], step=tell))
+                except Stopped:
+                    break
+                except apart.Broke:
+                    got[p["id"]] = []
+        if len(got) >= 200:
+            all_ += keep()
+    for n, p in enumerate(wait if not helper or len(wait) <= 3 else ()):
         if stop():
             break
         step(n, len(wait), "contacts")
-        try:
-            got[p["id"]] = bonds.rows_of(out, p, C.of_file(out, p, own))
-        except Exception as e:                  # one odd file does not stop the others
-            print(f"The contacts of a file could not be read: {type(e).__name__}", flush=True)
-            got[p["id"]] = []
-    with LOCK:
-        d = load(out)
-        _again(d)
-        ix = Index(d)
-        for i, rows in got.items():
-            p = papers[i]
-            pic = "picture" in (p.get("what") or "").lower()
-            enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic and not any(r.get("said") or r.get("work") or r.get("shown") for r in rows) else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
-            d["file"][i] = _stamp(out, p)
-        for k in [k for k in d.get("was") or {} if k[0] == "f" and k[1:] in got]:
-            d["was"].pop(k)
-        scripts(d)
-        _done(out, d, papers)
-        d.pop("hand", None)                     # a new list of a class may name those who sent something
-        _save(out, d)
-    students(out)
-    return len(got)
+        got[p["id"]] = _said(out, p, own)
+    all_ += keep()
+    if all_:
+        students(out)
+    return all_
 
 
 def reread(out, pid: str) -> None:

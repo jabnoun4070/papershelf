@@ -382,5 +382,5 @@ function open(p, i, o = {}) {
   document.body.append(dialog); dialog.showModal(); draw(); requestAnimationFrame(() => zoom(fresh)); if (fresh) mine.box = [0, 0, 0, 0], place();
 }
 function close(quiet) { if (!box) return; const b = box; box = null; b.flush(); b.dialog.close(); b.dialog.remove(); if (!quiet) b.o.closed?.(); }
-return {open, close, piece, equations, pieces, forReader, nameOf, keyOf, chart, series, toTex, fromTex, value, sums, html, csv};
+return {open, close, piece, equations, pieces, forReader, nameOf, keyOf, chart, series, toTex, fromTex, value, sums, html, csv, save};
 })();

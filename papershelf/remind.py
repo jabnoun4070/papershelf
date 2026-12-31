@@ -117,13 +117,16 @@ READ: dict = {}
 def _script(out, name):
     """A list of the library, read again only when it changed. It is looked at, never changed."""
     p = Path(out) / "data" / name
+    old = READ.get(str(p))
     try:
         s = p.stat()
         mark = (s.st_mtime_ns, s.st_size)
-        if (old := READ.get(str(p))) and old[0] == mark:
+        if old and old[0] == mark:
             return old[1]
         t = p.read_text(encoding="utf-8")
         d = json.loads(t[t.index("=") + 1:].rstrip().rstrip(";"))
+    except PermissionError:                     # Windows does not let it be read in the moment it is replaced: the one before is good for that long
+        return old[1] if old else {}
     except (OSError, ValueError):
         return {}
     READ.pop(str(p), None)

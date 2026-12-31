@@ -590,12 +590,14 @@ async function reload() {
   const again = new Set(Object.entries(lib.now || {}).filter(([a]) => old.has(a)).map(([, b]) => b)); for (const p of fresh.filter(p => again.has(p.id))) if (fresh.length < 4) toast(`Read again: ${p.title.slice(0, 60)}`);
   fresh.splice(0, fresh.length, ...fresh.filter(p => !again.has(p.id))); if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
   const on = location.hash.match(/^#\/(\w+)/)?.[1], at = document.activeElement, typing = main.contains(at) && at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])");      // a page where someone works is not drawn again under the hands
-  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|templates|reminders|calendar|recall|legal|about|research|mail|writing|minds|code|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit", "research", "mail", "writing", "code"].includes(on) ? on : on === "calendar" ? "reminders" : "paper");
+  if (!typing && !main.querySelector("form.edit") && !/^#\/(read|cards|versus|theatre|steps|sheet\/|remake|form|phone|care|power|logos|templates|reminders|calendar|recall|legal|about|research|mail|writing|minds|code|spirit)/.test(location.hash)) { const y = scrollY; here = null; show(); scrollTo(0, y); } else header(["sheet", "phone", "care", "power", "templates", "reminders", "recall", "legal", "spirit", "research", "mail", "writing", "code"].includes(on) ? on : on === "calendar" ? "reminders" : "paper");
 }
+let shown_ = null, took_ = 0, last_ = 0;      // the version of the lists on this page, how long it took to load them, and when that was
 async function poll() {
   try {
-    const s = await (await fetch("api/state")).json(), v = state?.version; state = s; window.Works?.news(s); window.Door?.news(s.phone); window.Home?.news(s);
-    if (v != null && s.version !== v) await reload();
+    const s = await (await fetch("api/state")).json(); state = s; window.Works?.news(s); window.Door?.news(s.phone); window.Home?.news(s);
+    if (shown_ == null) shown_ = s.version;
+    else if (s.version !== shown_ && !(s.busy && performance.now() - last_ < Math.max(5000, 30 * took_))) { const t = performance.now(); shown_ = s.version; await reload(); last_ = performance.now(); took_ = last_ - t; }      // while many files come in, a large library is not loaded again for each of them
   } catch { state = {busy: false, error: "The library server has stopped. Start it again to add or save."}; }
   progress(); setTimeout(poll, state.busy ? 1200 : document.hidden ? 15000 : 3500);
 }

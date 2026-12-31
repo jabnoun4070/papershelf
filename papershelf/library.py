@@ -855,7 +855,7 @@ def _raw(out: Path, m: dict) -> list:
 
 
 def original_of(out: Path, m: dict, entries: dict) -> Path | None:
-    src = read_json(out / "source.json", {})
+    src = origin(out)
     inner = m.get("inside") and next((d for d in (out / "chests" / m["inside"]).rglob("*") if d.is_file() and digest(d) == m["id"]), None)
     p = inner or (Path(src["folder"]) / m["file"] if src.get("folder") else None)
     return p if p and p.is_file() and not cloud.far(p) else None
@@ -944,7 +944,7 @@ def bind(out: Path, head: dict, items: list, target: Path) -> dict:
                 raise ValueError("One of the documents is no longer in the folder. Remove its exercise and try again.")
             cache[pid] = meta["meta"], read_json(out / "papers" / pid / "exercises.json", {"items": []})
         return cache[pid]
-    files = read_json(out / "source.json", {}).get("files", {})
+    files = origin(out).get("files", {})
     user = read_json(out / "user.json", {})
 
     def pick(ident):
@@ -1043,6 +1043,26 @@ def copy_web(out: Path) -> None:
             shutil.copy2(f, t)
 
 
+_ORIGIN: dict = {}
+
+
+def origin(out) -> dict:
+    """source.json, read again only when it changed: with some thousand files it is large, and one page can ask for it for each of them. It is looked at, never changed."""
+    p = Path(out) / "source.json"
+    try:
+        s = p.stat()
+    except OSError:
+        return read_json(p, {})
+    mark = (s.st_mtime_ns, s.st_size, s.st_ino)
+    if (had := _ORIGIN.get(str(p))) and had[0] == mark:
+        return had[1]
+    got = read_json(p, {})
+    _ORIGIN[str(p)] = (mark, got)
+    while len(_ORIGIN) > 2:
+        _ORIGIN.pop(next(iter(_ORIGIN)))
+    return got
+
+
 def paper_file(out: Path, pid: str) -> Path | None:
     """The PDF to show for a paper: the searchable copy when there is one."""
     for name in ("readable.pdf", "source.pdf"):
@@ -1055,7 +1075,7 @@ def paper_file(out: Path, pid: str) -> Path | None:
 
 def original(out: Path, pid: str) -> Path | None:
     """The reader's own file."""
-    src = read_json(out / "source.json", {})
+    src = origin(out)
     rel, inner = src.get("files", {}).get(pid), src.get("inner", {}).get(pid)
     p = out / inner["path"] if inner else Path(src.get("folder", "")) / rel if rel else None
     return p if p and p.exists() else None

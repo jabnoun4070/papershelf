@@ -406,7 +406,7 @@ def look(out, m: dict, again=False, quick=False) -> dict | None:
         return {"rows": [], "private": True}
     kept = Path(out) / "papers" / m["id"] / "cover.json"
     old = read_json(kept, None)
-    if old and old.get("v") == READ and not again:
+    if old and old.get("v") == READ and not again and not old.get("none"):
         return old
     many, best = len(m.get("pages") or [1]), None
     if "picture" in (m.get("what") or "").lower():      # a cover that was photographed
@@ -678,17 +678,23 @@ def about(out) -> dict:
 
 def look_all(out, step) -> str:
     """Read every cover that waits, one after the other."""
-    from . import folk
+    from . import folk, keeper
+    from .library import write_json
     papers, facts = _library(out)
     l, n = waiting(out, papers, facts), 0
     for k, i in enumerate(l):
         step(k, len(l), "covers")
         try:
-            if look(out, papers[i])["rows"]:
+            got = look(out, papers[i])
+            if got is None:                     # no line of it can be read. It is written down, or the same file would wait again after every run
+                write_json(Path(out) / "papers" / i / "cover.json", {"v": READ, "none": 1, "rows": [], "title": "", "place": "", "when": "", "work": "", "p": 1})
+            elif got["rows"]:
                 n += 1
                 folk.reread(out, i)             # the book of people learns it at once
-        except (OSError, RuntimeError, ValueError, KeyError):
-            continue
+        except keeper.Stopped:
+            raise
+        except Exception as e:                  # one odd file never ends the work for all the others
+            print(f"A cover could not be read: {type(e).__name__}", flush=True)
     step(len(l), len(l), "covers")
     return "covers"
 

@@ -20,7 +20,7 @@ import pypdfium2 as pdfium
 from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
-from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
+from .library import SKIP_ENDS, bind, copy_web, opened, origin, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
 from .search import Index
 from .topics import save_pack
 from .watch import find_again
@@ -29,6 +29,7 @@ ALLOWED = {"tags", "status", "star", "note", "title", "authors", "year", "keywor
 MAX_FILE = 800_000_000
 PAGE = re.compile(r"^/papers/([0-9a-f]{12})/pages/(\d{1,5})\.webp$")
 LOCK = threading.Lock()                         # pdfium is not thread-safe
+_LATER = threading.Lock()                       # one card of the search after the other
 
 
 def _make_latex(out, pid, target, step=None):
@@ -287,7 +288,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self._logos_state())
         if path == "/api/business":
             try:
-                return self._json({"rows": business.likely(self.out, [read_json(self.out / "source.json", {}).get("folder", ""), *other_folders(self.out)])} if ask.get("see") == "likely" else business.ask(self.out, ask) if ask.get("see") else {**business.about(self.out, self.server.till), "tops": [read_json(self.out / "source.json", {}).get("folder", ""), *other_folders(self.out)]})
+                return self._json({"rows": business.likely(self.out, [origin(self.out).get("folder", ""), *other_folders(self.out)])} if ask.get("see") == "likely" else business.ask(self.out, ask) if ask.get("see") else {**business.about(self.out, self.server.till), "tops": [origin(self.out).get("folder", ""), *other_folders(self.out)]})
             except ValueError as e:
                 return self._json({"error": str(e)}, 404)
         if path == "/api/business/good.webp":
@@ -312,8 +313,8 @@ class Handler(SimpleHTTPRequestHandler):
             g = self.server.getter
             return self._json({**voice.about(), "can": eyes.state()["can"], "wait": "voice" in g.wants(), "at": g.at if g.now == "voice" else None, "say": (g.said.get("voice") or [1, ""])[1]})
         if m := re.fullmatch(r"/logos/([0-9a-f]{12})\.png", path):
-            f = logos.file(self.out, m[1], "found" in ask)
-            return self._send(200, f.read_bytes(), "image/png") if f else self._send(404, b"")
+            f = logos.small(self.out, m[1]) if "small" in ask else logos.file(self.out, m[1], "found" in ask)
+            return self._send(200, f.read_bytes(), "image/webp" if f.suffix == ".webp" else "image/png", {"Cache-Control": "private, max-age=86400"} if "small" in ask else None) if f else self._send(404, b"")
         if path == "/api/power":
             return self._json(power.about())
         if path == "/api/care":
@@ -358,7 +359,7 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/mail":
             return self._json(self.server.post.about())
         if path == "/api/backup":
-            return self._json({"work": self.server.saver.work.state} if "work" in ask else {**self.server.saver.about(), "work": self.server.saver.work.state, "can": bool(self.server.desk)})
+            return self._json({"work": self.server.saver.work.state} if "work" in ask else {"sizes": self.server.saver.size()} if "sizes" in ask else {**self.server.saver.about(), "work": self.server.saver.work.state, "can": bool(self.server.desk)})
         if path == "/api/pen":
             m = self.server.spirit.about()
             return self._json({**pen.about(self.out), "texts": drafts.everything(self.out), "box": wishes.gmail(self.out), "mind": {"ready": m["ready"], "name": m["mind"], "far": bool((self.server.spirit.choice() or {}).get("how") == "key")}, "work": self.server.study.state})
@@ -464,7 +465,7 @@ class Handler(SimpleHTTPRequestHandler):
 
     def _show(self, pid):
         """Open the folder of a file on this computer. The file itself is not started."""
-        whole = read_json(self.out / "source.json", {}).get("inner", {}).get(str(pid), {}).get("folder")
+        whole = origin(self.out).get("inner", {}).get(str(pid), {}).get("folder")
         if whole and os.path.isdir(whole):
             return self._reveal(Path(whole))
         p = original(self.out, pid) if re.fullmatch(r"[0-9a-f]{12}", str(pid)) else None
@@ -564,7 +565,7 @@ class Handler(SimpleHTTPRequestHandler):
     # ------------------------------------------------------------ files of the computer
 
     def _own_folders(self):
-        src = read_json(self.out / "source.json", {})
+        src = origin(self.out)
         return ([src["folder"]] if src.get("folder") else []) + other_folders(self.out)
 
     def _disk_state(self):
@@ -712,7 +713,7 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(WORK.mine())
             elif do == "missing":               # a book whose file is gone
                 pid = str(d.get("id") or "")
-                src = read_json(self.out / "source.json", {}).get("folder", "")
+                src = origin(self.out).get("folder", "")
                 return self._json({"rows": missing.where(self.out, pid, dk, src) if d.get("look") else [], "words": missing.words(self.out, pid) if d.get("words") else [], "all": len(missing.load(self.out)), "names": bool(dk.ready)})
             elif do == "forget":
                 n = missing.forget(self.out, d["ids"])
@@ -725,7 +726,7 @@ class Handler(SimpleHTTPRequestHandler):
                 x = missing.load(self.out).get(str(d["id"]))
                 if not x:
                     raise moves.Refused("This book has its file again.")
-                old = Path(x["file"]) if Path(x["file"]).is_absolute() else Path(read_json(self.out / "source.json", {}).get("folder", "")) / x["file"]
+                old = Path(x["file"]) if Path(x["file"]).is_absolute() else Path(origin(self.out).get("folder", "")) / x["file"]
                 e = hands.move([d["path"]], str(old.parent))
             elif do == "packs":
                 return self._json({"rows": [{**p, "ends": [e for e, _ in p.get("ends", [])]} for p in read_json(self.out / "packs.json", [])], "opened": read_json(self.out / "folders.json", {}).get("opened", [])})
@@ -987,6 +988,18 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json({"error": f"The folder could not be opened. The file is here: {p}"}, 500)
         return self._json({"ok": True})
 
+    def _found_by(self, pid):
+        """The search learns what the reader changed about a book. While new files go into the library, the search waits for them for some seconds: the reader does not."""
+        def write():
+            try:
+                with _LATER, Index(self.out) as ix:
+                    ix.again(pid, read_json(self.user, {}).get(pid, {}), fixes.spoken(self.out).get(pid, ""))
+            except Exception:                   # the next time the library is written it is made good
+                faults.caught("search card")
+        t = threading.Thread(target=write, daemon=True)
+        t.start()
+        t.join(.3)
+
     def _piece(self, d):
         """The workbench: borders, cells, words and equations of one piece of a page."""
         pid, do = str(d.get("id")), d.get("do")
@@ -1017,8 +1030,7 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._json(formulas.read(self.out, pid, d["page"], d["box"]))
                 else:
                     return self._json({"error": "The request could not be read."}, 400)
-                with Index(self.out) as ix:
-                    ix.again(pid, read_json(self.user, {}).get(pid, {}), fixes.spoken(self.out).get(pid, ""))
+            self._found_by(pid)
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
         except (KeyError, TypeError):
@@ -1029,7 +1041,7 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(r)
 
     def _lang(self):
-        return read_json(self.out / "source.json", {}).get("settings", {}).get("lang") or "eng+fra"
+        return origin(self.out).get("settings", {}).get("lang") or "eng+fra"
 
     def _same(self, pid, d):
         from PIL import Image
@@ -1300,8 +1312,7 @@ class Handler(SimpleHTTPRequestHandler):
             if do == "show":
                 return self._json(drafts.show({**drafts.load(out, str(d["id"])), **{k: d[k] for k in ("text", "style", "lang", "title") if k in d}}, out))
             if do == "works":
-                raw = (out / "data" / "library.js").read_text(encoding="utf-8")
-                return self._json({"rows": drafts.works(out, json.loads(raw[raw.index("=") + 1:].rstrip().rstrip(";"))["papers"], str(d.get("q") or "")[:200])})
+                return self._json({"rows": drafts.works(out, remind._script(out, "library.js").get("papers", []), str(d.get("q") or "")[:200])})
             if do == "bib":
                 return self._json({"rows": drafts.from_bib(str(d.get("text") or ""))})
             if do == "complete":                # journal, volume and pages as they are registered; only the number is sent
@@ -2143,11 +2154,11 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     if d.get("do") == "pick":
                         from . import desk
-                        top = Path(read_json(self.out / "source.json", {}).get("folder") or Path.home())
+                        top = Path(origin(self.out).get("folder") or Path.home())
                         return self._json({"folder": str(desk.choose("Choose the folder of your shop, with the order files", str(top.parent)) or "")})
                     def shelved(f):
                         with opened(self.out) as db:
-                            return any(business._under(p, f) for p in (os.path.join(read_json(self.out / "source.json", {}).get("folder", ""), k) for k in db.files()))
+                            return any(business._under(p, f) for p in (os.path.join(origin(self.out).get("folder", ""), k) for k in db.files()))
                     r = business.do(self.out, d, self.server.till, shelved)
                     if d.get("do") == "set" and self.watcher:
                         self.watcher.wake.set()
@@ -2210,8 +2221,7 @@ class Handler(SimpleHTTPRequestHandler):
             if not entry:
                 user.pop(pid)
             vault.save(self.user, user)
-            with Index(self.out) as ix:
-                ix.again(pid, entry, fixes.spoken(self.out).get(pid, ""))
+        self._found_by(pid)
         return self._send(200, b'{"ok":true}')
 
 
@@ -2255,14 +2265,11 @@ def _go_on(out, srv):
 
 def _looks(out, srv, watcher):
     """What the worker for the pictures asks and tells: the books, whether the library is at work, and what is new."""
-    kept = [0, []]
-
     def papers():
-        f = out / "data" / "library.js"
-        if kept[0] != (at := f.stat().st_mtime_ns):
-            raw = f.read_text(encoding="utf-8")
-            kept[:] = at, json.loads(raw[raw.index("=") + 1:-1])["papers"]
-        return kept[1]
+        d = remind._script(out, "library.js")
+        if "papers" not in d:                   # never taken for an empty library: what is known about its files would be dropped
+            raise OSError("The list of the library cannot be read now.")
+        return d["papers"]
 
     def busy():
         return bool(watcher and watcher.state["busy"] or WORK.state.get("busy") or srv.study.state.get("busy") or srv.getter.now)
@@ -2316,7 +2323,7 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.disk.wake()
 
     def allowed():
-        src = read_json(out / "source.json", {})
+        src = origin(out)
         return [f for f in [src.get("folder"), *other_folders(out), *disk.personal(), *(srv.disk.state["roots"] if srv.disk.state["on"] else [])] if f]
     srv.hands = moves.Hands(out, allowed)
     srv.living, srv.desk, srv.spirit = living.Living(out), None, spirit.Spirit(out)

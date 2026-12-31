@@ -5623,5 +5623,6 @@ Lang.add({
 "When a file holds one letter for each person, I look for your name and offer only your days for the calendar.": "حين يحمل ملف رسالة لكل شخص، أبحث عن اسمك وأقترح أيامك أنت فقط للتقويم.",
 "A new folder brings documents and pictures only, unless you say otherwise. What lies in OneDrive is known by name. When a file is gone, what I read from it stays.": "المجلد الجديد يجلب الوثائق والصور فقط ما لم تقل غير ذلك. ما في OneDrive معروف باسمه. وحين يختفي ملف يبقى ما قرأته منه.",
 "{} files, {}": "{} ملفا، {}",
-"{} file, {}": "{} ملف، {}"
+"{} file, {}": "{} ملف، {}",
+"Of your {} books, the {} with the most ties are shown.": "من بين كتبك {} تظهر {} الأكثر ارتباطا."
 });

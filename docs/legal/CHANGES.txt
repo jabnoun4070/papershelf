@@ -1,5 +1,22 @@
 # What changed
 
+## 2.27.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.1-parts1.zip`. It holds everything of 2.27.0 too, which is described below.
+
+**Nothing makes you wait**
+- **Logos and brands** opens at once, and a name, a “Yes” or “Take it away” is done in a moment. Before, the page looked up every file of the library again for each of them, and once more every three seconds, which held up all the other pages too.
+- **Long reading in the background runs in a process of its own**: what each file is, who stands in it, and the logos. The pages stay quick meanwhile. It rests while new files are read, and when nothing is new it does nothing at all.
+- **Safety and updates** is there at once. The folders for a backup and its size are filled in a moment later.
+- **While many files come in**, the open page loads the lists of the library again every few seconds, not for every fifth file. A star or a note is kept at once, also while new files are written.
+- **Colours** stood still for minutes with some thousand books. It looks at twelve covers at a time, says how far it is, and remembers the colours. **Galaxy** shows the 1,200 books with the most ties, and long lists under **River of time** come in parts.
+
+**Repaired**
+- “Read all covers now” stopped at the first cover in which nothing could be read. It goes to the end now, and such files do not wait for ever.
+- Four buttons did nothing: saving a list of references as BibTeX or RIS, saving the kept papers, saving the report of a problem, and taking the list of texts for a translation.
+- The contacts of a photo that was not looked at before were not read.
+- What was read is written down every 200 files, so closing the program in the middle loses little.
+
 ## 2.27.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.0-parts1.zip`. It holds everything of 2.26 too. After the start your photos and short scans are read once more by the better reader. That runs in the background; you can go on working.

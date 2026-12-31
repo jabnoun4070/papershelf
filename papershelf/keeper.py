@@ -10,7 +10,7 @@ import threading
 from pathlib import Path
 
 from . import vault
-from .library import digest, find_files, read_json, write_json
+from .library import digest, find_files, origin, read_json, write_json
 from .spells import Room, safe
 from .store import Store
 from .works import Stopped
@@ -165,7 +165,7 @@ def tidy(out, path, step) -> str:
     if to.exists() and any(to.iterdir()):
         raise ValueError("That folder is not empty. Choose a new name.")
     rows, taken = [], set()
-    src = read_json(room.out / "source.json", {})
+    src = origin(room.out)
     ms = [m for m in room.all if not m.get("inside")]
     for n, m in enumerate(ms, 1):
         p = Path(src["folder"]) / m["file"]

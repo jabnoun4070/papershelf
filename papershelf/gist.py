@@ -586,10 +586,35 @@ def _parts(rows: list) -> list:
     return out
 
 
-def look(out, papers: list, step=lambda *a: None, stop=lambda: False) -> int:
+def look_apart(out, ids: list, step) -> tuple:
+    """The same in a process of its own: thousands of files after an update would make every page wait."""
+    from .remind import _script
+    want = set(ids)
+    return look(out, [m for m in _script(out, "library.js").get("papers", []) if m["id"] in want], step), sorted(_NOT)
+
+
+def look(out, papers: list, step=lambda *a: None, stop=lambda: False, helper=None) -> int:
     """Read what is new on the shelves, one after the other."""
     l = [m for m in papers if _wanted(m) and not m.get("edition_of") and not of(out, m["id"]) and m["id"] not in _NOT]
     n = 0
+    if helper and len(l) > 3:
+        from .keeper import Stopped
+
+        def tell(k=0, whole=0, _=None):
+            if stop():
+                raise Stopped
+            step(k, whole or len(l))
+        try:
+            for some in ([m["id"] for m in l], *([m["id"]] for m in l)):      # all at once. When one of them breaks the helper, the rest one by one
+                if some := [i for i in some if not of(out, i) and i not in _NOT]:
+                    try:
+                        _NOT.update(helper.call("gist:look_apart", str(out), some, step=tell)[1])
+                    except (ValueError, RuntimeError):
+                        if len(some) == 1:
+                            _NOT.add(some[0])
+        except Stopped:
+            pass
+        return sum(bool(of(out, m["id"])) for m in l)
     for k, m in enumerate(l):
         if stop():
             break

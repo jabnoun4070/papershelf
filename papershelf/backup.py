@@ -36,7 +36,7 @@ LOCK = threading.RLock()
 PROGRAM = {"copies", "vendor", "fonts", "guide", "legal", "types", "incoming", "thumbs", "plugins.cache"}
 NEVER = {"key.txt", "keys.json", STATE, "mark.txt", "incoming.json", "running.json", "crash.log", "crash-helper.log", "faults.jsonl"}      # what opens doors stays on this computer
 PICTURES = re.compile(r"^papers/[^/]+/(?!cover\.webp).+\.(?:webp|png|jpe?g|pdf|gif)$|^papers/[^/]+/(?:pages|big)/")
-DRAWN = re.compile(r"^papers/[^/]+/(?:pages|big)/")      # pictures of pages: drawn again when they are looked at
+DRAWN = re.compile(r"^papers/[^/]+/(?:pages|big)/|^logos/small/")      # pictures of pages and small ones: drawn again when they are looked at
 SHUT = re.compile(r"\.(?:webp|png|jpe?g|pdf|zip|gif|docx|xlsx|pptx|mp4|mp3|mov|m4a|7z|rar|gz|xz|woff2?|npz)$", re.I)
 
 
@@ -348,8 +348,8 @@ def files(out, size="whole"):
 
 def originals(out):
     """The reader's own files, as the library knows them."""
-    from .library import read_json
-    d = read_json(Path(out) / "source.json", {})
+    from .library import origin
+    d = origin(out)
     if not d.get("folder"):
         return
     top = Path(d["folder"])
@@ -583,8 +583,8 @@ def run(out, place, keys: Keys, size="whole", step=lambda *a: None, stop=lambda:
                     time.sleep(.01)                     # the reader comes first
         s.flush()
         from . import __version__
-        from .library import read_json
-        src = read_json(out / "source.json", {})
+        from .library import origin
+        src = origin(out)
         about = {"v": 1, "app": __version__, "at": int(time.time()), "size": size, "name": src.get("settings", {}).get("name") or Path(src.get("folder") or "library").name, "folder": src.get("folder") or "", "files": rows}
         name = f"{datetime.now():%Y-%m-%d %H.%M.%S} {_device()}.list"
         if fresh or not past or len(rows) != len(old):
@@ -713,7 +713,7 @@ class Keeper:
 
     def __init__(self, out, work, busy=lambda: False):
         self.out, self.work, self.busy, self.end = Path(out), work, busy, threading.Event()
-        self.sizes = None
+        self.sizes, self.one = None, threading.Lock()
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True).start()
@@ -738,14 +738,19 @@ class Keeper:
     def all(self, step) -> str:
         return copy_all(self.out, step, self.end.is_set, only_due=True)
 
+    def size(self) -> dict:
+        """What each choice would hold. Every file of the library is looked at for it, so it is asked for on its own and kept for ten minutes."""
+        with self.one:
+            if not self.sizes or time.time() - self.sizes[0] > 600:
+                self.sizes = (time.time(), measure(self.out))
+            return self.sizes[1]
+
     def about(self) -> dict:
         d = checked(self.out, state(self.out))
         d.pop("lock")
         for p in d["places"]:
             p["here"] = p["now"] == "here"
-        if not self.sizes or time.time() - self.sizes[0] > 120:
-            self.sizes = (time.time(), measure(self.out))
-        return {**d, "found": places(), "sizes": self.sizes[1], "next": max(0, min((int(p.get("at") or 0) + d["every"] * 86400 for p in d["places"]), default=0))}
+        return {**d, "found": places(), "sizes": self.sizes and self.sizes[1], "next": max(0, min((int(p.get("at") or 0) + d["every"] * 86400 for p in d["places"]), default=0))}
 
 
 def copy_all(out, step=lambda *a: None, stop=lambda: False, only_due=False) -> str:
