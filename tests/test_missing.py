@@ -130,13 +130,13 @@ def test_what_lies_in_the_cloud_is_known_by_its_marks():
 @pytest.fixture
 def far(monkeypatch):
     """Files whose name begins with “far” lie only in the cloud. Opening one is a fault."""
-    here, real = set(), open
-    monkeypatch.setattr(cloud, "only", lambda s: s.st_size % 1000 == 777 and s.st_ino not in here)
+    here = set()                                # not empty: all of them were fetched
+    monkeypatch.setattr(cloud, "only", lambda s: s.st_size % 1000 == 777 and not here)
     return here
 
 
 def big(p, text):
-    p.write_text(text + "\n\n" + "x" * (777 + 1000 - len(text) - 2))
+    p.write_bytes((text + "\n\n" + "x" * (777 + 1000 - len(text) - 2)).encode())
 
 
 def test_a_file_in_the_cloud_is_not_read_until_it_is_fetched(home, far):
@@ -149,7 +149,7 @@ def test_a_file_in_the_cloud_is_not_read_until_it_is_fetched(home, far):
     assert "far.txt" not in shelf(out) and choose.survey(src, out)["away"] == [1, 1777]
     assert list(cloud.waiting(src, out)) == [str(src / "far.txt")]
     assert cloud.bring(out, src, lambda *a: None).startswith("1 files")
-    far.add((src / "far.txt").stat().st_ino)
+    far.add("far.txt")
     build(src, out, use_ocr=False, log=quiet)
     pid = shelf(out)["far.txt"]["id"]
     far.clear()                                 # Windows sends it back to the cloud: its book stays, and is not called missing
