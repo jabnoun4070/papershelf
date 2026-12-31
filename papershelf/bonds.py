@@ -141,10 +141,18 @@ def _exam(out, p: dict) -> dict | None:
 
 def rows_of(out, p: dict, was: list) -> list:
     """The rows of one file for the book of people: who wrote it, who supervised it, who sat in the jury."""
-    from . import classes, people, posted, signoff
+    from . import classes, gist, people, posted, signoff
     from .library import read_json
     if p.get("private") or p.get("kind") in ("Code", "Data", "Email", "Magic book", "Archive"):
         return was
+    if p.get("what") == "Contacts":              # the address book of a phone: nothing has to be guessed
+        from . import contacts as C, editions
+        from .library import original
+        from .sniff import read_text
+        src = original(Path(out), p["id"])
+        l = [(C.named(r[0]), r) for r in editions.contacts_in(read_text(src, 5_000_000))] if src else []
+        split = lambda t: [x for x in re.split(r",\s*", t) if x][:5]
+        return [{k: v for k, v in {"name": n[0], "phones": [y for x in split(r[1]) for y in C.phones(x)[0] or [x]], "mails": split(r[2]), "post": r[3], "street": r[4], "p": 1, "named": 1}.items() if v} for n, r in l if n]
     kept = people.load(out)
     if p["id"] in kept["no"]:                   # the reader said that this is no cover
         return was
@@ -173,9 +181,12 @@ def rows_of(out, p: dict, was: list) -> list:
         new += classes.loads(out, p, classes.known(out))
     if p.get("kind") == "Research paper":
         new += [{"name": a, "role": "author", "p": 1, "paper": 1} for a in (p.get("authors") or [])[:30] if len(a.split()) > 1 and not any(alike(a, r["name"]) for r in new)]
+    if shown := gist.rows(out, p):              # a card, a poster, the page of a shop: one name and the ways to reach it, and nobody else on it
+        was = [r for r in was if r.get("name") and shown[0].get("name") and alike(r["name"], shown[0]["name"]) == 2]
+        new = [*shown, *[r for r in new if r.get("said") or r.get("work")]]
     out_ = [dict(r) for r in was]
     for r in new:
-        old = next((x for x in out_ if x.get("name") and not x.get("role") and alike(x["name"], r["name"]) == 2), None)
+        old = next((x for x in out_ if x.get("name") and r.get("name") and not x.get("role") and alike(x["name"], r["name"]) == 2), None)
         if old and not (r.get("signed") and r.get("post") and old.get("post") and _flat(old["post"]) != _flat(r["post"])):      # a professor who signs as the director is both
             old.update({k: v for k, v in r.items() if v and not old.get(k)})
         else:

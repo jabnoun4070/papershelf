@@ -10,6 +10,9 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.22, "convert", "The same page, in another language", "Quick tasks, Translate: a Word file, slides or a workbook keeps its look, and only the words change. In Convert you can change the language on the way.", "quick"],
+  [2.22, "eye", "I read any picture", "A contact, a shop, a poster, a bill: I say what it is, take the numbers out and put them where they belong. What I do not know, you name once.", ""],
+  [2.21, "shield", "Your library in a second place", "In Google Drive or on a USB disk, locked with your password, and whole again on a new computer.", "care"],
   [2.18, "people", "Theses, papers and people belong together", "Juries, supervisors and co-authors stand in People, institutes have their logos, and somebody with two posts stands in both. Ask me: who cites …? Who wrote with …? Who works on …?", "people/places"],
   [2.16, "people", "Your people, with what changed", "New posts, numbers and addresses find you, and the old ones are kept with their dates. There is a map of relations and a timeline. Ask me: who was the director before? Whose number is this? How do I know …?", "people"],
   [2.15, "people", "Your address book fills itself", "I read who is who in the signatures of your mails and in your files: post, institute, phone, e-mail. Ask me: what is the number of …? Who is the director of …?", "people"],

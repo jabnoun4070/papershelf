@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, backup, bundles, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, backup, bundles, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -276,6 +276,11 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(sight.about(self.server, self.out, "pics" in ask))
         if path == "/api/logos":
             return self._json(self._logos_state())
+        if path == "/api/gist":
+            try:
+                return self._json(gist.do(self.out, {"id": ask.get("id")}))
+            except ValueError as e:
+                return self._json({"error": str(e)}, 404)
         if path == "/api/people":
             return self._json({**people.about(self.out), "book": folk.about(self.out), "brief": folkask.brief(self.out, folk.tongued(remind.tongue(self.out))), "work": self.server.study.state})
         if path == "/api/contacts.vcf":
@@ -1964,7 +1969,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/gist", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -2045,6 +2050,14 @@ class Handler(SimpleHTTPRequestHandler):
                     return self._people(d)
                 except (ValueError, KeyError, OSError) as e:
                     return self._json({"error": str(e) if isinstance(e, ValueError) else "This was not found. Load the page again."}, 400)
+            if self.path == "/api/gist":
+                try:
+                    r = gist.do(self.out, d)
+                except (ValueError, KeyError, OSError) as e:
+                    return self._json({"error": str(e) if isinstance(e, ValueError) else "This was not found. Load the page again."}, 400)
+                gist.CHANGED.add(1)
+                self.server.looker.wake.set()
+                return self._json(r)
             if self.path == "/api/logos":
                 try:
                     return self._logos(d)
@@ -2144,7 +2157,7 @@ def _looks(out, srv, watcher):
         with Index(out) as ix:
             for i in pids or said:
                 ix.again(i, user.get(i, {}), said.get(i, ""))
-        if watcher and not pids and sight.settle(out, [dict(m) for m in papers()]):
+        if watcher and not pids and (sight.settle(out, l := [dict(m) for m in papers()]) + gist.settle(out, l)):
             watcher.fresh = True
             watcher.wake.set()
     return papers, busy, told

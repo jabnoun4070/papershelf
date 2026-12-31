@@ -676,7 +676,12 @@ class Looker:
             logos.look(self.out, P, seen, lambda: self.end or bool(self.queue) or not logos.load(self.out)["on"])
             self.now = ""
         if not self.busy() and not power.must_wait(0, True):
-            from . import folk
+            from . import folk, gist
+            def sorts(n, whole):
+                self.now, self.at = "gist", [n, whole]
+            if gist.look(self.out, P, sorts, lambda: self.end or bool(self.queue)) or gist.CHANGED:
+                gist.CHANGED.clear()
+                self.told([])
             def read(n, whole, _=""):
                 self.now, self.at = "contacts", [n, whole]
             folk.from_files(self.out, read, lambda: self.end or bool(self.queue))

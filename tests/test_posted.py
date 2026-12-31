@@ -85,4 +85,4 @@ def test_a_picture_is_looked_at_once_and_others_never(lib, monkeypatch):  # noqa
     monkeypatch.setattr(eyes, "ready", lambda: False)
     assert posted.read(lib, W("q", "A plan", "Document")) == {} and posted.read(lib, W("q", "A cat", "Picture", what="PNG picture", size=[800, 600])) == {}
     p = shelved(lib, "s", {"post": None, "cover": None})
-    assert posted.read(lib, p)["v"] == posted.READ and F._stamp(p) != F.C.READ == F._stamp(W("q", "A plan"))
+    assert posted.read(lib, p)["v"] == posted.READ and F._stamp(lib, p) != F.C.READ == F._stamp(lib, W("q", "A plan"))

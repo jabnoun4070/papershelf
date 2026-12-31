@@ -624,7 +624,7 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
         if m.get("note"):
             problems.append({"file": rel, "message": m["note"]})
         papers.append(m)
-        stamps[pid] = read
+        stamps[pid] = f"{read}+eyes" if (out / "papers" / pid / "gist.json").exists() and "picture" in (m.get("what") or "").lower() else read
     by_file = {m["file"]: m for m in papers}
     for x in spare:
         if x["owner"] in by_file:
@@ -667,8 +667,9 @@ def _index(db, source, out, entries, copies, bad, settings, online, log, final, 
                     by_file[f]["subject"] = max(set(top), key=top.count)
         ties += together.ties(by_file, lambda f: Path(source) / f)
         odd = write_facts(out, papers, entries, spare, db)
-    from . import posted, sight
+    from . import gist, posted, sight
     sight.settle(out, papers)
+    gist.settle(out, papers)
     posted.settle(out, papers)
     db.extra({m["id"]: {k: m[k] for k in DECIDED if m.get(k)} for m in papers})
     papers.sort(key=lambda m: fold(m["title"]))
@@ -741,12 +742,13 @@ def write_facts(out: Path, papers: list, entries: dict, spare, db) -> dict:
         have |= {Path(c).name for c in m.get("copies") or []}
         folder = out / "papers" / m["id"]
         got = json.loads(kept[m["id"]]) if m["id"] in kept else None
-        good = lambda g: g and g.get("v") == facts.FACTS and g.get("k") == m["kind"]
+        eyed = "picture" in (m.get("what") or "").lower() and (folder / "gist.json").exists()      # the eyes read more of a picture than the first reader
+        good = lambda g: g and g.get("v") == facts.FACTS and g.get("k") == m["kind"] and bool(g.get("eyed")) == eyed
         if not good(got):
             got = read_json(folder / "facts.json", None)
             if not good(got):
                 text = read_json(folder / "text.json", [])
-                got = {"v": facts.FACTS, "k": m["kind"], **facts.look(m, text, _raw(out, m)), "agenda": agenda.short(m, text, paper_file(out, m["id"]) if m["what"] != "Picture" else None)}
+                got = {"v": facts.FACTS, "k": m["kind"], **({"eyed": 1} if eyed else {}), **facts.look(m, text, _raw(out, m)), "agenda": agenda.short(m, text, paper_file(out, m["id"]) if m["what"] != "Picture" else None)}
                 if n := people.cover(out, m, text):       # a cover that names people
                     got["cover"] = n
                 src = original_of(out, m, entries) if m["kind"] == "Data" and not m.get("private") else None
@@ -755,7 +757,7 @@ def write_facts(out: Path, papers: list, entries: dict, spare, db) -> dict:
                     got["form"] = forms.count(src)
                 write_json(folder / "facts.json", got)
             new[m["id"]] = json.dumps(got, ensure_ascii=False)
-        of[m["id"]] = {k: v for k, v in got.items() if v and k not in ("v", "k")}
+        of[m["id"]] = {k: v for k, v in got.items() if v and k not in ("v", "k", "eyed")}
     db.keep("facts", new)
     lost = facts.ghosts(papers, of, have)
     write_script(out / "data" / "facts.js", "FACTS", {"of": {k: {a: b for a, b in v.items() if a not in ("files", "odd")} for k, v in of.items()}, "ghosts": lost})

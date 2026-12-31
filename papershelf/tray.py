@@ -24,7 +24,7 @@ KEEP_DAYS, KEEP_JOBS = 14, 60
 MOST = 500                                      # files in one go
 ID = re.compile(r"[0-9a-f]{10}")
 BOOK = re.compile(r"[0-9a-f]{12}")
-DOES = {"convert", "extract", "analyse", "annotate", "summarise", "readable", "redraw", "pages", "split", "smaller", "lock", "clean", "join", "compare"}
+DOES = {"convert", "extract", "analyse", "annotate", "summarise", "readable", "redraw", "pages", "split", "smaller", "lock", "clean", "join", "compare", "translate"}
 READY = [
     {"id": "word", "name": "To Word", "steps": [{"do": "convert", "to": ["docx"]}]},
     {"id": "card", "name": "Card of a paper", "steps": [{"do": "analyse", "to": ["html"]}, {"do": "summarise", "size": "middle", "to": ["docx"]}, {"do": "annotate", "fields": ["title", "authors", "year", "doi", "arxiv", "keywords", "abstract", "sections", "tables", "figures", "references"]}, {"do": "extract", "what": ["references"], "refs": ["bib"]}]},
@@ -54,6 +54,13 @@ def checked(steps) -> list[dict]:
             k["to"] = some(s.get("to"), FORMATS)
             if s["do"] == "convert" and not k["to"]:
                 raise ValueError("Choose at least one format.")
+        if s["do"] in ("convert", "translate"):
+            from .tongues import LANG
+            k["lang"] = s.get("lang") if s.get("lang") in LANG else ""
+            if s["do"] == "translate":
+                k["to"] = some(s.get("to"), ("same", "docx", "pdf"))
+                if not k["lang"] or not k["to"]:
+                    raise ValueError("Choose a language and a format.")
         if s["do"] == "extract":
             k["what"] = some(s.get("what"), ("tables", "figures", "pictures", "equations", "references", "text", "code", "links", "outline", "pages"))
             k["tables"], k["refs"] = some(s.get("tables"), ("xlsx", "csv", "tex", "md", "docx", "json", "html", "png")), some(s.get("refs"), ("bib", "ris", "json", "txt"))
@@ -416,7 +423,7 @@ def work(out: str, i: str, at: int) -> int:
         folder.mkdir(parents=True, exist_ok=True)
         try:
             save(f"Reading {x['name']}")
-            whole = any(s["do"] in ("convert", "extract", "analyse", "annotate", "summarise", "compare") for s in job["steps"])
+            whole = any(s["do"] in ("convert", "extract", "analyse", "annotate", "summarise", "compare", "translate") for s in job["steps"])
             d, src = _doc(out, x, place, lambda t: save(f"{x['name']}: {t}", False)) if whole else (None, _path(out, x))
             if d and "book" in x:
                 item["name"] = x["name"] = d.title
@@ -480,7 +487,7 @@ def work(out: str, i: str, at: int) -> int:
     return len(job["inputs"])
 
 
-SAYS = {"convert": "Converting", "extract": "Taking things out", "analyse": "Analysing", "annotate": "Writing the JSON", "summarise": "Summarising", "readable": "Reading the scan", "redraw": "Drawing the page again", "pages": "Choosing the pages", "split": "Splitting", "smaller": "Making it smaller", "lock": "Locking", "clean": "Removing hidden details", "join": "Joining", "compare": "Comparing"}
+SAYS = {"convert": "Converting", "translate": "Translating", "extract": "Taking things out", "analyse": "Analysing", "annotate": "Writing the JSON", "summarise": "Summarising", "readable": "Reading the scan", "redraw": "Drawing the page again", "pages": "Choosing the pages", "split": "Splitting", "smaller": "Making it smaller", "lock": "Locking", "clean": "Removing hidden details", "join": "Joining", "compare": "Comparing"}
 
 
 def _free_name(folder: Path, name: str) -> str:
@@ -526,7 +533,9 @@ def _as_pdf(got, out, x, place, tmp) -> Path:
 def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write, receipt, tell):
     from .tasks import _free
     do = s["do"]
-    if do == "convert":
+    if do == "translate" or do == "convert" and s.get("lang"):
+        _translate(s, d, src, base, folder, files, item, out, x, tell)
+    elif do == "convert":
         for to in s["to"]:
             end, title, fn = write.FORMATS[to]
             if to == "pdf" and identify(src).family == "pdf":
@@ -645,6 +654,49 @@ def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write,
             cleaned(src, p)
             item["say"].append({"do": do, "say": "Names, programs and dates hidden in the file are gone. What the pages show is the same."})
         _add(item, files, p)
+
+
+def _translate(s, d, src, base, folder, files, item, out, x, tell):
+    """In place when the file can hold it, so that nothing of its look is lost. A PDF or a photo is rebuilt from what was read in it."""
+    import copy
+
+    from . import office, tongues, write
+    from .tasks import _free
+    low, name = src.suffix.lower(), tongues.LANG[s["lang"]]
+    say = tongues.voice(out, s["lang"], tell, f"The document is called “{d.title[:120]}”." if d.title else "", books="book" in x)
+    own, other, seen = low in tongues.SAME, None, []
+    fits = lambda to: own and (to == "same" or tongues_end(to) == low)
+    kept = folder / f".same{low}"
+
+    def inside():
+        if not kept.exists():
+            seen.append(tongues.same(src, kept, say))
+        return kept
+    for to in dict.fromkeys("docx" if t == "same" and not own else t for t in s["to"]):
+        end = low if to == "same" else write.ending(d, to)
+        p = _free(folder, f"{base} ({name}){end}")
+        if fits(to):
+            shutil.copyfile(inside(), p)
+        elif to == "pdf" and low in (".docx", ".docm", ".pptx", ".xlsx") and office.to_pdf(inside(), p, low == ".pptx"):
+            pass
+        else:
+            if other is None:
+                other = copy.deepcopy(d)
+                seen.append(tongues.doc(other, say))
+            write.FORMATS[to][2](other, p)
+        _add(item, files, p)
+    kept.unlink(missing_ok=True)
+    if seen:
+        r = tongues.told(max(seen, key=lambda r: r["words"]))
+        if not own:
+            r["say"].insert(1, "This file has no places to write into, so its text was rebuilt: the order and the parts are the same, the look is close.")
+        item["say"] += [{"do": "translate", "say": t} for t in r.pop("say")]
+        item["say"][-1].update(r)
+
+
+def tongues_end(to: str) -> str:
+    from .write import FORMATS
+    return FORMATS[to][0] if to in FORMATS else ""
 
 
 def _together(job, rows, files, write):

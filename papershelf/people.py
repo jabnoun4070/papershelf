@@ -11,6 +11,7 @@ import re
 import secrets
 import time
 from functools import lru_cache
+from collections import Counter
 from pathlib import Path
 
 from . import vault
@@ -103,7 +104,7 @@ def _seen(im) -> list:
         text = a if many > 2 and (p > l["sure"] - .1 or len(re.findall(r"[A-Za-zÀ-ÿ]", l["text"])) < many / 2) else l["text"]
         if (p if text is a else l["sure"]) < .55 or re.search(r"[\u2e80-\u9fff]", text):
             continue
-        if text is a and re.search(r"\d{4}", l["text"]):          # numbers are better known by the other reader
+        if text is a and re.search(r"\d{4}", l["text"]) and Counter(re.findall(r"\d", l["text"])) - Counter(re.findall(r"\d", a)):          # numbers are better known by the other reader
             text += " " + " ".join(re.findall(r"[\d/.\-–]{4,}", l["text"]))
         out.append([float(q[:, 0].min()), float(q[:, 1].min()), float(q[:, 0].max()), float(q[:, 1].max()), " ".join(text.split())])
     return out

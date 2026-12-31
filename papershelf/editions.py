@@ -385,6 +385,38 @@ def _calendar(path, kind, target, name):
     return {"kind": "Document", "abstract": f"A calendar with {len(rows)} event{'s' if len(rows) != 1 else ''}" + (f", from {rows[0][0][:10]} to {rows[-1][0][:10]}. The first is “{rows[0][1]}”." if rows else ".")}
 
 
+def contacts_in(text: str) -> list[list[str]]:
+    """[name, numbers, addresses, post, street] of every card in the address book of a phone."""
+    import quopri
+    text, rows = re.sub(r"=\r?\n(?==)", "", re.sub(r"\r?\n[ \t]", "", text)), []
+    for b in re.findall(r"BEGIN:VCARD(.*?)END:VCARD", text, re.S | re.I):
+        f: dict = {}
+        for m in re.finditer(r"^(?:item\d+\.)?([A-Z-]+)((?:;[^:\n]*)?):(.*)$", b, re.M | re.I):
+            v = m[3].strip()
+            if "QUOTED-PRINTABLE" in m[2].upper():
+                v = quopri.decodestring(v.encode("ascii", "ignore")).decode("utf-8", "replace")
+            f.setdefault(m[1].upper(), []).append(re.sub(r"\\([,;:])", r"\1", v.replace("\\n", " ")))
+        join = lambda k: ", ".join(dict.fromkeys(" ".join(x for x in v.split(";") if x) for v in f.get(k, [])))
+        who = join("FN") or join("N")
+        if who or f.get("TEL"):
+            rows.append([who, join("TEL"), join("EMAIL").lower(), ", ".join(x for x in (join("TITLE"), join("ORG")) if x), join("ADR")])
+    return sorted(rows, key=lambda r: r[0].casefold())
+
+
+def _cards(path, kind, target, name):
+    """The contacts of a phone or an address book: one line for each person."""
+    rows, head = contacts_in(read_text(path, 5_000_000)), ("Name", "Phone", "E-mail", "Post", "Address")
+    s = Sheet(clean_name(name), f"{len(rows)} contacts")
+    if len(rows) == 1:
+        for k, v in zip(head, rows[0]):
+            if v:
+                s.p(f"{k}: {v}")
+    else:
+        s.table([list(head)] + rows, "The contacts.")
+    s.save(target)
+    return {"kind": "Document", "title": rows[0][0] if len(rows) == 1 and rows[0][0] else clean_name(name), "abstract": f"{len(rows)} contact{'s' if len(rows) != 1 else ''}" + (f": {', '.join(r[0] for r in rows[:4] if r[0])}." if rows else ".")}
+
+
 # ---------- code ----------
 
 def _code(path, kind, target, name):
@@ -946,7 +978,7 @@ def _picture(path, kind, target, name):
         for w, h, k in words:
             lines.setdefault(k, []).append((w, h))
         lines = {k: [x for x in l if re.fullmatch(r"[^\W_][\w'’.,:%-]*", x[0])] for k, l in lines.items() if any(GOOD.match(w) and len(w) > 3 for w, _ in l)}      # with its short words, or it reads like a telegram
-        top = sorted(lines.values(), key=lambda l: -max(h for _, h in l))
+        top = sorted((l for l in lines.values() if l), key=lambda l: -max(h for _, h in l))
         said = list(dict.fromkeys(" ".join(w for w, _ in l) for l in top))[:5]
     else:
         said = []
@@ -1131,6 +1163,6 @@ def _mystery(path, kind, target, name, why=""):
     return {"title": name, "kind": fam, "abstract": f"{kind.what}, {_size(size)}. {why}".strip(), "note": why, "subject": None}
 
 
-READERS = {"table": _table, "sheet": _workbook, "json": _json, "xml": _xml, "database": _database, "array": _array, "parquet": _parquet, "references": _bib, "calendar": _calendar,
+READERS = {"table": _table, "sheet": _workbook, "json": _json, "xml": _xml, "database": _database, "array": _array, "parquet": _parquet, "references": _bib, "calendar": _calendar, "cards": _cards,
            "code": _code, "settings": _settings, "notebook": _notebook, "markup": _markdown, "text": _plain, "latex": _latex, "web": _web, "ebook": _epub, "mail": _mail,
            "word": _word, "slides": _slides, "oldsheet": _office_table, "opensheet": _office_table, "picture": _picture, "vector": _vector, "postscript": _vector, "archive": _archive, "media": _media, "empty": _empty}

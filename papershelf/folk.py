@@ -377,10 +377,10 @@ def _papers(out) -> dict:
     return {p["id"]: p for p in _script(Path(out), "library.js").get("papers", [])}
 
 
-def _stamp(p: dict):
+def _stamp(out, p: dict):
     """Which reading a file had. A picture has one of its own, so that the others are not read again when the eyes learn something."""
-    from . import posted
-    return C.READ + posted.READ / 10 * ("picture" in (p.get("what") or "").lower()) + trades.READ / 100 * (p.get("kind") in C.trades_of)
+    from . import gist, posted
+    return (gist.READ / 1000 if gist.known(out, p["id"]) else 0) + C.READ + posted.READ / 10 * ("picture" in (p.get("what") or "").lower()) + trades.READ / 100 * (p.get("kind") in C.trades_of)
 
 
 def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
@@ -395,7 +395,7 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
     with LOCK:
         d = load(out)
         old = d.get("v") not in (None, C.READ)
-        wait = [p for i, p in papers.items() if (old or d["file"].get(i) != _stamp(p)) and not p.get("private") and not p.get("edition_of")]
+        wait = [p for i, p in papers.items() if (old or d["file"].get(i) != _stamp(out, p)) and not p.get("private") and not p.get("edition_of")]
         if not wait:
             _SEEN[str(out)] = now
             return 0
@@ -416,8 +416,8 @@ def from_files(out, step=lambda *a: None, stop=lambda: False) -> int:
         for i, rows in got.items():
             p = papers[i]
             pic = "picture" in (p.get("what") or "").lower()
-            enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic and not any(r.get("said") or r.get("work") for r in rows) else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
-            d["file"][i] = _stamp(p)
+            enter(d, ix, "f" + i, {"at": int(p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120], **({"cls": "pic"} if pic and not any(r.get("said") or r.get("work") or r.get("shown") for r in rows) else {"cls": "paper"} if rows and all(r.get("paper") for r in rows) else {})}, rows)
+            d["file"][i] = _stamp(out, p)
         for k in [k for k in d.get("was") or {} if k[0] == "f" and k[1:] in got]:
             d["was"].pop(k)
         scripts(d)
@@ -438,7 +438,7 @@ def reread(out, pid: str) -> None:
         d = load(out)
         old = d["src"].pop("f" + pid, {})
         enter(d, Index(d), "f" + pid, {**{k: v for k, v in old.items() if k not in ("rows", "first")}, "at": int(old.get("at") or p.get("changed") or time.time()), "t": (p.get("title") or p["file"])[:120]}, rows)
-        d["file"][pid] = _stamp(p)
+        d["file"][pid] = _stamp(out, p)
         _save(out, d)
 
 
@@ -980,7 +980,7 @@ def _about(out) -> dict:
     for x in places:
         if x["i"] in links:
             x["with"] = links[x["i"]]
-    return {"cites": bonds.cited(out, who, papers), "cvs": bonds.in_cv(out, who, papers), "mail": {"on": bool(s["accounts"]), "days": s["set"]["days"]}, "cards": who, "places": places, "twins": twins(d, here), "aside": _aside(apart, names, who, d), "news": [x for x in _news([c for c in near if c["ring"] == "in"], now) if x["key"] not in d["told"]], "days": _clash(who, rows, out),
+    return {"cites": bonds.cited(out, who, papers), "cvs": bonds.in_cv(out, who, papers), "mail": {"on": bool(s["accounts"]), "days": s["set"]["days"]}, "cards": who, "places": places, "twins": twins(d, here), "linked": _linked_in(apart, who, names), "aside": _aside(apart, names, who, d), "news": [x for x in _news([c for c in near if c["ring"] == "in"], now) if x["key"] not in d["told"]], "days": _clash(who, rows, out),
             "gone": [{"id": p["id"], "name": p["name"]} for p in d["who"] if p.get("gone")][-30:], "at": int(now)}
 
 
@@ -1047,6 +1047,7 @@ def _places(who: list, houses: list) -> list:
         x["n"][name] = x["n"].get(name, 0) + 1
         return x
     firms: dict = {}
+    shops = {r["house"] for r, _ in houses if r.get("shown")}      # “La Rosa” is the whole name of a shop
     for r, s in sorted(houses, key=lambda h: -h[1]["at"]):
         k = C.label(r["mails"][0]) if s["cls"] == "list" and r.get("mails") else ""
         x = firms.get(k) or of(r["house"])      # one company, however many addresses it writes from
@@ -1091,7 +1092,7 @@ def _places(who: list, houses: list) -> list:
         short = next((n for n in l if re.fullmatch(r"[A-Z][A-Za-z]{2,9}", n) and sum(c.isupper() for c in n) > 2), "")
         x["alt"] = l                            # every way to write it, so that the page finds the house of each post
         x["name"], x["short"] = next((pretty(n) if n.isupper() and len(n) > 12 else n for n in l if n != short), short), short
-        x["name"] = re.sub(r"^(?:l['’]\s?|la |le |les |the )(?=\w{4})", "", x["name"], flags=re.I) if not re.match(r"the \w+$", x["name"], re.I) else x["name"]
+        x["name"] = re.sub(r"^(?:l['’]\s?|la |le |les |the )(?=\w{4})", "", x["name"], flags=re.I) if not re.match(r"the \w+$", x["name"], re.I) and x["name"] not in shops else x["name"]
         x["name"] = calm(x["name"][:1].upper() + x["name"][1:])
         x["alt"] = [n for n in x["alt"] if n not in (x["name"], x["short"], *x["also"])]
         if x["name"] == x["short"]:
@@ -1139,6 +1140,33 @@ def _aside(apart: list, names: dict, who: list, d: dict) -> list:
             q = (c.get("posts") or [{}])[0]
             out.append({"kind": "pic", "name": c["name"], "id": c["id"], "s": c["src"][0]["id"] if c.get("src") else "", "t": c["src"][0]["t"] if c.get("src") else "", "at": c.get("last", 0), "n": 1, **{k: q[k] for k in ("post", "org") if q.get(k)}, "phones": [x["v"] for x in c.get("phones", [])], "why": []})
     return out[:300]
+
+
+JOINED = re.compile(r"accept|acept|accett|angenommen|now connected|is your (?:new )?(?:contact|connection)|(?:desormais|maintenant) en relation|es tu (?:nuevo )?contacto|(?<![\u0620-\u064a])(?:قبل|قبلت|وافق)(?![\u0620-\u064a])")
+
+
+def _linked_in(apart: list, who: list, names: dict) -> list:
+    """Who asked to connect on LinkedIn, and who is connected, from the mails that LinkedIn sent. The people of the book get a mark; everybody stands in the list."""
+    got: dict = {}
+    for r, s in sorted(apart, key=lambda x: x[1]["at"]):
+        box, _, house = (s["addr"] or "").partition("@")
+        if s["cls"] != "net" or not r.get("name") or not re.search(r"(?:^|\.)linkedin\.", house):
+            continue
+        k = "joined" if JOINED.search(_flat(s["t"])) or box.startswith("messag") and "digest" in box else "asked" if box.startswith("invit") else ""
+        if not k:                               # a comment, an advert: nothing about a link
+            continue
+        x = got.setdefault(_key(r["name"]), {"name": pretty(r["name"]), "k": k, "at": s["at"], "s": s["id"]})
+        x.update({"at": s["at"], "s": s["id"], **({"k": k} if k == "joined" else {}), **({"post": r["post"]} if r.get("post") else {})})
+    for key, x in got.items():
+        c = names.get(key)
+        if not c:
+            l = [c for c in who if alike(c["name"], x["name"]) == 2]
+            c = l[0] if len(l) == 1 else None
+        if c and not c.get("me"):
+            x["id"] = c["id"]
+            if c.get("net", {}).get("k") != "joined":
+                c["net"] = {q: x[q] for q in ("k", "at", "s")}
+    return sorted(got.values(), key=lambda x: (x["k"] != "joined", -x["at"]))[:600]
 
 
 # ---------- what changed ----------

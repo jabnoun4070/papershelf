@@ -486,6 +486,15 @@ def run(out, place, keys: Keys, size="whole", step=lambda *a: None, stop=lambda:
 
 
 # ---------- bringing it back ----------
+def _ours(d: dict) -> dict:
+    """A copy of any earlier Papershelf is brought back: the library in it is updated like one that lay here. One of a later Papershelf may hold what this one does not know."""
+    from . import __version__
+    n = lambda v: [int(x) for x in re.findall(r"\d+", str(v))[:3]]
+    if d.get("v") != 1 or n(d.get("app"))[:2] > n(__version__)[:2]:
+        raise ValueError(f"This backup was made by Papershelf {d.get('app') or '?'}, and this is {__version__}. Update this one first, then bring it back.")
+    return d
+
+
 def look(place, password: str, out=None) -> list[dict]:
     """The copies that lie there, with what they hold."""
     keys = unlock(place, password)
@@ -522,7 +531,7 @@ def fetch(out, place, password: str, name="", folder=None, step=lambda *a: None)
     with tempfile.TemporaryDirectory() as t:
         s = Store(t, place, keys)
         name = name or next((r["name"] for r in s.lists()), "")
-        d = s.list(name)
+        d = _ours(s.list(name))
         new = out / "incoming"
         shutil.rmtree(new, ignore_errors=True)
         mine = [f for f in d["files"] if f[0].startswith("library/")]

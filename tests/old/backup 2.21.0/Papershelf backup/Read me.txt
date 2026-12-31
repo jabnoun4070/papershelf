@@ -1,0 +1,10 @@
+This folder is a backup of Papershelf. Please do not change anything in it.
+
+It is locked with your password. Without the password nobody can open it, and nobody can recover it for you.
+
+To bring everything back, on this computer or on a new one:
+1. Install Papershelf and open it.
+2. Go to "Safety and updates", then "Bring a library back".
+3. Choose this folder, and write your password.
+
+Ce dossier est une sauvegarde de Papershelf. Pour tout retrouver : installez Papershelf, ouvrez "Securite et mises a jour", choisissez ce dossier et tapez votre mot de passe.

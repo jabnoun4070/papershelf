@@ -184,3 +184,15 @@ def test_one_person_who_signs_in_many_ways_does_not_change(tmp_path):
     book = F.about(out)
     assert len(book["cards"]) == len(names) and not book["news"]
     assert not [c["name"] for c in book["cards"] if len(c.get("posts", [])) > 1 or len(c.get("phones", [])) > 1]
+
+
+def test_who_asked_on_linkedin_and_who_is_connected():
+    """The mails of LinkedIn say who asked and who is connected; a comment or an advert says nothing."""
+    from papershelf import folk
+    who = [{"id": "c1", "name": "Selma Ferch"}, {"id": "c2", "name": "Bruno Aldane"}, {"id": "c3", "name": "Nora Weil", "me": 1}]
+    src = lambda n, name, t, box="invitations@linkedin.com", at=100, **r: ({"name": name, **r}, {"id": f"m{n}", "cls": "net", "addr": box, "t": t, "at": at + n})
+    apart = [src(1, "Selma Ferch", "Me gustaría conectar", post="Moss painter"), src(2, "Selma Ferch", "Selma ha aceptado tu invitación"), src(3, "Lina Perdrel", "I'd like to connect"), src(4, "Bruno Aldane", "Bruno commented on a post", "notifications-noreply@linkedin.com"),
+             src(5, "Marco Venn", "Marco sent you a message", "messaging-digest-noreply@linkedin.com"), src(6, "Émile Vernet", "Invitation", "invite@facebookmail.com")]
+    l = folk._linked_in(apart, who, {folk._key(c["name"]): c for c in who})
+    assert [(x["name"], x["k"], x.get("id")) for x in l] == [("Marco Venn", "joined", None), ("Selma Ferch", "joined", "c1"), ("Lina Perdrel", "asked", None)]
+    assert who[0]["net"]["k"] == "joined" and "net" not in who[1] and l[1]["post"] == "Moss painter"

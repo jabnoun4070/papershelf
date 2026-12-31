@@ -1,5 +1,33 @@
 # What changed
 
+## 2.22.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.22.0-parts1.zip`.
+
+**Any file, also one that nobody foresaw**
+- Every picture and every short paper is read in the same way, whatever it is. First what is sure: numbers to call, addresses, days, amounts, hours and every “label: value”. Then the name that stands largest and to whom the number belongs. Only then what sort of thing it is.
+- It knows contacts, shops, adverts, posts, mails, bills, tickets, certificates, notices, health records, timetables, menus, recipes, forms, invitations, products with a price, exercises and signs. When it is not sure it says so: **I do not know what this is**. Name it once, in your own words, and those that look like it get the same name.
+- A picture from a phone is called by what it says instead of “WhatsApp Image”. A file that you named keeps its name. All its words are in the search.
+- A shop, a contact or a poster with a number goes into **People** or **Places and posts**. The address book of a phone (.vcf) is read too.
+- 14.02.2026 is a day and no number to call, and a number inside Arabic text is read in its right order.
+- Three odd pictures that stopped the reading no longer do.
+
+**A document in another language, with the same look**
+- **Quick tasks** has **Translate**: English, French, Arabic, Spanish, German, Italian. In a Word file, slides, a workbook, a web page or a text only the words change; styles, pictures, tables, headers and programs stay. Arabic turns the page to the right.
+- **Convert** can change the language on the way. A PDF or a photo is rebuilt as Word, so its look is close, not equal.
+- Warqa's mind translates. Every line is checked: what came back empty, and where a number differs.
+
+**Relations**
+- A long card no longer covers the choice above it or the box below it.
+- What you point at stays in the box below. Press a person or a box, and it is held, whole, with buttons to go on. A press no longer jumps away.
+- “Put somebody in the middle” is now **Show the links of**, with a sentence that says how to read the page.
+
+**LinkedIn**
+- A small **in** stands before everybody who is connected with you, or asked to be, in People, in Places and posts, in Relations and on their card. **LinkedIn connections** lists them all, also those who are not in your people.
+
+**Backups outlive updates**
+- A backup of an earlier version is brought back by every later one, and from now on each version is tested with a real old one. A backup of a later version asks for the update first, instead of being read half.
+
 ## 2.21.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.21.0-parts1.zip`.

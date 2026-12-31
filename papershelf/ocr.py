@@ -91,7 +91,7 @@ def images_to_pdf(paths: list[Path], out: Path) -> None:
             xobj.ColorSpace = pikepdf.Name.DeviceRGB
         xobj.Type, xobj.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
         xobj.Width, xobj.Height, xobj.BitsPerComponent = w, h, 8
-        page = pdf.add_blank_page(page_size=(pw, ph))
+        page = pdf.add_blank_page(page_size=(min(14_400, max(3, pw)), min(14_400, max(3, ph))))
         page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im0=pdf.make_indirect(xobj)))
         page.Contents = pdf.make_stream(f"q {pw:.3f} 0 0 {ph:.3f} 0 0 cm /Im0 Do Q".encode())
     pdf.save(out, compress_streams=True)

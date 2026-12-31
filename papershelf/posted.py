@@ -114,9 +114,11 @@ def read(out, m: dict) -> dict:
     kept = Path(out) / "papers" / m["id"] / "posted.json"
     if (old := read_json(kept, None)) and old.get("v") == READ:
         return old
-    if not eyes.ready() or not _worth(out, m):
+    from . import gist
+    had = gist.of(out, m["id"])                 # the eyes were here before
+    if not had and (not eyes.ready() or not _worth(out, m)):
         return {}
-    rows = people._seen(studio.picture(out, m["id"], 1).convert("RGB"))
+    rows = had["rows"] if had else people._seen(studio.picture(out, m["id"], 1).convert("RGB"))
     got = {"v": READ, "post": post(rows, m.get("changed") or dt.datetime.now().timestamp()), "cover": cover(rows)}
     if kept.parent.is_dir():
         write_json(kept, got)

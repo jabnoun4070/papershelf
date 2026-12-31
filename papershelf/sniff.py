@@ -53,7 +53,7 @@ def _usual(k):
             "vector": {".svg"}, "web": {".html", ".htm", ".xhtml", ".mht"}, "table": {".csv", ".tsv", ".txt", ".tab", ".dat", ".data"}, "json": {".json", ".geojson", ".jsonl", ".ndjson", ".map", ".webmanifest"},
             "notebook": {".ipynb"}, "xml": {".xml", ".rss", ".atom", ".gpx", ".kml", ".eaf", ".xsd", ".xsl", ".rdf", ".owl", ".plist", ".resx", ".config", ".csproj", ".pom"},
             "database": {".db", ".sqlite", ".sqlite3", ".db3"}, "archive": {".zip", ".rar", ".7z", ".tar", ".gz", ".tgz", ".bz2", ".xz", ".jar", ".war", ".apk", ".whl", ".gzip"}, "ebook": {".epub"}, "mail": {".eml", ".msg"},
-            "calendar": {".ics"}, "references": {".bib", ".ris"}, "latex": {".tex", ".ltx", ".sty", ".cls"}, "array": {".npy", ".npz"}, "parquet": {".parquet", ".pq"}, "media": AUDIO | VIDEO, "postscript": {".eps", ".ps"}}.get(k.family, {""}) | {""}
+            "calendar": {".ics"}, "cards": {".vcf"}, "references": {".bib", ".ris"}, "latex": {".tex", ".ltx", ".sty", ".cls"}, "array": {".npy", ".npz"}, "parquet": {".parquet", ".pq"}, "media": AUDIO | VIDEO, "postscript": {".eps", ".ps"}}.get(k.family, {""}) | {""}
 
 
 def _signature(path, ext, h):
@@ -192,6 +192,8 @@ def _text(path, ext, t, size):
                 pass
     if s.startswith("<?xml") or ext in (".xml", ".rdf", ".owl", ".kml", ".gpx", ".eaf"):
         return Kind("xml", "XML data")
+    if s.startswith("BEGIN:VCARD"):
+        return Kind("cards", "Contacts")
     if s.startswith("BEGIN:VCALENDAR"):
         return Kind("calendar", "Calendar")
     if ext in (".bib", ".ris") or re.match(r"(%[^\n]*\n|\s)*@(article|inproceedings|book|misc|phdthesis|techreport|incollection)\s*\{", s, re.I):

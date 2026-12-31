@@ -1,6 +1,7 @@
 """The backup in another place: locked, only what is new, and whole again on another computer."""
 import json
 import os
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -188,3 +189,39 @@ def test_what_is_refused(lib, tmp_path, b, why):
 def test_no_file_leaves_its_folder(tmp_path, rel):
     with pytest.raises(ValueError):
         B._safe(Path(tmp_path), rel)
+
+
+# ---------- a backup outlives the version that made it ----------
+OLD = sorted((Path(__file__).parent / "old").glob("backup *"))
+
+
+@pytest.mark.parametrize("old", OLD, ids=lambda p: p.name)
+def test_a_backup_of_an_earlier_version_comes_back(old, tmp_path):
+    """The folders in tests/old were written by those versions and are never written again. A change that cannot read them has to be made in another way."""
+    from papershelf import folk, library
+    place, out = tmp_path / "drive", tmp_path / "lib"
+    shutil.copytree(old, place)
+    out.mkdir()
+    assert B.look(place, PASS)[0]["app"] == old.name.split()[1]
+    r = B.fetch(out, place, PASS, folder=tmp_path / "mine")
+    assert r["originals"] == 2 and B.land(out)
+    assert (tmp_path / "mine" / "moss.csv").read_text().startswith("name,moss")
+    library.build(tmp_path / "mine", out, jobs=1, log=lambda *a: None)       # what this version does with a library of an older one
+    raw = (out / "data" / "library.js").read_text(encoding="utf-8")
+    papers = json.loads(raw[raw.index("=") + 1:-1])["papers"]
+    assert {p["file"] for p in papers} == {"moss.csv", "Letter about the roof.txt"}
+    notes = json.loads((out / "user.json").read_text())
+    assert [v["note"] for v in notes.values()] == ["Ask Emil about the gutter"] and set(notes) <= {p["id"] for p in papers}
+    folk.from_files(out)
+    assert any(c["name"] == "Emil Harrow" and c["phones"][0]["v"].endswith("71 222 333") for c in folk.about(out)["cards"])
+
+
+def test_a_backup_of_a_later_version_waits_for_the_update(lib, tmp_path, monkeypatch):
+    ready(lib, tmp_path / "drive")
+    keys = B.unlock(tmp_path / "drive", PASS)
+    monkeypatch.setattr("papershelf.__version__", "99.0.0")
+    B.run(lib, tmp_path / "drive", keys)
+    monkeypatch.undo()
+    (tmp_path / "other").mkdir()
+    with pytest.raises(ValueError, match="99.0.0.*Update this one first"):
+        B.fetch(tmp_path / "other", tmp_path / "drive", PASS)
