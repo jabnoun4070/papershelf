@@ -5555,5 +5555,7 @@ Lang.add({
 "One list for all long work": "Une seule liste pour tout travail long",
 "Whatever runs is shown on every page, waits for its turn, can be stopped, and goes on after a restart. A page that breaks its reader no longer takes the library with it.": "Tout ce qui tourne se voit sur chaque page, attend son tour, peut être arrêté et reprend après un redémarrage. Une page qui casse son lecteur n’emporte plus la bibliothèque.",
 "Crooked, dark and bent pages": "Pages de travers, sombres et courbées",
-"Before I read a photo I turn it upright, lay it flat, and take out shadow and grain, in Arabic too. Then I try some lines, and tell you honestly what to expect.": "Avant de lire une photo, je la redresse, je l’aplatis et j’enlève l’ombre et le grain, en arabe aussi. Puis j’essaie quelques lignes et je vous dis franchement à quoi vous attendre."
+"Before I read a photo I turn it upright, lay it flat, and take out shadow and grain, in Arabic too. Then I try some lines, and tell you honestly what to expect.": "Avant de lire une photo, je la redresse, je l’aplatis et j’enlève l’ombre et le grain, en arabe aussi. Puis j’essaie quelques lignes et je vous dis franchement à quoi vous attendre.",
+"{} entries": "{} entrées",
+"{} entry": "{} entrée"
 });

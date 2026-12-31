@@ -36,7 +36,7 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 
 ## The modules
 
-143 modules, 61,474 lines. Written by `python tools/map.py`; do not change by hand. *Used* is how many others need it, *own* how many threads or pools it starts by itself.
+143 modules, 61,499 lines. Written by `python tools/map.py`; do not change by hand. *Used* is how many others need it, *own* how many threads or pools it starts by itself.
 
 ### Start, update, safety
 
@@ -114,16 +114,16 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
-| `eyes` | Eyes for photographs: small models that find the parts of a page, the lines of text, their words and the formulas. | 359 | 27 | 1 |
+| `eyes` | Eyes for photographs: small models that find the parts of a page, the lines of text, their words and the formulas. | 360 | 27 | 1 |
 | `glance` | A look at a file without opening it: a small picture of its first page, or its first words. Nothing in the file is run or changed. | 140 | 1 |  |
 | `sight` | What the pictures show: figures inside documents, and pictures that stand alone. | 818 | 5 | 1 |
 | `sense` | What the words of a rebuilt page mean: letters that are mathematics, a figure that the text describes, and which view suits the page. | 279 | 1 |  |
 | `looks` | How a picture looks, in a few letters, so that the same picture is found again at another size or in another file. | 56 | 3 |  |
-| `remake` | A photographed page drawn again: real letters, clean lines, frames, ornaments and pictures, each in its place and each one editable. | 1703 | 6 |  |
+| `remake` | A photographed page drawn again: real letters, clean lines, frames, ornaments and pictures, each in its place and each one editable. | 1718 | 6 |  |
 | `kept` | What cannot be set in letters again stays as it looks. The reader of photographs knows no Arabic: it left words out, made Latin ones of signatures and | 754 | 3 |  |
-| `flat` | A photographed page made flat: turned the right way up, its lines straight and level, its light even. | 486 | 3 |  |
+| `flat` | A photographed page made flat: turned the right way up, its lines straight and level, its light even. | 492 | 3 |  |
 | `ruled` | The ruled lines of a printed form, also when a signature or a stamp lies over them. | 284 | 1 |  |
-| `suits` | Is this photo worth a rebuild? A look of a second, before a minute of work: how large the letters are, how sharp, how much of the ink is print, and wh | 112 | 1 |  |
+| `suits` | Is this photo worth a rebuild? A look of a second, before a minute of work: how large the letters are, how sharp, how much of the ink is print, and wh | 115 | 1 |  |
 | `fromphoto` | An Arabic page that was rebuilt from a photo, as a Word file: its words as words, its tables as tables, and in their cells the signatures and stamps a | 238 | 1 |  |
 | `studio` | The desk for photographs: pages rebuilt from a photo, exercise sheets made of photos, and their PDF. | 483 | 11 |  |
 | `cutout` | The background of a picture taken away: the grey of the paper around a logo, a stamp or a drawing, and pencil on a printed figure. | 117 | 5 |  |
