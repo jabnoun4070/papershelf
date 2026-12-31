@@ -595,7 +595,7 @@ async function reload() {
 }
 async function poll() {
   try {
-    const s = await (await fetch("api/state")).json(), v = state?.version; state = s; window.Door?.news(s.phone); window.Home?.news(s);
+    const s = await (await fetch("api/state")).json(), v = state?.version; state = s; window.Works?.news(s); window.Door?.news(s.phone); window.Home?.news(s);
     if (v != null && s.version !== v) await reload();
   } catch { state = {busy: false, error: "The library server has stopped. Start it again to add or save."}; }
   progress(); setTimeout(poll, state.busy ? 1200 : document.hidden ? 15000 : 3500);

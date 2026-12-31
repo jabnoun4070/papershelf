@@ -13,32 +13,64 @@ from . import vault
 from .library import digest, find_files, read_json, write_json
 from .spells import Room, safe
 from .store import Store
+from .works import Stopped
+
+
+# What a long work is called on the page, by the function that does it. Those that stand in FIRM are not ended in the middle.
+CALLED = {"study": "Checking references", "read_all": "Reading what others wrote about it", "take": "Fetching a paper", "look_all": "Looking for people", "guess_all": "Looking for the names of logos", "rebuild": "Rebuilding a page", "gather": "Rebuilding pages", "fetch": "Downloading", "tidy": "Making a tidy copy", "backup": "Copying the library", "check": "Checking the library", "fill": "Writing the answers", "versions": "Making versions",
+          "_twins": "Looking for doubles", "_mail_files": "Fetching attachments", "_handed": "Fetching what was handed in", "bring": "Downloading", "install": "Installing", "_brought": "Fetching from the internet", "take_mind": "Downloading"}
+FIRM = {"install", "take_mind"}
+FREE = {"study", "read_all"}                     # these only ask the internet: when an answer does not come, nobody waits for it
 
 
 class Work:
-    """One long task at a time, with its progress."""
+    """One long task at a time, with its progress. It can be asked to end, and says what it was when the program closes under it."""
 
-    def __init__(self):
-        self.state, self.one = {"busy": False}, threading.Lock()
+    def __init__(self, called="Working"):
+        self.state, self.one, self.called, self.run, self.name = {"busy": False}, threading.Lock(), called, None, ""
 
-    def start(self, fn, *a):
+    def start(self, fn, *a, about=""):
         with self.one:
             if self.state.get("busy"):
-                raise ValueError("Another task is still running. Wait until it is done.")
-            self.state = {"busy": True, "done": 0, "total": 0, "say": ""}
-        threading.Thread(target=self._run, args=(fn, a), daemon=True).start()
+                raise ValueError(f"Something is still running: {self.state.get('what') or 'another task'}. Wait until it is done, or stop it.")
+            n, run = getattr(fn, "__name__", ""), {"halt": False}
+            self.name, self.run = n, run
+            self.state = {"busy": True, "done": 0, "total": 0, "say": "", "what": CALLED.get(n, self.called), "about": about, "firm": n in FIRM}
+        threading.Thread(target=self._run, args=(fn, a, run), daemon=True).start()
 
-    def _run(self, fn, a):
+    def stop(self) -> bool:
+        """The work ends at its next step."""
+        if not self.state.get("busy") or self.state.get("firm"):
+            return False
+        run = self.run
+        run["halt"], self.state["ending"] = True, True
+        if self.name in FREE:
+            t = threading.Timer(1.5, lambda: self._end(run, {"busy": False, "say": "Stopped. What was done before is kept.", "ok": False, "stopped": True}))
+            t.daemon = True
+            t.start()
+        return True
+
+    def _end(self, run, state):
+        """The end of one run. One that was given up before has nothing more to say."""
+        with self.one:
+            if self.run is run:
+                self.run, self.state = None, state
+
+    def _run(self, fn, a, run):
+        def step(done, total, say=None):
+            if run["halt"]:
+                raise Stopped
+            if self.run is run:
+                self.state.update(done=done, total=total, **({"say": say} if say else {}))
         try:
-            say = fn(*a, self._step)
-            self.state = {"busy": False, "say": say, "ok": True}
+            say = fn(*a, step)
+            self._end(run, {"busy": False, "say": say, "ok": True})
+        except Stopped as e:
+            self._end(run, {"busy": False, "say": str(e) or "Stopped. What was done before is kept.", "ok": False, "stopped": True})
         except ValueError as e:
-            self.state = {"busy": False, "say": str(e), "ok": False}
+            self._end(run, {"busy": False, "say": str(e), "ok": False})
         except Exception as e:
-            self.state = {"busy": False, "say": f"It stopped ({type(e).__name__}: {e}). Your own files are unchanged.", "ok": False}
-
-    def _step(self, done, total, say=None):
-        self.state.update(done=done, total=total, **({"say": say} if say else {}))
+            self._end(run, {"busy": False, "say": f"It stopped ({type(e).__name__}: {e}). Your own files are unchanged.", "ok": False})
 
 
 def _target(room: Room, path: str) -> Path:

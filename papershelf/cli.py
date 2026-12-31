@@ -179,12 +179,34 @@ def _app(a):
         elif not a.hidden:
             d.search() if a.search else d.open()
         d.run()
-        srv.shutdown()
+        from . import works
         from .power import READERS
+        from .server import WORK
+        works.pause(srv, WORK, getattr(srv, "watcher", None))
+        srv.shutdown()
+        srv.server_close()
         READERS.close()
+        srv.tray.close()
+        _leave()
     except (Exception, SystemExit) as e:
         traceback.print_exc()
         desk.tell(f"Papershelf could not start: {e}\n\nDetails are in {out / 'papershelf.log'}")
+
+
+def _leave():
+    """The program ends now. Python would wait for every question that still waits in a row, for minutes, while the files of the program are held."""
+    import atexit
+    import os
+    import threading
+    t = threading.Thread(target=atexit._run_exitfuncs, daemon=True)      # the programs that were started beside are closed
+    t.start()
+    t.join(10)
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except (AttributeError, OSError, ValueError):
+            pass
+    os._exit(0)
 
 
 def _point(url, out, files) -> list[str]:

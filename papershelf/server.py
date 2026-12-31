@@ -20,7 +20,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice
+from . import __version__, agenda, aide, backup, bundles, business, calm, careful, choose, cutout, disk, eyes, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -231,8 +231,10 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(read_json(self.out / "twins.json", {"at": 0, "rows": []}))
         if path == "/api/journal":
             return self._json({"list": self.server.hands.journal()})
+        if path == "/api/works":
+            return self._json({"rows": works.running(self.server, WORK, self.watcher), "left": self.server.left})
         if path == "/api/state":
-            return self._json({"app": __version__, **self.watcher.state, "phone": self.server.phones.news, "bell": self.server.bell.fresh[-1:]} if self.watcher else {"version": 0, "busy": False})
+            return self._json({"app": __version__, "works": works.running(self.server, WORK, self.watcher), "left": self.server.left, **self.watcher.state, "phone": self.server.phones.news, "bell": self.server.bell.fresh[-1:]} if self.watcher else {"version": 0, "busy": False, "works": works.running(self.server, WORK, None), "left": self.server.left})
         if path == "/api/search":
             q = urllib.parse.parse_qs(query).get("q", [""])[0][:300]
             with Index(self.out) as ix:
@@ -1546,7 +1548,7 @@ class Handler(SimpleHTTPRequestHandler):
             c = read_json(f, {})
             if c.get("about"):
                 done.append({**c["about"], "on": c["on"], "count": c["count"], "sus": c.get("sus") or {}})
-        return {**s, "follow": [{k: v for k, v in f.items() if k != "seen"} for f in s["follow"]], "checked": done, "key": locker.about(self.out).get("openalex"), "work": self.server.study.state, "pasted": "0" * 12, "auto": careful.state(self.out)["auto"]}
+        return {**s, "follow": [{k: v for k, v in f.items() if k != "seen"} for f in s["follow"]], "checked": done, "begun": [{**b["about"], "n": b["n"], "of": b["of"], "going": b["going"]} for b in scholar.begun(self.out)], "key": locker.about(self.out).get("openalex"), "work": self.server.study.state, "pasted": "0" * 12, "auto": careful.state(self.out)["auto"]}
 
     def _research(self, d):
         """Papers of the world outside. Only words, numbers and titles are sent, and only when the reader asks."""
@@ -1564,7 +1566,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(scholar.around(out, d.get("doi") or "", d.get("arxiv") or "", d.get("title") or "", d.get("what") or "citing"))
             if do == "check":                   # the references of a book, or a list that was pasted
                 pid = str(d.get("book") or "")
-                if pid:
+                if d.get("go"):                 # one that was stopped, from where it was
+                    b = next((b for b in scholar.begun(out) if b["about"]["id"] == d["go"]), None)
+                    if not b:
+                        raise ValueError("The request could not be read.")
+                    rows, about = b["rows"], b["about"]
+                elif pid:
                     m = spells.Room(out).get(pid)
                     from . import cite
                     p = original(out, pid)
@@ -1574,7 +1581,7 @@ class Handler(SimpleHTTPRequestHandler):
                     rows, about = scholar.read_list(d.get("text")), {"id": "0" * 12, "title": "", "book": ""}
                 if not rows:
                     raise ValueError("No references were found in it.")
-                study.start(careful.study, out, rows, scholar.place(out, about["id"]), about)
+                study.start(careful.study, out, rows, scholar.place(out, about["id"]), about, about=about["title"])
             elif do == "careful":
                 careful.auto(out, d.get("on") is True)
             elif do == "bib":
@@ -1869,8 +1876,12 @@ class Handler(SimpleHTTPRequestHandler):
             elif do == "apply":
                 if not self.server.desk:
                     raise ValueError("Start Papershelf from its icon, then update it.")
-                if WORK.state.get("busy") or self.watcher and self.watcher.state["busy"]:
-                    raise ValueError("The library is still working. Wait until it is done, then update.")
+                now = works.running(self.server, WORK, self.watcher)
+                if now and d.get("now") is not True:      # the reader chooses: wait for them, or go on with them afterwards
+                    return self._json({"running": now})
+                if any(not r["stop"] and r["id"] != "watch" for r in now):
+                    raise ValueError(f"This cannot be stopped in the middle: {next(r['what'] for r in now if not r['stop'] and r['id'] != 'watch')}. Wait until it is done, then update.")
+                works.pause(self.server, WORK, self.watcher)
                 return self._json({"version": up.apply(self.server.server_address[1], self.server.desk.quit)})
             else:
                 raise ValueError("The request could not be read.")
@@ -1982,7 +1993,7 @@ class Handler(SimpleHTTPRequestHandler):
         if self.path == "/api/update" and (self.headers.get("Content-Type") or "") == "application/x-papershelf":
             return self._update()
         # A JSON content type cannot be sent by a form on another website.
-        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/gist", "/api/business", "/api/voice") or "application/json" not in (self.headers.get("Content-Type") or ""):
+        if self.path not in ("/api/user", "/api/latex", "/api/topics", "/api/bind", "/api/show", "/api/piece", "/api/equations", "/api/files", "/api/shelves", "/api/form", "/api/studio", "/api/spirit", "/api/spell", "/api/keep", "/api/phone", "/api/care", "/api/backup", "/api/power", "/api/sight", "/api/quick", "/api/look", "/api/aide", "/api/reminders", "/api/calendar", "/api/templates", "/api/share", "/api/research", "/api/mail", "/api/pen", "/api/code", "/api/hub", "/api/ready", "/api/together", "/api/logos", "/api/people", "/api/gist", "/api/business", "/api/voice", "/api/works") or "application/json" not in (self.headers.get("Content-Type") or ""):
             self._hear()
             return self._send(404, b"{}")
         size = int(n) if (n := self.headers.get("Content-Length") or "0").isdigit() else 0
@@ -2004,6 +2015,15 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._phone(d)
             if self.path == "/api/care":
                 return self._care(d)
+            if self.path == "/api/works":
+                try:
+                    if d.get("do") == "stop":
+                        works.stop(self.server, WORK, self.watcher, str(d.get("id")))
+                    elif d.get("do") == "seen":
+                        self.server.left = []
+                except ValueError as e:
+                    return self._json({"error": str(e)}, 400)
+                return self._json({"rows": works.running(self.server, WORK, self.watcher), "left": self.server.left})
             if self.path == "/api/backup":
                 return self._backup(d)
             if self.path == "/api/quick":
@@ -2166,6 +2186,17 @@ def _brought(watcher, fn, *a):
     return say
 
 
+def _go_on(out, srv):
+    """A check of references that was cut short by an update or by the end of the day."""
+    for b in scholar.begun(out):
+        if b["going"]:
+            try:
+                srv.study.start(careful.study, out, b["rows"], scholar.place(out, b["about"]["id"]), b["about"], about=b["about"].get("title") or "")
+            except ValueError:
+                pass
+            return
+
+
 def _looks(out, srv, watcher):
     """What the worker for the pictures asks and tells: the books, whether the library is at work, and what is new."""
     kept = [0, []]
@@ -2239,8 +2270,13 @@ def make_server(out: Path, port=8765, host="127.0.0.1", user_file=None, watcher=
     srv.lab = lab.Lab(out)
     srv.getter = ready.Getter(out, srv.spirit)
     srv.looker = sight.Looker(out, srv.spirit, *_looks(out, srv, watcher))
-    srv.till = keeper.Work()                    # the order books of the reader's shop
+    srv.till = keeper.Work("Reading the order books")                    # the order books of the reader's shop
     srv.study = keeper.Work()                   # papers from outside: beside the work on the reader's own files
-    srv.saver = backup.Keeper(out, keeper.Work(), lambda: bool(WORK.state.get("busy") or watcher and watcher.state.get("busy")))
+    srv.saver = backup.Keeper(out, keeper.Work("Copying to the backup"), lambda: bool(WORK.state.get("busy") or watcher and watcher.state.get("busy")))
+    srv.watcher, srv.left = watcher, works.left(out)                  # what the last closing cut short
+    if any(b["going"] for b in scholar.begun(out)):
+        t = threading.Timer(8, _go_on, (out, srv))      # the start comes first
+        t.daemon = True
+        t.start()
     srv.bell = remind.Bell(out, lambda r: (srv.desk.notify if srv.desk else remind.shout)(remind.said(r, remind.tongue(out))))
     return srv
