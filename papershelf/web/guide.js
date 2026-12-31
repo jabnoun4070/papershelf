@@ -10,6 +10,8 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.24, "convert", "A PDF as Word that looks like the original", "Fonts, tables, columns, logos, stamps, headers and footers stay in their place, and formulas become real equations. Quick tasks, Convert, Word.", "quick"],
+  [2.24, "pen", "I propose what you wrote before", "When you correct a person or add an order, posts, institutes, products and couriers that I know come up while you type.", "people"],
   [2.23, "money", "Your shop", "Orders, client cards, products and numbers from the Excel files that you keep. Type a phone number, and I say who it is and whether their orders come back.", "business"],
   [2.23, "shield", "A backup that notices another account", "Every form has a way out. When another account is signed in, or the folder was moved, I send nothing and ask you first.", "care"],
   [2.23, "chat", "I speak with my notice, and softly", "The sound comes together with the words, I say your name first, and I read in one language.", "spirit"],

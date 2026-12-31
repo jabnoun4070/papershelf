@@ -5276,5 +5276,21 @@ Lang.add({
 "Choose the folder of your shop, with the order files": "Choisissez le dossier de votre boutique, avec les fichiers de commandes",
 "I am looking for order files near your library …": "Je cherche des fichiers de commandes près de votre bibliothèque …",
 "I found order files here:": "J'ai trouvé des fichiers de commandes ici :",
-"This folder lies in your library: keep its files off the shelves and out of the search": "Ce dossier est dans votre bibliothèque : garder ses fichiers hors des étagères et de la recherche"
+"This folder lies in your library: keep its files off the shelves and out of the search": "Ce dossier est dans votre bibliothèque : garder ses fichiers hors des étagères et de la recherche",
+"Looks like the original": "Comme l'original",
+"Clean text, to go on writing": "Texte simple, pour continuer à écrire",
+"Headings, paragraphs, tables and references in one plain style.": "Titres, paragraphes, tableaux et références dans un style simple.",
+"In a Word file, slides, a workbook, a web page or a text, only the words change: styles, pictures, tables and margins stay. A PDF becomes a Word file with the look of its pages. A photo is rebuilt from its words.": "Dans un fichier Word, des diapositives, un classeur, une page web ou un texte, seuls les mots changent : styles, images, tableaux et marges restent. Un PDF devient un fichier Word qui garde l'aspect de ses pages. Une photo est reconstruite à partir de ses mots.",
+"Some words do not say in the PDF which letters they are. They look right, and stay small pictures.": "Certains mots ne disent pas dans le PDF quelles lettres ils contiennent. Ils ont le bon aspect, et restent de petites images.",
+"1 page is a photo and stays a picture. Choose “Clean text” to get its words.": "1 page est une photo et reste une image. Choisissez « Texte simple » pour avoir ses mots.",
+"{} pages are photos and stay pictures. Choose “Clean text” to get their words.": "{} pages sont des photos et restent des images. Choisissez « Texte simple » pour avoir leurs mots.",
+"1 formula stays a picture, because it was not read without a doubt.": "1 formule reste une image, car sa lecture n'était pas sûre.",
+"{} formulas stay pictures, because they were not read without a doubt.": "{} formules restent des images, car leur lecture n'était pas sûre.",
+"The PDF was rebuilt as Word first, with the look of its pages. A longer language moves the lines a little.": "Le PDF a d'abord été refait en Word, avec l'aspect de ses pages. Une langue plus longue décale un peu les lignes.",
+"I propose what you wrote before": "Je propose ce que vous avez déjà écrit",
+"When you correct a person or add an order, posts, institutes, products and couriers that I know come up while you type.": "Quand vous corrigez une personne ou ajoutez une commande, les postes, instituts, produits et livreurs que je connais apparaissent pendant la saisie.",
+"A PDF as Word that looks like the original": "Un PDF en Word, comme l'original",
+"Fonts, tables, columns, logos, stamps, headers and footers stay in their place, and formulas become real equations. Quick tasks, Convert, Word.": "Polices, tableaux, colonnes, logos, cachets, en-têtes et pieds de page restent à leur place, et les formules deviennent de vraies équations. Tâches rapides, Convertir, Word.",
+"As Word": "En Word",
+"Every page keeps its fonts, tables, colours, logos, stamps, headers and footers, and its text can be edited. This is for a PDF or a photo; a photographed page takes about a minute.": "Chaque page garde ses polices, tableaux, couleurs, logos, cachets, en-têtes et pieds de page, et son texte reste modifiable. Cela vaut pour un PDF ou une photo ; une page photographiée prend environ une minute."
 });

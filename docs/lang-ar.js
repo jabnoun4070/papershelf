@@ -5276,5 +5276,21 @@ Lang.add({
 "Choose the folder of your shop, with the order files": "اختر مجلد متجرك وفيه ملفات الطلبات",
 "I am looking for order files near your library …": "أبحث عن ملفات طلبات قرب مكتبتك…",
 "I found order files here:": "وجدت ملفات طلبات هنا:",
-"This folder lies in your library: keep its files off the shelves and out of the search": "هذا المجلد داخل مكتبتك: أبقِ ملفاته خارج الرفوف والبحث"
+"This folder lies in your library: keep its files off the shelves and out of the search": "هذا المجلد داخل مكتبتك: أبقِ ملفاته خارج الرفوف والبحث",
+"Looks like the original": "مثل الأصل",
+"Clean text, to go on writing": "نص بسيط لمتابعة الكتابة",
+"Headings, paragraphs, tables and references in one plain style.": "عناوين وفقرات وجداول ومراجع بنمط بسيط واحد.",
+"In a Word file, slides, a workbook, a web page or a text, only the words change: styles, pictures, tables and margins stay. A PDF becomes a Word file with the look of its pages. A photo is rebuilt from its words.": "في ملف Word أو الشرائح أو المصنف أو صفحة الويب أو النص تتغير الكلمات فقط: تبقى الأنماط والصور والجداول والهوامش. يصبح PDF ملف Word بشكل صفحاته. وتُبنى الصورة من جديد من كلماتها.",
+"Some words do not say in the PDF which letters they are. They look right, and stay small pictures.": "بعض الكلمات لا يذكر ملف PDF حروفها. شكلها صحيح وتبقى صورًا صغيرة.",
+"1 page is a photo and stays a picture. Choose “Clean text” to get its words.": "صفحة واحدة صورة وتبقى صورة. اختر «نص بسيط» للحصول على كلماتها.",
+"{} pages are photos and stay pictures. Choose “Clean text” to get their words.": "{} صفحات صور وتبقى صورًا. اختر «نص بسيط» للحصول على كلماتها.",
+"1 formula stays a picture, because it was not read without a doubt.": "تبقى معادلة واحدة صورة لأن قراءتها غير مؤكدة.",
+"{} formulas stay pictures, because they were not read without a doubt.": "تبقى {} معادلات صورًا لأن قراءتها غير مؤكدة.",
+"The PDF was rebuilt as Word first, with the look of its pages. A longer language moves the lines a little.": "أُعيد بناء PDF أولًا كملف Word بشكل صفحاته. اللغة الأطول تزيح الأسطر قليلًا.",
+"I propose what you wrote before": "أقترح ما كتبته من قبل",
+"When you correct a person or add an order, posts, institutes, products and couriers that I know come up while you type.": "عندما تصحح شخصًا أو تضيف طلبًا تظهر المناصب والمؤسسات والمنتجات وشركات التوصيل التي أعرفها أثناء الكتابة.",
+"A PDF as Word that looks like the original": "ملف PDF كملف Word مثل الأصل",
+"Fonts, tables, columns, logos, stamps, headers and footers stay in their place, and formulas become real equations. Quick tasks, Convert, Word.": "تبقى الخطوط والجداول والأعمدة والشعارات والأختام والرؤوس والتذييلات في مكانها، وتصبح المعادلات معادلات حقيقية. المهام السريعة، تحويل، Word.",
+"As Word": "كملف Word",
+"Every page keeps its fonts, tables, colours, logos, stamps, headers and footers, and its text can be edited. This is for a PDF or a photo; a photographed page takes about a minute.": "تحتفظ كل صفحة بخطوطها وجداولها وألوانها وشعاراتها وأختامها ورأسها وتذييلها، ويمكن تعديل نصها. هذا لملف PDF أو صورة، والصفحة المصوّرة تأخذ نحو دقيقة."
 });

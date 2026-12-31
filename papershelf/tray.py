@@ -54,6 +54,8 @@ def checked(steps) -> list[dict]:
             k["to"] = some(s.get("to"), FORMATS)
             if s["do"] == "convert" and not k["to"]:
                 raise ValueError("Choose at least one format.")
+        if s["do"] == "convert" and s.get("look") == "clean":
+            k["look"] = "clean"                  # the text alone, and not the look of the page
         if s["do"] in ("convert", "translate"):
             from .tongues import LANG
             k["lang"] = s.get("lang") if s.get("lang") in LANG else ""
@@ -545,12 +547,13 @@ def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write,
             end = write.ending(d, to)
             p = _free(folder, base + (f" ({title})" if end == ".zip" else "") + end)
             try:
-                notes = fn(d, p, source=src)
+                same = _twin(src, d, out, x, place, files.parent / "tmp", p, tell) if to == "docx" and s.get("look") != "clean" and identify(src).family in ("pdf", "picture") else None
+                notes = fn(d, p, source=src) if same is None else []
             except ValueError as e:
                 p.unlink(missing_ok=True)
                 item["say"].append({"do": do, "bad": f"{title}: {e}"})
                 continue
-            r = receipt.check(d, p, to)
+            r = same or receipt.check(d, p, to)
             r.update(title=title, file=len(item["files"]), notes=[*notes, *r["notes"]])
             item["receipts"].append(r)
             _add(item, files, p)
@@ -656,13 +659,37 @@ def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write,
         _add(item, files, p)
 
 
+def _twin(src, d, out, x, place, tmp, p: Path, tell, plain=False) -> dict | None:
+    """A PDF or a photo as a Word file that looks like it. None when that fails: then the text alone is written."""
+    from . import twin
+    try:
+        r = twin.docx(_as_pdf((d, src), out, x, place, tmp), p, lambda k, n: tell(f"Page {k + 1} of {n}"), plain=plain)
+    except Exception as e:
+        print(f"The look could not be kept: {type(e).__name__}", flush=True)
+        p.unlink(missing_ok=True)
+        return None
+    says = []
+    if r["unread"]:
+        says.append("Some words do not say in the PDF which letters they are. They look right, and stay small pictures.")
+    if r["scans"]:
+        n = len(r["scans"])
+        says.append("1 page is a photo and stays a picture. Choose “Clean text” to get its words." if n == 1 else f"{n} pages are photos and stay pictures. Choose “Clean text” to get their words.")
+    if left := r["formulas"][0] - r["formulas"][1]:
+        says.append(f"{left} formulas stay pictures, because they were not read without a doubt." if left > 1 else "1 formula stays a picture, because it was not read without a doubt.")
+    return {"to": "docx", "notes": says, "words": r["words"], "missing": r["missing"], "pages": r["pages"]}
+
+
 def _translate(s, d, src, base, folder, files, item, out, x, tell):
     """In place when the file can hold it, so that nothing of its look is lost. A PDF or a photo is rebuilt from what was read in it."""
     import copy
 
     from . import office, tongues, write
     from .tasks import _free
-    low, name = src.suffix.lower(), tongues.LANG[s["lang"]]
+    low, name, rebuilt = src.suffix.lower(), tongues.LANG[s["lang"]], False
+    if low == ".pdf" and s.get("look") != "clean" and {"same", "docx"} & set(s["to"]):      # as Word first, with the look of its pages
+        t = folder / ".twin.docx"
+        if _twin(src, d, out, x, None, files.parent / "tmp", t, tell, plain=True) is not None:
+            src, low, rebuilt = t, ".docx", True
     say = tongues.voice(out, s["lang"], tell, f"The document is called “{d.title[:120]}”." if d.title else "", books="book" in x)
     own, other, seen = low in tongues.SAME, None, []
     fits = lambda to: own and (to == "same" or tongues_end(to) == low)
@@ -686,9 +713,12 @@ def _translate(s, d, src, base, folder, files, item, out, x, tell):
             write.FORMATS[to][2](other, p)
         _add(item, files, p)
     kept.unlink(missing_ok=True)
+    (folder / ".twin.docx").unlink(missing_ok=True)
     if seen:
         r = tongues.told(max(seen, key=lambda r: r["words"]))
-        if not own:
+        if rebuilt:
+            r["say"].insert(1, "The PDF was rebuilt as Word first, with the look of its pages. A longer language moves the lines a little.")
+        elif not own:
             r["say"].insert(1, "This file has no places to write into, so its text was rebuilt: the order and the parts are the same, the look is close.")
         item["say"] += [{"do": "translate", "say": t} for t in r.pop("say")]
         item["say"][-1].update(r)

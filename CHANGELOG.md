@@ -1,5 +1,29 @@
 # What changed
 
+## 2.24.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.24.0-parts1.zip`.
+
+**A PDF as a Word file that looks like the original**
+- **Quick tasks**, **Convert**, **Word** now has two ways: **Looks like the original** and **Clean text**. The first is chosen for you.
+- Every page keeps its size, margins, fonts, sizes, colours, bold, underlining and links. Lines that belong together are one paragraph, and Word breaks them where the page broke them.
+- Tables are real tables, with their borders, colours, joined cells and row heights. Two columns, a letterhead with a logo in the middle, lists, program code and first letters as tall as two lines keep their place.
+- Logos, stamps, signatures, charts and diagrams stay where they were. What stands on every page goes into the header or footer of the file, and its page number counts by itself.
+- Formulas with fractions, roots, limits, arrows or large brackets become real equations of Word when the eyes for pictures read them without a doubt. The others stay small pictures that look the same.
+- Notes, stamps and filled-in forms that lie above the page are taken along.
+- A photographed page is rebuilt when the eyes for pictures are there. One that cannot be rebuilt stands in the file as a photo, and it is said so.
+- At the end, every word of the PDF is counted against the finished file.
+- A PDF that is translated goes the same way, so its look stays too.
+
+**Forms that propose what is known**
+- **Correct this person** and **Add a person** propose posts, services, institutes, addresses and numbers from your people while you type, those of the same institute first. An institute that stands in the e-mail address comes first.
+- The short name of an institute, however it is written, and its full name become one, and a post gets the spelling that the others have. A person or a number that is here already is said before you write it twice.
+- A new order in **Business** proposes products and couriers, and works out the price.
+
+**Business**
+- The page finds folders with order files near your library, so you need not look for them. The window for choosing a folder opens there, and in front.
+- You can move the folder of your shop into your library folder. It is found there again, and its files stay off the shelves and out of the search.
+
 ## 2.23.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.23.0-parts1.zip`.
