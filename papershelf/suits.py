@@ -6,6 +6,50 @@ from PIL import Image
 
 
 def look(im: Image.Image) -> dict:
+    """The look, and then a trial: some lines of the page are read at once. What counts is whether they could be read, and not what a photo should be like."""
+    from . import eyes, flat
+    p = flat.calm(flat.fair(im.convert("RGB")))
+    r = _look(p)
+    if not eyes.ready():
+        return r
+    if flat.night(p) and flat.light_letters(p, eyes.find(p, 1280)):
+        p, r["dark"] = flat.day(p), True
+        r = {**_look(p), "dark": True}
+    p, q = flat.upright(p)
+    even = flat.rolled(p)
+    if even is not p:
+        p, q = even, eyes.find(even, 1600)
+    if not q:
+        return {**r, "level": "poor", "say": ["I see no letters on this picture."], "lines": 0, "read": 0.0}
+    long = sorted(q, key=lambda x: -np.linalg.norm(x[1] - x[0]))
+    some = long[:: max(1, len(long) // 10)][:10]
+    best = flat.best([eyes.take(p, x) for x in some])
+    n = [max(1, len(t)) for t, _ in best]
+    read = float(np.average([s for _, s in best], weights=n))
+    why = [s for s in r["say"] if s.startswith(("The letters", "The photo"))]      # what a photo lacks is only told when it did harm
+    more = [s for s in r["say"] if s.startswith(("There are", "Most of", "Nearly"))]
+    few = len(q) < 3 or sum(len(t) for t, s in best if s > .7) < 25
+    k = max(1.0, 2200 / max(p.size))            # the parts are looked for in the size in which the page is rebuilt
+    parts = eyes.parts(p.resize((round(p.width * k), round(p.height * k)), Image.LANCZOS) if k > 1 else p)
+    lies = lambda some: sum(any(b["box"][0] / k < x[:, 0].mean() < b["box"][2] / k and b["box"][1] / k < x[:, 1].mean() < b["box"][3] / k for b in some) for x in q) / len(q)
+    inside = lies([b for b in parts if b["kind"] in ("image", "chart") and b["sure"] > (.4 if b["kind"] == "image" else .5)])
+    written = lies([b for b in parts if b["kind"] not in ("image", "chart", "header_image", "footer_image", "seal") and b["sure"] > .3])
+    if inside > .85 or written < .15 and len(q) > 4:           # words that stand nowhere in a text are labels of a drawing
+        level, say = "poor", ["The words on it belong to a picture or a chart, and a picture stays as it is. Use it as it is, or draw it again in FlowCraft."]
+    elif read < .62 or few and read < .8 or sum(len(t) for t, s in best if s > .7) < 12:
+        level, say = "poor", why or ["There are only a few printed words on it. The rest stays a picture."] if few and read > .8 else why or ["I tried some lines, and could hardly read them. A rebuild is for pages with printed text."]
+    elif read < .86 or r.get("sharp", 1) < .1:
+        level, say = "fair", [*(why or ["I tried some lines, and not every word was clear. Compare the page with the photo afterwards."]), *more]
+    elif few or more:
+        level, say = "fair", more or ["There are only a few printed words on it. The rest stays a picture."]
+    else:
+        level, say = "good", ["I tried some lines, and could read them well."]
+    if r.get("dark") and level != "poor":
+        say.append("It has light letters on a dark ground. It is written again in dark letters on white.")
+    return {**r, "level": level, "say": say, "lines": len(q), "read": round(read, 2)}
+
+
+def _look(im: Image.Image) -> dict:
     """{level: "good", "fair" or "poor", say: [sentences], high: the height of a letter in dots}."""
     import cv2
     k = min(1.0, 2600 / max(im.size))

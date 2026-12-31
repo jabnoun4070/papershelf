@@ -245,7 +245,10 @@ def _point(url, out, files) -> list[str]:
 def _convert(a):
     from . import parts, receipt, write
     from .spells import safe
-    d = parts.read(a.file)
+    try:
+        d = parts.read(a.file)
+    except (ValueError, OSError) as e:
+        sys.exit(f"{a.file.name}: {e}")
     folder = a.out or a.file.resolve().parent
     folder.mkdir(parents=True, exist_ok=True)
     for to in a.to.split(","):

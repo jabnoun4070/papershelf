@@ -36,48 +36,51 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 
 ## The modules
 
-140 modules, 60,296 lines. Written by `python tools/map.py`; do not change by hand. *Used* is how many others need it, *own* how many threads or pools it starts by itself.
+143 modules, 61,474 lines. Written by `python tools/map.py`; do not change by hand. *Used* is how many others need it, *own* how many threads or pools it starts by itself.
 
 ### Start, update, safety
 
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
-| `cli` | Command line: app, quit, start, build, serve, latex, readable, export. | 456 | 1 | 2 |
-| `desk` | Papershelf as a program of its own on Windows: a window without tabs, an icon beside the clock, one key from anywhere, a shortcut on the desktop. | 315 | 8 |  |
-| `swap` | Puts a new version in the place of the old one, and the old one back when the new one does not start. | 111 | 0 |  |
-| `update` | New versions without a new installer. | 266 | 1 | 1 |
+| `cli` | Command line: app, quit, start, build, serve, latex, readable, export. | 494 | 1 | 2 |
+| `desk` | Papershelf as a program of its own on Windows: a window without tabs, an icon beside the clock, one key from anywhere, a shortcut on the desktop. | 315 | 9 |  |
+| `door` | The door of the program: who stands in it, and how to take it back from a program of ours that hangs. | 222 | 2 |  |
+| `swap` | Puts a new version in the place of the old one, and the old one back when the new one does not start. | 199 | 0 |  |
+| `faults` | The memory of the program: when it started and ended, and what went wrong, with day and version. It outlives a start, an update and a crash. | 172 | 9 |  |
+| `update` | New versions without a new installer. | 267 | 2 | 1 |
 | `vault` | What the reader wrote himself: notes, tags, corrections, exercise sheets, shelves. It cannot be made again from the files, so it is never taken lightl | 293 | 39 | 1 |
 | `store` | One SQLite file with everything the library knows: records, words and links. | 180 | 8 |  |
 | `gate` | Who may ask the library something, and what may be asked. | 138 | 3 |  |
 | `locker` | Keys that open the reader's accounts elsewhere. On Windows they are closed with the protection of the Windows account itself (DPAPI), so a copied file | 69 | 8 |  |
 | `backup` | The whole library in another place: a folder that Google Drive or OneDrive carries away, a USB disk, a second drive. | 893 | 4 | 1 |
-| `disk` | Every file name of the computer, found while you type. | 539 | 6 | 2 |
-| `power` | How hard Papershelf may work on this computer. | 329 | 12 | 1 |
+| `disk` | Every file name of the computer, found while you type. | 543 | 6 | 2 |
+| `power` | How hard Papershelf may work on this computer. | 329 | 13 | 1 |
 | `pulse` | A file that is read has to show signs of life. When none comes for a long time, the reading process ends itself, and the file is listed with the reaso | 46 | 3 |  |
 | `stage` | Things to show to other people: a small museum, a project page and a README. Each is one file that works alone. | 145 | 1 |  |
 | `__main__` |  | 4 | 0 |  |
-| `report` | What to send when something goes wrong: how the app is, and never what the reader has. | 127 | 1 |  |
+| `report` | What to send when something goes wrong: how the app is, and never what the reader has. | 130 | 1 |  |
 | `ready` | Whether everything is ready: the parts that are fetched once, the keys that may stop working, and what an update left behind. | 320 | 2 | 1 |
-| `works` | Everything that is at work now, in one place: what it is, how far it is, and how to stop it. | 88 | 4 |  |
-| `keeper` | The keeper of the library: a tidy copy, a verified backup, and a check for damaged files. | 209 | 1 | 1 |
+| `works` | Everything that is at work now, in one place: what it is, how far it is, and how to stop it. | 198 | 5 | 1 |
+| `keeper` | The keeper of the library: a tidy copy, a verified backup, and a check for damaged files. | 277 | 1 | 1 |
+| `apart` | Heavy work in a process of its own. | 134 | 2 |  |
 
 ### The server and what watches
 
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
-| `server` | Small local web server for the library. | 2298 | 1 | 3 |
-| `watch` | Keep the library up to date while it is open. | 371 | 2 | 2 |
-| `remind` | Reminders: the reader's own, and the dates that stand in the files. Windows shows them, at most one a day for the dates of the files, and none in the  | 418 | 15 | 4 |
+| `server` | Small local web server for the library. | 2326 | 1 | 2 |
+| `watch` | Keep the library up to date while it is open. | 370 | 2 | 2 |
+| `remind` | Reminders: the reader's own, and the dates that stand in the files. Windows shows them, at most one a day for the dates of the files, and none in the  | 420 | 15 | 1 |
 | `calm` | PDFium, the engine that reads and draws PDFs, falls over when two threads use it at once, and takes the whole program with it. Here every call waits f | 38 | 1 |  |
 | `guard` | Notice files that should not be shown or shared: identity papers, bank details, passwords and keys. | 33 | 2 |  |
 | `naming` | The last look at a title: no blank of a template, no lone “Abstract”, no title that belongs to another file. | 206 | 3 |  |
-| `fixes` | What the reader corrected by hand: borders, cells, equations, and pieces cut out by hand. | 266 | 8 |  |
+| `fixes` | What the reader corrected by hand: borders, cells, equations, and pieces cut out by hand. | 268 | 8 |  |
 
 ### Reading files
 
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
-| `library` | Build and store the library: one folder per paper plus a few index files. | 1059 | 36 |  |
+| `library` | Build and store the library: one folder per paper plus a few index files. | 1061 | 37 |  |
 | `reader` | Read one PDF completely and return everything the library needs. | 349 | 4 |  |
 | `layout` | Read the text, fonts and drawings of one PDF page, with their positions. | 562 | 11 |  |
 | `structure` | Turn positioned lines into paragraphs, headings, figures and tables. | 688 | 5 |  |
@@ -92,18 +95,18 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 | `terms` | Things that hold for one term only: who teaches what, in which semester of which academic year; the class of a student; the chairs of one conference. | 271 | 5 |  |
 | `topics` | Topic packs: labels read from the words of a document, and books that resemble each other. | 248 | 2 |  |
 | `pdftext` | Make the text of a printed PDF easy to select and to copy. | 132 | 3 |  |
-| `parts` | One clean structure for every kind of file: title, sections, paragraphs, tables, figures, equations, code and references. | 1637 | 10 |  |
+| `parts` | One clean structure for every kind of file: title, sections, paragraphs, tables, figures, equations, code and references. | 1654 | 10 |  |
 | `formulas` | Read a displayed equation as LaTeX, only when the reader asks for it, with the eyes of the library (see eyes.py). | 98 | 3 |  |
 | `maths` | Formulas carried from one format to another: LaTeX, Word (OMML) and web pages (MathML). | 562 | 4 |  |
 | `refs` | Read the reference list of a document, and compare the lists of a library. | 366 | 6 |  |
 | `exercises` | Cut a document into its exercises, and find the ones that repeat. | 432 | 3 |  |
 | `office` | Turn Word, PowerPoint and old Excel files into pages with a program that is already installed. | 79 | 4 |  |
 | `drafts` | The writing desk: texts that grow here, with their earlier states and the works they cite, until they become a file on the shelves. | 356 | 4 |  |
-| `editions` | Give every file a readable edition: a PDF made for the library. The original is never changed. | 1168 | 8 |  |
+| `editions` | Give every file a readable edition: a PDF made for the library. The original is never changed. | 1188 | 8 |  |
 | `bundles` | Folders that are one thing: an installed program, the source of an app, a dataset of thousands of small files. | 222 | 3 |  |
 | `family` | Tie files together: copies, versions, sources, projects. | 462 | 2 |  |
 | `scroll` | Read program files and notebooks without running them. | 384 | 2 |  |
-| `sniff` | Say what a file is by looking inside it. The extension only helps when the content leaves a doubt. | 233 | 10 |  |
+| `sniff` | Say what a file is by looking inside it. The extension only helps when the content leaves a doubt. | 236 | 10 |  |
 | `arabic` | Arabic text: is it read correctly, repair it when a PDF stored it wrongly, and prepare it for printing. | 128 | 16 |  |
 | `ocr` | Make scanned or photographed pages searchable without changing their look. | 469 | 14 | 2 |
 
@@ -111,18 +114,18 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
-| `eyes` | Eyes for photographs: small models that find the parts of a page, the lines of text, their words and the formulas. | 359 | 26 | 1 |
+| `eyes` | Eyes for photographs: small models that find the parts of a page, the lines of text, their words and the formulas. | 359 | 27 | 1 |
 | `glance` | A look at a file without opening it: a small picture of its first page, or its first words. Nothing in the file is run or changed. | 140 | 1 |  |
-| `sight` | What the pictures show: figures inside documents, and pictures that stand alone. | 808 | 5 | 1 |
+| `sight` | What the pictures show: figures inside documents, and pictures that stand alone. | 818 | 5 | 1 |
 | `sense` | What the words of a rebuilt page mean: letters that are mathematics, a figure that the text describes, and which view suits the page. | 279 | 1 |  |
 | `looks` | How a picture looks, in a few letters, so that the same picture is found again at another size or in another file. | 56 | 3 |  |
-| `remake` | A photographed page drawn again: real letters, clean lines, frames, ornaments and pictures, each in its place and each one editable. | 1681 | 6 |  |
+| `remake` | A photographed page drawn again: real letters, clean lines, frames, ornaments and pictures, each in its place and each one editable. | 1703 | 6 |  |
 | `kept` | What cannot be set in letters again stays as it looks. The reader of photographs knows no Arabic: it left words out, made Latin ones of signatures and | 754 | 3 |  |
-| `flat` | A photographed page made flat: turned the right way up, its lines straight and level, its light even. | 356 | 2 |  |
+| `flat` | A photographed page made flat: turned the right way up, its lines straight and level, its light even. | 486 | 3 |  |
 | `ruled` | The ruled lines of a printed form, also when a signature or a stamp lies over them. | 284 | 1 |  |
-| `suits` | Is this photo worth a rebuild? A look of a second, before a minute of work: how large the letters are, how sharp, how much of the ink is print, and wh | 71 | 1 |  |
+| `suits` | Is this photo worth a rebuild? A look of a second, before a minute of work: how large the letters are, how sharp, how much of the ink is print, and wh | 112 | 1 |  |
 | `fromphoto` | An Arabic page that was rebuilt from a photo, as a Word file: its words as words, its tables as tables, and in their cells the signatures and stamps a | 238 | 1 |  |
-| `studio` | The desk for photographs: pages rebuilt from a photo, exercise sheets made of photos, and their PDF. | 460 | 11 |  |
+| `studio` | The desk for photographs: pages rebuilt from a photo, exercise sheets made of photos, and their PDF. | 483 | 11 |  |
 | `cutout` | The background of a picture taken away: the grey of the paper around a logo, a stamp or a drawing, and pencil on a printed figure. | 117 | 5 |  |
 | `pieces` | What stands on a page beside its words: pictures and dotted lines. | 143 | 1 |  |
 | `logos` | Logos: found in pictures, PDFs, scans, Word and PowerPoint files, cleaned, named, and kept as real files in the folder "Logos and brands". | 1103 | 4 |  |
@@ -143,7 +146,7 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 | `letters` | Letters, attestations, certificates and invoices made from a template. | 324 | 2 |  |
 | `receipt` | The receipt of a conversion: the new file is read again and counted against the first one. | 113 | 2 |  |
 | `tasks` | What the quick panel can do with a file: extract, analyse, annotate, summarise, compare, and simple work on PDFs. | 715 | 2 |  |
-| `tray` | The tray of the quick panel: files that were dropped, what to do with them, and what came out. | 750 | 2 | 2 |
+| `tray` | The tray of the quick panel: files that were dropped, what to do with them, and what came out. | 772 | 2 | 3 |
 | `tongues` | A document in another language, with the look it has. | 606 | 2 |  |
 | `variants` | Versions of an exercise: other numbers, with every statement still true, and the answers for the teacher. | 1505 | 1 | 1 |
 | `order` | Suggest a place for every loose file of a folder, learned from the folders the reader already has. | 103 | 1 |  |
@@ -183,7 +186,7 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 | `classes` | Lists of a class and tables of who teaches what: a register of students with their marks, and the load of a semester, also as a picture of a sheet. | 244 | 3 |  |
 | `handed` | Work that students hand in by mail: many short mails within an hour, with a file and hardly a word. They are gathered by exam, with who sent what and  | 278 | 4 |  |
 | `posted` | Pictures from a phone: a post in which somebody says that they were promoted, and the cover of a thesis that was photographed. | 165 | 5 |  |
-| `post` | The mail of the reader, read from one or several accounts and kept on this computer. | 1221 | 12 | 1 |
+| `post` | The mail of the reader, read from one or several accounts and kept on this computer. | 1225 | 12 | 1 |
 | `mine` | What a wish says about the reader's own days, reminders and mail, however it is worded or misspelt. | 114 | 3 |  |
 | `signoff` | Who signed a letter, and as what: the name and the post that stand under a signature or inside a stamp. | 312 | 3 |  |
 | `agenda` | The reader's own calendar, and the dates that a file such as a school calendar or an exam plan holds. | 595 | 14 |  |
@@ -193,7 +196,7 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 | Module | For | Lines | Used | Own |
 |---|---|---|---|---|
 | `scholar` | The world outside the library: look for papers, check references, follow a subject. | 885 | 6 | 3 |
-| `careful` | Citations that need a second look: withdrawn works, works that nobody knows, numbers that belong to something else, and journals with few marks of tru | 191 | 3 |  |
+| `careful` | Citations that need a second look: withdrawn works, works that nobody knows, numbers that belong to something else, and journals with few marks of tru | 196 | 4 |  |
 | `cite` | References in the forms that writing programs understand: BibTeX, RIS and CSL-JSON. | 187 | 7 |  |
 | `lookup` | Optional: complete the details of a paper from arXiv and Crossref. | 91 | 2 |  |
 | `follow` | A file that was edited is still the same book. Its number is made from its content, so the number changes with every save; | 149 | 2 |  |
@@ -215,7 +218,7 @@ window (web/*.js)  ->  server.py  ->  one module for each kind of work  ->  file
 | `choose` | Which files of a folder deserve the shelves: the reader chooses by kind and by size, before anything is read. | 125 | 2 |  |
 | `chest` | Take the useful files out of an archive, into the library's own folder. | 82 | 1 |  |
 | `share` | Give a file to someone: on the clipboard for any program, by mail, by WhatsApp, or to the reader's own phone. Papershelf sends nothing by itself; the  | 93 | 1 |  |
-| `phone` | Photos and files from a phone on the same Wi-Fi. | 540 | 1 | 4 |
+| `phone` | Photos and files from a phone on the same Wi-Fi. | 548 | 1 | 4 |
 | `net` | Safe connections on every computer. Windows fetches some root certificates only when its own browser needs them, so a program can be refused by a site | 23 | 2 |  |
 | `together` | FlowCraft, the drawing program beside this one. The agreement between the two is docs/TOGETHER.md. | 481 | 6 |  |
 | `tokens` | Words cut into the pieces that a language model knows, read from its SentencePiece file (.model) in plain Python: nothing has to be installed. | 149 | 1 |  |
@@ -262,6 +265,7 @@ A change of such a file has to be thought of in each of them.
 | `recipes.json` | tray, vault |
 | `refs.json` | bonds, careful, cli, library, parts, server, tray |
 | `reminders.json` | follow, ready, remind, vault |
+| `running.json` | backup, faults |
 | `said.json` | fixes, studio, vault |
 | `scholar.json` | follow, ready, scholar, vault |
 | `shelves.json` | follow, living, vault |

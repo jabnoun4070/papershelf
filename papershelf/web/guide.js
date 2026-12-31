@@ -10,6 +10,9 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.26, "shield", "An update that cannot be shut out", "When the version before hangs, the new one closes it and takes over. Faults are remembered under Safety and updates, so a repair begins with the cause.", "care"],
+  [2.26, "clock", "One list for all long work", "Whatever runs is shown on every page, waits for its turn, can be stopped, and goes on after a restart. A page that breaks its reader no longer takes the library with it.", "quick"],
+  [2.26, "wand", "Crooked, dark and bent pages", "Before I read a photo I turn it upright, lay it flat, and take out shadow and grain, in Arabic too. Then I try some lines, and tell you honestly what to expect.", "quick?task=rebuild"],
   [2.25, "money", "Your shop, understood", "Addresses, names and products are put in order. A map shows where your orders go, and the overview says what comes back, who comes again and what to do about it.", "business"],
   [2.25, "clock", "Nothing gets lost while I work", "At work now shows what is running, with a way to stop it. A check of references goes on after an update.", "research/check"],
   [2.25, "globe", "Translate any document", "The button is on the page of every document. A small model made only for translating can be fetched, and you can test it here.", "quick"],

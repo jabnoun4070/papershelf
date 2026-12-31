@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 PARTS = {
-    "Start, update, safety": "cli desk swap update vault store gate locker backup disk power pulse stage __main__ report ready works keeper",
+    "Start, update, safety": "cli desk door swap faults update vault store gate locker backup disk power pulse stage __main__ report ready works keeper apart",
     "The server and what watches": "server watch remind calm guard naming fixes notice",
     "Reading files": "library reader layout structure geometry grids ledger cells metadata facts gist kinds terms topics text pdftext parts formulas maths refs exercises office drafts editions bundles family scroll sniff arabic ocr",
     "Pictures and rebuilding": "eyes glance sight sense look looks remake kept flat ruled suits fromphoto studio cutout pieces logos",

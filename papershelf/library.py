@@ -7,6 +7,7 @@ import math
 import os
 import re
 import shutil
+import threading
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -36,7 +37,7 @@ def digest(path: Path) -> str:
 
 def write_json(path: Path, data, safe=False) -> None:
     """safe: it is on the disk before it takes the place of the old one, so a power cut leaves one of the two."""
-    tmp = path.with_suffix(path.suffix + ".tmp")
+    tmp = path.with_name(f"{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")       # its own for each writer: two that share one tear it
     with open(tmp, "w", encoding="utf-8") as f:
         f.write(json.dumps(data, ensure_ascii=False, separators=(",", ":")))
         if safe:
@@ -47,6 +48,7 @@ def write_json(path: Path, data, safe=False) -> None:
             return os.replace(tmp, path)
         except PermissionError:                 # an antivirus holds it for a moment
             if n == 7:
+                tmp.unlink(missing_ok=True)
                 raise
             time.sleep(.05 * (n + 1))
 

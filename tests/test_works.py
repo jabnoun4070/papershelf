@@ -249,3 +249,19 @@ def test_a_page_that_breaks_the_reader_does_not_break_the_library(tmp_path, monk
         assert time.monotonic() - t < 15
     kinds = [r["kind"] for r in faults.rows(tmp_path)]
     assert "Crash" in kinds and "ZeroDivisionError" in kinds
+
+
+def test_two_writers_of_one_file_do_not_tear_it(tmp_path):
+    from papershelf.library import write_json
+    f, wrong = tmp_path / "job.json", []
+
+    def go(n):
+        try:
+            for k in range(150):
+                write_json(f, {"n": n, "k": k, "fill": "x" * (100 * n)})
+        except OSError as e:
+            wrong.append(e)
+    l = [threading.Thread(target=go, args=(n,)) for n in range(1, 5)]
+    [t.start() for t in l]
+    [t.join() for t in l]
+    assert not wrong and json.loads(f.read_text())["k"] == 149 and not list(tmp_path.glob("*.tmp"))

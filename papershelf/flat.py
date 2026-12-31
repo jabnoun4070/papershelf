@@ -36,6 +36,23 @@ def screen(im: Image.Image) -> Image.Image:
     return im.crop((0, y0, W, y1)) if y1 - y0 > .3 * H else im
 
 
+def fair(im: Image.Image, most=14e6) -> Image.Image:
+    """No larger than a page at 400 dots to the inch: more shows no letter better, and fills the memory."""
+    k = (most / (im.width * im.height)) ** .5
+    return im.convert("RGB").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) if k < 1 else im
+
+
+def best(crops: list) -> list[tuple[str, float]]:
+    """(what stands there, how sure): each line by the reader that knows its letters. To the other one it is as strange upside down as upright."""
+    crops = [c.crop((0, 0, min(c.width, 14 * c.height), c.height)) for c in crops]              # the beginning of a line says enough
+    out = [(r["text"], r["sure"]) for r in eyes.words(crops)]
+    odd = [n for n, (_, s) in enumerate(out) if s < .93] if eyes.arabic_there() else []
+    for n, (t, s) in zip(odd, eyes.arabic([crops[n] for n in odd]) if odd else []):
+        if s > out[n][1] and any("\u0621" <= c <= "\u064a" for c in t):
+            out[n] = (t, s)
+    return out
+
+
 def upright(im: Image.Image) -> tuple[Image.Image, list]:
     """The picture turned so that its lines can be read, with the lines found in it."""
     import cv2
@@ -56,14 +73,86 @@ def upright(im: Image.Image) -> tuple[Image.Image, list]:
             W, H = max(4, int(w * k)), max(4, int(h * k))
             c = cv2.warpPerspective(a, cv2.getPerspectiveTransform(x, np.array([[0, 0], [W, 0], [W, H], [0, H]], np.float32)), (W, H), flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
             crops.append(Image.fromarray(np.rot90(c, turned).copy()))
-        return sum(r["sure"] * min(20, len(r["text"])) for r in eyes.words(crops))
+        return sum(s ** 2 * min(20, len(t)) for t, s in best(crops))
     ways = (1, 3) if tall else (0, 2)
     marks = [sure(w) for w in ways]
     turn = ways[int(marks[1] > marks[0] * 1.05)]
+    if turn and max(marks) < 12:                # a few single letters, as in a drawing: nothing is turned for them
+        turn = 0
     if turn:
         im = im.transpose({1: Image.ROTATE_90, 2: Image.ROTATE_180, 3: Image.ROTATE_270}[turn])
         q = eyes.find(im, 1600)
     return im, q
+
+
+def grain(im: Image.Image) -> float:
+    """How much every dot differs from its neighbours where nothing is written, in steps of light: under 5 for a scan or a photo by day, 15 and more for one taken in the dark."""
+    import cv2
+    g = np.asarray(im.convert("L")).astype(np.float32)
+    if min(g.shape) < 80:
+        return 0.0
+    l = np.abs(cv2.filter2D(g, cv2.CV_32F, np.array([[1, -2, 1], [-2, 4, -2], [1, -2, 1]], np.float32))[4:-4, 4:-4])
+    tiles = cv2.resize(l, (max(4, l.shape[1] // 16), max(4, l.shape[0] // 16)), interpolation=cv2.INTER_AREA)
+    return float(np.percentile(tiles, 20)) / 6 / .8           # the quietest fifth of the page is paper, however dense the print
+
+
+def calm(im: Image.Image) -> Image.Image:
+    """The grain of a photo taken in the dark is smoothed, and the letters keep their edges. An even picture comes back as it is."""
+    n = grain(im)
+    if n < 9:
+        return im
+    import cv2
+    return Image.fromarray(cv2.fastNlMeansDenoisingColored(np.asarray(im.convert("RGB")), None, 1.1 * min(n, 45), 1.1 * min(n, 45), 5, 15))
+
+
+def lean(quads) -> float:
+    """By how many degrees the lines of the page fall to the right. 0 when they do not agree."""
+    l = [(np.degrees(np.arctan2(*(q[1] - q[0])[::-1])), np.linalg.norm(q[1] - q[0])) for q in quads if np.linalg.norm(q[1] - q[0]) > 3 * np.linalg.norm(q[3] - q[0])]
+    if len(l) < 3:
+        return 0.0
+    v, w = np.array([x for x, _ in l]), np.array([x for _, x in l])
+    o = np.argsort(v)
+    mid = float(v[o][np.searchsorted(np.cumsum(w[o]), w.sum() / 2)])
+    return mid if abs(mid) < 40 and (w * (np.abs(v - mid) < 1.5)).sum() > .6 * w.sum() else 0.0
+
+
+def turned(im: Image.Image, angle: float, ground=(255, 255, 255)) -> Image.Image:
+    """The page turned back by its lean. Around it lies more of its own ground."""
+    return im.rotate(angle, resample=Image.BICUBIC, expand=True, fillcolor=tuple(int(v) for v in ground))
+
+
+def night(im: Image.Image) -> bool:
+    """Light letters on a dark ground of one colour: a dark screen, a dark poster, a blackboard made by a program."""
+    a = np.asarray(im.convert("RGB").resize((min(im.width, 600), max(1, round(im.height * min(im.width, 600) / im.width))), Image.NEAREST)).astype(np.int32)
+    q = a // 16
+    v, n = np.unique(q[:, :, 0] << 8 | q[:, :, 1] << 4 | q[:, :, 2], return_counts=True)
+    c = int(v[n.argmax()])
+    return bool(n.max() > .35 * q[:, :, 0].size and max(c >> 8, c >> 4 & 15, c & 15) <= 5 and (a.max(2) < 100).mean() > .5)
+
+
+def light_letters(im: Image.Image, quads) -> bool:
+    """Whether the words themselves stand on the dark ground. A white drawing with dark words can lie on black too."""
+    g = np.asarray(im.convert("L"))
+    v = [float(np.median(g[max(0, int(q[:, 1].min())):int(q[:, 1].max()) + 1, max(0, int(q[:, 0].min())):int(q[:, 0].max()) + 1])) for q in quads]
+    return bool(v) and sum(x < 110 for x in v) > .6 * len(v)
+
+
+def flip(im: Image.Image) -> Image.Image:
+    """Light and dark changed, the colours kept."""
+    import cv2
+    h = cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2HLS)
+    h[:, :, 1] = 255 - h[:, :, 1]
+    return Image.fromarray(cv2.cvtColor(h, cv2.COLOR_HLS2RGB))
+
+
+def day(im: Image.Image) -> Image.Image:
+    """The same page with light and dark changed, and every colour kept."""
+    import cv2
+    h = cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2HLS)
+    h[:, :, 1] = 255 - h[:, :, 1]
+    low = int(np.percentile(h[:, :, 1], 60))     # the ground of a dark screen is seldom quite black: it becomes white
+    h[:, :, 1] = np.clip(h[:, :, 1].astype(np.float32) * 255 / max(120, low), 0, 255).astype(np.uint8)
+    return Image.fromarray(cv2.cvtColor(h, cv2.COLOR_HLS2RGB))
 
 
 def _bases(a, quads) -> list:
@@ -128,6 +217,53 @@ def _bend(groups, w, h, along, terms, weight=.004) -> np.ndarray | None:
         A[:size][bad] *= .3
         b[:size][bad] *= .3
     return x[:n]
+
+
+def bent(im: Image.Image, quads) -> float:
+    """How far the middle of a line lies beside its two ends, in heights of a line; what most lines agree on. A copied book has it, a page from a program does not."""
+    out = []
+    for p in _bases(np.asarray(im), [q for q in quads if np.linalg.norm(q[0] - q[1]) > .35 * im.width]):
+        if len(p) > 4:
+            x = (p[:, 0] - p[:, 0].mean()) / max(1, np.ptp(p[:, 0]))
+            out.append(np.polyfit(x, p[:, 1], 2)[0] / 4)
+    high = float(np.median([np.linalg.norm(q[0] - q[3]) for q in quads])) if len(quads) else 1.0
+    return abs(float(np.median(out))) / max(1.0, high) if len(out) > 2 else 0.0
+
+
+def rolled(im: Image.Image) -> Image.Image:
+    """A page that is bent by more than a line, as in an open thick book: its strips are laid side by side again. The rows must stand out clearly better afterwards; if not, it comes back as it was."""
+    import cv2
+    k = min(1.0, 1100 / im.width)
+    g = cv2.resize(cv2.cvtColor(np.asarray(im.convert("RGB")), cv2.COLOR_RGB2GRAY), None, fx=k, fy=k, interpolation=cv2.INTER_AREA).astype(np.float32)
+    ink = np.clip(cv2.GaussianBlur(cv2.morphologyEx(g, cv2.MORPH_CLOSE, np.ones((25, 25), np.uint8)), (0, 0), 9) - g - 25, 0, 90)
+    h, w = ink.shape
+    n = 22
+    rows = np.stack([np.convolve(ink[:, w * i // n:w * (i + 1) // n].mean(1), [.25, .5, .25], "same") for i in range(n)])
+    full = np.flatnonzero(rows.std(1) > .3 * np.median(rows.std(1)))
+    if len(full) < 8:
+        return im
+    far, at, y = max(6, h // 60), [], 0.0
+    for a, b in zip(full, full[1:]):            # how far each strip lies below the one before
+        p, q = rows[a] - rows[a].mean(), rows[b] - rows[b].mean()
+        c = [float((p[far:-far] * q[far + d:h - far + d]).sum()) for d in range(-far, far + 1)]
+        y += int(np.argmax(c)) - far
+        at.append(y)
+    x = (np.r_[full] + .5) / n - .5
+    f = np.polyfit(x, np.r_[0, at], 4)
+    f[-2] = f[-2] if abs(f[-2]) < .3 * h else 0
+    line = np.polyval(f, (np.arange(w) + .5) / w - .5)
+    line -= np.median(line)
+    if np.ptp(line) < .006 * h:
+        return im
+    X, Y = np.meshgrid(np.arange(w, dtype=np.float32), np.arange(h, dtype=np.float32))
+    even = cv2.remap(ink, X, Y + line[None].astype(np.float32), cv2.INTER_LINEAR)
+    if even.mean(1).std() < 1.25 * ink.mean(1).std():
+        return im
+    a = np.asarray(im.convert("RGB"))
+    H, W = a.shape[:2]
+    X, Y = np.meshgrid(np.arange(W, dtype=np.float32), np.arange(H, dtype=np.float32))
+    much = np.interp(np.arange(W) * k, np.arange(w), line) / k
+    return Image.fromarray(cv2.remap(a, X, Y + much[None].astype(np.float32), cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE))
 
 
 def _shift(x, terms, s, t):

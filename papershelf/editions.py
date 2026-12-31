@@ -1013,6 +1013,26 @@ def _vector(path, kind, target, name):
 
 # ---------- archives, sound and the rest ----------
 
+APPLE = "Only Apple's own programs open this file. In them, choose File, then Export, and save it as PDF, Word or Excel."
+
+
+def _apple(path, kind, target, name):
+    """Pages, Numbers and Keynote: the print that Apple's program put inside, when there is one; else its picture and what to do."""
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        if "QuickLook/Preview.pdf" in names:
+            Path(target).write_bytes(z.read("QuickLook/Preview.pdf"))
+            return {"title": clean_name(name), "kind": "Document", "subject": None}
+        s = Sheet(clean_name(name), f"{kind.what}, {_size(path.stat().st_size)}")
+        s.p(APPLE)
+        shot = next((n for n in ("preview.jpg", "QuickLook/Thumbnail.jpg", "preview-web.jpg") if n in names), None)
+        if shot:
+            with Image.open(io.BytesIO(z.read(shot))) as im:
+                s.picture(im.convert("RGB"), "Its first page.", border=True)
+        s.save(target)
+    return {"title": clean_name(name), "kind": "Document", "abstract": f"{kind.what}. {APPLE}", "note": APPLE, "subject": None}
+
+
 def _archive(path, kind, target, name):
     """A chest: what is inside, without unpacking it here."""
     items = listing(path)
@@ -1165,4 +1185,4 @@ def _mystery(path, kind, target, name, why=""):
 
 READERS = {"table": _table, "sheet": _workbook, "json": _json, "xml": _xml, "database": _database, "array": _array, "parquet": _parquet, "references": _bib, "calendar": _calendar, "cards": _cards,
            "code": _code, "settings": _settings, "notebook": _notebook, "markup": _markdown, "text": _plain, "latex": _latex, "web": _web, "ebook": _epub, "mail": _mail,
-           "word": _word, "slides": _slides, "oldsheet": _office_table, "opensheet": _office_table, "picture": _picture, "vector": _vector, "postscript": _vector, "archive": _archive, "media": _media, "empty": _empty}
+           "word": _word, "slides": _slides, "oldsheet": _office_table, "opensheet": _office_table, "picture": _picture, "vector": _vector, "postscript": _vector, "archive": _archive, "apple": _apple, "media": _media, "empty": _empty}

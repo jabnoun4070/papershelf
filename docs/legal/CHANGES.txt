@@ -1,5 +1,31 @@
 # What changed
 
+## 2.26.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.26.0-parts1.zip`. It holds everything of 2.25 too, so you can go from any earlier version straight to this one.
+
+This version repairs causes, after an audit of the whole program (`MAP.md`, `LIMITS.md`).
+
+**Updates and faults**
+- **An update takes over from a version that hangs.** Before, the old one kept its door, the new one had to go to another, and the update was taken back after a quarter of an hour. Now the old program is given time to end, then it is closed.
+- **Safety and updates** has a list of **what went wrong**: what broke, where, how often, and what the program last did before it ended. It stays after an update, and can be copied.
+
+**One place for all long work**
+- Everything that takes long goes through one manager. It is shown on every page, waits for its turn instead of refusing, can be stopped, and goes on after a restart where that is possible. That holds for the check of references, pictures and logos, contacts, mail, photos from the phone, books as LaTeX, rebuilt pages, quick tasks, the backup and what the program does by itself.
+- Leave the page and come back: a rebuild or a quick task is found again where it stands.
+- Pages are read by a helper beside the program. When a page breaks it, that page is left out and you are told; the library goes on. The memory is free again afterwards.
+
+**Rebuilding a page**
+- A photo is made even before it is read: turned upright, levelled when it leans, laid flat when the paper is bent, and freed of shadow and of the grain of a photo taken in the dark. Arabic pages were turned upside down by the old check when they had a shadow; that was the cause of most empty Arabic results.
+- Dark pages with light letters are written again in dark letters on white. Photographs on them keep their light.
+- A signature on a black and white scan stays a signature.
+- **The verdict comes from a trial**: some lines are read at once, and what counts is whether they could be read. Small but clear print is no longer refused.
+
+**Small repairs**
+- Word files of the strict kind and any JSON file can be converted.
+- Files of Apple Pages, Numbers and Keynote are no longer taken apart like an archive. The print inside is read when there is one; else you are told how to save them.
+- Two parts of the program that write the same file at the same moment do not tear it.
+
 ## 2.25.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.25.0-parts1.zip`. Your order books are put in order again once, which takes about a minute.

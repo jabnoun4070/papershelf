@@ -103,7 +103,7 @@ def test_what_can_be_expected_of_a_photo():
     paper = Image.fromarray(np.clip(np.asarray(form(False)).astype(int) + np.random.default_rng(2).integers(-9, 10, (1100, 1600, 1)), 0, 255).astype(np.uint8))      # paper is never one colour
     r = suits.look(paper)
     assert r["level"] == "fair" and any("signatures" in t for t in r["say"]), r
-    small = good.resize((300, 206))
+    small = good.resize((90, 62))
     assert suits.look(small)["level"] == "poor"
     from PIL import ImageFilter
     noise = Image.fromarray(np.clip(np.asarray(good.filter(ImageFilter.GaussianBlur(9))).astype(int) + np.random.default_rng(1).integers(-5, 6, (1100, 1600, 3)), 0, 255).astype(np.uint8))
