@@ -10,13 +10,13 @@ Measured on 31 December 2026 with version 2.25.0, on papers that nobody had in m
 | **Subject of a file** | law and administration | | 16 of 20 texts stay "Unsorted", also physics, mathematics and networks; in a mixed library most become "Computing" |
 | **PDF to Word** | 131 of 136 files; papers, letters, brochures, Arabic, two columns | newspapers and some papers: lines laid over each other in places | more than about 100 pages (over 4 minutes); scans with a hidden text layer become a double text |
 | **Other conversions** | 209 of 236 files | | 9 JSON files and 1 Word file (strict format) end in an error |
-| **Rebuilding, print** | English 95 to 100% of the letters down to 8 dots high, with shadow, noise, slant and strong compression | turned by 7 degrees or more: the table is lost; blurred | upside down or on its side; dark ground; photos with few words |
+| **Rebuilding, print** | English 95 to 100% of the letters down to 7 dots high, with shadow, noise, slant and strong compression | turned by 7 degrees or more: the table is lost; blurred | upside down or on its side; dark ground; photos with few words |
 | **Rebuilding, Arabic** | 100% when the light is even, also small and slanting | blurred: 86 to 94% | soft shadow 2%, grain 0%, turned by 7 degrees 39% |
 | **"Is this photo worth it?"** | blur | | says "good" for turned pages and Arabic in shadow; says "poor" for small print that is read without a fault |
 | **Signatures** | kept as a picture on Arabic pages | | on Latin pages a readable signature is typed as letters |
 | **Business cards and signatures of mails** | English, French, German, Arabic | | Spanish, Italian; nothing but a first name |
 | **Orders of a shop** | any table with heads in English, French or Arabic | | places only in Tunisia |
-| **Warqa, understanding** | 53 of 100 by rule, 23 are left to a mind | about 8 where another act also makes sense | about 16 go to the wrong tool |
+| **Warqa, understanding** | 60 of 100 by rule, 23 are left to a mind | | 17 go to the wrong tool |
 | **Warqa, answering** | | sees at most 4 pieces of 520 letters, whatever mind answers; asks once and never looks again | whole books, several steps |
 | **Translation** | keeps the look of the file | | its quality was never measured here |
 
