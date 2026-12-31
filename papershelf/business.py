@@ -19,10 +19,10 @@ from collections import Counter, defaultdict
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import vault
+from . import market, towns, vault
 from .contacts import _flat
 
-FILE, STATE, READ = "business.db", "business.json", 1
+FILE, STATE, READ, SENSE = "business.db", "business.json", 1, 2      # SENSE goes up when the same books are understood better: then everything is put together again
 LOCK = threading.RLock()
 ENDS = (".xlsx", ".xlsm", ".csv")
 # what a column holds, by the words at its head. The first one that fits is taken; written as _flat() leaves them
@@ -46,6 +46,9 @@ CREATE TABLE IF NOT EXISTS src(id INTEGER PRIMARY KEY, path TEXT UNIQUE, size IN
 CREATE TABLE IF NOT EXISTS raw(src INT, line INT, d TEXT);
 CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY, key TEXT, client INT, day TEXT, name TEXT, alias TEXT, tel TEXT, street TEXT, gov TEXT, what TEXT, price REAL, cod REAL, state TEXT, paid INT, courier TEXT, ref TEXT, note TEXT, src INT, line INT, own INT);
 CREATE TABLE IF NOT EXISTS item(ord INT, code TEXT, n INT);
+CREATE TABLE IF NOT EXISTS spot(street TEXT, col TEXT, gov TEXT, town TEXT, place TEXT, sure REAL, PRIMARY KEY(street, col));
+CREATE TABLE IF NOT EXISTS placed(street TEXT PRIMARY KEY, gov TEXT, town TEXT);
+CREATE TABLE IF NOT EXISTS tie(a INT, b INT, why TEXT, what TEXT);
 CREATE TABLE IF NOT EXISTS client(id INTEGER PRIMARY KEY, name TEXT, also TEXT, tel TEXT, street TEXT, gov TEXT, n INT, sold INT, back INT, off INT, sum REAL, first TEXT, last TEXT, flat TEXT, note TEXT);
 CREATE TABLE IF NOT EXISTS known(tel TEXT PRIMARY KEY, client INT);
 CREATE TABLE IF NOT EXISTS own(client INT PRIMARY KEY, d TEXT);
@@ -53,8 +56,9 @@ CREATE TABLE IF NOT EXISTS same(a INT, b INT, yes INT, PRIMARY KEY(a, b));
 CREATE TABLE IF NOT EXISTS hand(id INTEGER PRIMARY KEY, d TEXT);
 CREATE TABLE IF NOT EXISTS mark(key TEXT PRIMARY KEY, state TEXT, paid INT, at INT);
 CREATE TABLE IF NOT EXISTS good(code TEXT PRIMARY KEY, name TEXT, price REAL, pic TEXT, gone INT);
-CREATE INDEX IF NOT EXISTS o_client ON orders(client); CREATE INDEX IF NOT EXISTS o_day ON orders(day); CREATE INDEX IF NOT EXISTS i_code ON item(code); CREATE INDEX IF NOT EXISTS i_ord ON item(ord); CREATE INDEX IF NOT EXISTS r_src ON raw(src);
+CREATE INDEX IF NOT EXISTS o_client ON orders(client); CREATE INDEX IF NOT EXISTS o_day ON orders(day); CREATE INDEX IF NOT EXISTS i_code ON item(code); CREATE INDEX IF NOT EXISTS i_ord ON item(ord); CREATE INDEX IF NOT EXISTS r_src ON raw(src); CREATE INDEX IF NOT EXISTS t_a ON tie(a); CREATE INDEX IF NOT EXISTS t_b ON tie(b);
 """
+MORE = {"orders": ("town TEXT DEFAULT ''", "place TEXT DEFAULT ''", "sure REAL DEFAULT 0", "via TEXT DEFAULT ''"), "item": ("fam TEXT DEFAULT ''",), "client": ("town TEXT DEFAULT ''", "place TEXT DEFAULT ''", "via TEXT DEFAULT ''", "kind TEXT DEFAULT ''")}
 
 
 # ---------- the file ----------
@@ -62,7 +66,12 @@ class Book:
     def __init__(self, out):
         self.db = sqlite3.connect(Path(out) / FILE, timeout=30)
         self.db.row_factory = sqlite3.Row
+        self.db.execute("PRAGMA journal_mode=WAL")      # the pages can be read while the books are put together
         self.db.executescript(SCHEMA)
+        if "town" not in {r[1] for r in self.db.execute("PRAGMA table_info(orders)")}:      # a file of an earlier version: the new columns stay empty until the books are put together again
+            for t, l in MORE.items():
+                for c in l:
+                    self.db.execute(f"ALTER TABLE {t} ADD COLUMN {c}")
 
     def __enter__(self):
         return self.db
@@ -439,7 +448,8 @@ def read(out, step=lambda *a: None, again=False) -> str:
                 db.execute("DELETE FROM raw WHERE src=?", (o["id"],))
                 db.execute("DELETE FROM src WHERE id=?", (o["id"],))
                 new += 1
-        if new or again:
+        if new or again or db.execute("PRAGMA user_version").fetchone()[0] < SENSE:
+            step(0, 0, "clients")
             settle(db)
         c = db.execute("SELECT COUNT(*) FROM orders").fetchone()[0]
     return f"{c} orders are here."
@@ -510,13 +520,77 @@ def settle(db) -> None:
     for r in rows:
         if m := marks.get(r["key"]):
             r["state"], r["paid"] = m["state"] or r["state"], m["paid"] if m["paid"] is not None else r.get("paid", 0)
+    _place(db, rows)
     of = _clients(db, rows)
-    db.execute("DELETE FROM orders")
-    db.execute("DELETE FROM item")
+    _lend(rows, of)
+    shelf = market.Shelf(Counter(c for r in rows for c, _ in goods(r.get("what"))))
+    for t in ("orders", "item", "tie"):
+        db.execute(f"DELETE FROM {t}")
+    db.executemany("INSERT INTO tie VALUES(?,?,?,?)", market.links(rows, of))
     for n, r in enumerate(rows, 1):
-        db.execute("INSERT INTO orders VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (n, r["key"], of[n - 1], r.get("day", ""), r.get("name", ""), r.get("alias", ""), json.dumps(r.get("tel", [])), r.get("street", ""), gov_of(r.get("gov"), r.get("street")), r.get("what", ""), r.get("price"), r.get("cod"), r["state"], int(bool(r.get("paid"))), r.get("courier", ""), r.get("ref", ""), r.get("note", ""), r["src"], r.get("line", 0), r.get("own", 0)))
-        db.executemany("INSERT INTO item VALUES(?,?,?)", [(n, c, k) for c, k in goods(r.get("what"))])
+        db.execute(f"INSERT INTO orders({ROW}) VALUES({','.join('?' * 24)})", (n, r["key"], of[n - 1], r.get("day", ""), r.get("name", ""), r.get("alias", ""), json.dumps(r.get("tel", [])), r.get("street", ""), r["at"]["gov"], r.get("what", ""), r.get("price"), r.get("cod"), r["state"], int(bool(r.get("paid"))), r.get("courier", ""), r.get("ref", ""), r.get("note", ""), r["src"], r.get("line", 0), r.get("own", 0), r["at"]["town"], r["at"]["place"], r["at"]["sure"], market.via(r.get("alias", ""))[0]))
+        db.executemany("INSERT INTO item(ord, code, n, fam) VALUES(?,?,?,?)", _wares(shelf, n, r.get("what")))
+    for code, name, price, pic, gone in db.execute("SELECT * FROM good").fetchall():      # what was written about a product goes with its one spelling
+        if (one := shelf.of(code)[0]) != code:
+            db.execute("INSERT OR IGNORE INTO good VALUES(?,?,?,?,?)", (one, name, price, pic, gone))
     cards(db)
+    db.execute(f"PRAGMA user_version={SENSE}")
+
+
+ROW = "id,key,client,day,name,alias,tel,street,gov,what,price,cod,state,paid,courier,ref,note,src,line,own,town,place,sure,via"
+
+
+def _wares(shelf, n: int, what) -> list[tuple]:
+    got: dict = {}
+    for c, k in goods(what):
+        name, fam = shelf.of(c)
+        got[name, fam] = got.get((name, fam), 0) + k
+    return [(n, c, k, f) for (c, f), k in got.items()]
+
+
+def _place(db, rows: list) -> None:
+    """The governorate, the town and the quarter of every order. An address is understood once and kept; what no list knows is learnt from the sure ones."""
+    have = {(r["street"], r["col"]): dict(r) for r in db.execute("SELECT * FROM spot")} if db.execute("PRAGMA user_version").fetchone()[0] >= SENSE else {}
+    said = {r["street"]: r for r in db.execute("SELECT * FROM placed")}
+    if not have:
+        db.execute("DELETE FROM spot")
+    new = {}
+    for r in rows:
+        k = (r.get("street", ""), r.get("gov", ""))
+        if k not in have:
+            have[k] = new[k] = market.where(*k, gov_of)
+        r["at"] = {x: have[k][x] for x in ("gov", "town", "place", "sure")}
+    db.executemany("INSERT OR REPLACE INTO spot VALUES(?,?,?,?,?,?)", [(*k, f["gov"], f["town"], f["place"], f["sure"]) for k, f in new.items()])
+    learnt, seen = towns.Learnt(), set()
+    for (street, _), f in have.items():
+        if f["sure"] >= .85 and street not in seen:
+            seen.add(street)
+            learnt.see(street, f["gov"], f["town"])
+    cache = {}
+    for r in rows:
+        t = r.get("street", "")
+        if x := said.get(t) if t else None:       # the reader has said it
+            r["at"] = {"gov": x["gov"], "town": x["town"], "place": "", "sure": 1.0}
+        elif r["at"]["sure"] < .5:
+            if t not in cache:
+                cache[t] = learnt.guess(t)
+            g, w, sure = cache[t]
+            r["at"] = {"gov": g, "town": w, "place": "", "sure": .5} if g and sure > .85 else {"gov": "", "town": "", "place": "", "sure": 0.0}
+
+
+def _lend(rows: list, of: list) -> None:
+    """An order without a place takes the one of the same client, when all the others went to one governorate."""
+    by: dict = defaultdict(list)
+    for r, c in zip(rows, of):
+        if r["at"]["gov"]:
+            by[c].append(r["at"])
+    for r, c in zip(rows, of):
+        if not r["at"]["gov"] and len({x["gov"] for x in by.get(c, ())}) == 1:
+            r["at"] = {**by[c][-1], "place": "", "sure": .5}
+        elif r["at"]["gov"] and not r["at"]["town"]:
+            t = {x["town"] for x in by[c] if x["gov"] == r["at"]["gov"]} - {""}
+            if len(t) == 1 and r["at"]["sure"] < .7:
+                r["at"] = {**r["at"], "town": t.pop()}
 
 
 def _ident(r: dict) -> list[str]:
@@ -549,9 +623,11 @@ def _clients(db, rows: list) -> list[int]:
     known = {t: c for t, c in db.execute("SELECT tel, client FROM known")}
     apart = {tuple(sorted((a, b))) for a, b in db.execute("SELECT a, b FROM same WHERE yes=0")}
     id_of = lambda i: next((known[t] for t in _ident(rows[i]) if t in known), 0)
-    by: dict = defaultdict(list)                  # a whole name that comes back with another number, in the same place
-    for i in {root(i) for i in range(len(rows))}:
-        by[i] = []
+    for (d,) in db.execute("SELECT d FROM own"):  # the numbers that the reader wrote on one card
+        l = [first[t] for t in json.loads(d).get("tel", []) if t in first]
+        for i in l[1:]:
+            join(l[0], i)
+    # a whole name that comes back with another number: the same client when the number is only a slip, or the profile or the street is the same too. What is less sure is asked
     heads: dict = defaultdict(set)
     group: dict = defaultdict(list)
     for i in range(len(rows)):
@@ -565,22 +641,37 @@ def _clients(db, rows: list) -> list[int]:
         gs = sorted(gs)
         if not 1 < len(gs) <= 12:
             continue
-        where = {g: _places(*(x for i in group[g] for x in (rows[i].get("street"), rows[i].get("gov")))) for g in gs}
+        tels = {g: {t for i in group[g] for t in rows[i].get("tel", [])} for g in gs}
+        town = {g: {rows[i]["at"]["town"] for i in group[g]} - {""} for g in gs}
+        street = {g: {towns.key(w) for w in _places(*(rows[i].get("street") for i in group[g]))} - {towns.key(w) for i in group[g] for x in ("gov", "town", "place") for w in towns.words(rows[i]["at"][x])} for g in gs}
+        gov = {g: {rows[i]["at"]["gov"] for i in group[g]} - {""} for g in gs}
+        face = {g: {x for i in group[g] if (p := market.via(rows[i].get("alias", ""))[1]) and len(x := name_key(p)) > 1 and market.heard(p) != market.heard(rows[i]["name"])} for g in gs}      # a profile that is called like the client says nothing new
         for n, a in enumerate(gs):
             for b in gs[n + 1:]:
-                if where[a] & where[b] and tuple(sorted((id_of(group[a][0]), id_of(group[b][0])))) not in apart:
+                if tuple(sorted((id_of(group[a][0]), id_of(group[b][0])))) in apart:
+                    continue
+                near = town[a] & town[b] or gov[a] & gov[b] and not (town[a] and town[b]) or not gov[a] or not gov[b]
+                if near and (any(_slip(x, y) for x in tels[a] for y in tels[b]) or face[a] & face[b]) or town[a] & town[b] and (street[a] & street[b] or sum(bool(gov[x] & gov[a]) for x in gs) == 2 and sum(map(len, k)) > 9):
                     join(a, b)
-    of_id = {}
+    of_id, told = {}, {x for r in db.execute("SELECT a, b FROM same WHERE yes=1") for x in r}
     for i in range(len(rows)):
         if c := id_of(i):
-            of_id.setdefault(c, i)
+            j = of_id.setdefault(c, i)
+            if c in told:                         # one card because the reader said so: all its numbers stay together
+                join(j, i)
     for a, b in db.execute("SELECT a, b FROM same WHERE yes=1").fetchall():
         if a in of_id and b in of_id:
             join(of_id[a], of_id[b])
     ids, top, got = {}, max(known.values(), default=0), [0] * len(rows)
-    for i, r in enumerate(rows):                  # who was known keeps the number of the card, also when the books are read again
-        g = root(i)
-        if (c := id_of(i)) and (g not in ids or c < ids[g]):
+    want: dict = defaultdict(set)
+    size = Counter(root(i) for i in range(len(rows)))
+    for i in range(len(rows)):                    # who was known keeps the number of the card, also when the books are read again
+        if c := id_of(i):
+            want[c].add(root(i))
+    mine = {c for (c,) in db.execute("SELECT client FROM own")}
+    for c, gs in sorted(want.items(), key=lambda x: (x[0] not in mine, x[0])):            # one card for one client: when two were kept on one, the greater part keeps it
+        g = max((g for g in gs if g not in ids), key=lambda g: size[g], default=None)
+        if g is not None:
             ids[g] = c
     for i in range(len(rows)):
         g = root(i)
@@ -588,8 +679,16 @@ def _clients(db, rows: list) -> list[int]:
             top += 1
             ids[g] = top
         got[i] = ids[g]
-    db.executemany("INSERT OR IGNORE INTO known VALUES(?,?)", [(t, got[i]) for i, r in enumerate(rows) for t in _ident(r) if t not in common])
+    db.executemany("INSERT OR REPLACE INTO known VALUES(?,?)", [(t, got[i]) for i, r in enumerate(rows) for t in _ident(r) if t not in common])
     return got
+
+
+def _slip(a: str, b: str) -> bool:
+    """Two numbers that differ in one figure, or in two that changed places."""
+    if a == b or len(a) != len(b):
+        return False
+    d = [i for i in range(len(a)) if a[i] != b[i]]
+    return len(d) == 1 or len(d) == 2 and d[1] == d[0] + 1 and a[d[0]] == b[d[1]] and a[d[1]] == b[d[0]]
 
 
 def _lines(l: list, value, same=lambda a, b: a == b) -> list[dict]:
@@ -644,7 +743,16 @@ def card(db, i: int) -> dict | None:
         real = [{"v": own["name"], "first": "", "last": "", "n": 0, "own": 1}, *[x for x in real if x["v"] != own["name"]]]
     c = Counter(r["state"] for r in l)
     sold = [r for r in l if r["state"] in SOLD]
-    return {"id": i, "name": (real or names or [{"v": ""}])[0]["v"], "also": [x["v"] for x in names if x["v"] != (real or names)[0]["v"]][:6], "tel": tel, "street": street, "gov": next((r["gov"] for r in reversed(l) if r["gov"]), ""), "n": len(l), "sold": len(sold), "back": c["back"], "off": c["off"], "sum": round(sum(r["cod"] or r["price"] or 0 for r in sold), 3),
+    name = own.get("name") or market.best_name(Counter(r["name"] for r in l if r["name"]), Counter(p for r in l if (p := market.via(r["alias"])[1]))) or (real or names or [{"v": ""}])[0]["v"]
+    also = list({_flat(t): t for x in names if (t := market.tidy(x["v"]) if market.via(x["v"])[1] else "") and _flat(t) != _flat(name)}.values())[:6]
+    at = next((r for r in reversed(l) if r["gov"]), None) or {"gov": "", "town": "", "place": ""}
+    at = next((r for r in reversed(l) if r["gov"] == at["gov"] and r["town"]), at)      # “Sousse” alone says less than the order before it, which named the town
+    who: list = []                                # how many people order with this number
+    for r in l if len(l) > 7 else ():
+        if r["name"] and not any(market.same_name(r["name"], x) for x in who):
+            who.append(r["name"])
+    ways = Counter(r["via"] for r in l if r["via"])
+    return {"id": i, "name": name, "also": also, "town": at["town"], "place": at["place"], "via": ways.most_common(1)[0][0] if ways else "", "kind": "shop" if len(sold) > 7 else "many" if len(who) > 3 else "", "tel": tel, "street": street, "gov": at["gov"], "n": len(l), "sold": len(sold), "back": c["back"], "off": c["off"], "sum": round(sum(r["cod"] or r["price"] or 0 for r in sold), 3),
             "first": next((r["day"] for r in l if r["day"]), ""), "last": next((r["day"] for r in reversed(l) if r["day"]), ""), "note": own.get("note", ""), "orders": l[::-1]}
 
 
@@ -655,8 +763,8 @@ def cards(db, only=None) -> None:
     for i in ids:
         if c := card(db, i):
             t = [x["v"] for x in c["tel"]]
-            db.execute("INSERT INTO client VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, c["name"], json.dumps(c["also"], ensure_ascii=False), json.dumps([x["v"] for x in c["tel"] if not x["old"]]), next((x["v"] for x in c["street"] if not x["old"]), ""), c["gov"], c["n"], c["sold"], c["back"], c["off"], c["sum"], c["first"], c["last"],
-                       " ".join([_flat(" ".join([c["name"], *c["also"], *(x["v"] for x in c["street"]), c["gov"], c["note"]])), *t]), c["note"]))
+            db.execute("INSERT INTO client(id,name,also,tel,street,gov,n,sold,back,off,sum,first,last,flat,note,town,place,via,kind) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", (i, c["name"], json.dumps(c["also"], ensure_ascii=False), json.dumps([x["v"] for x in c["tel"] if not x["old"]]), next((x["v"] for x in c["street"] if not x["old"]), ""), c["gov"], c["n"], c["sold"], c["back"], c["off"], c["sum"], c["first"], c["last"],
+                       " ".join([_flat(" ".join([c["name"], *c["also"], *(x["v"] for x in c["street"]), c["gov"], c["town"], c["place"], c["note"]])), *t]), c["note"], c["town"], c["place"], c["via"], c["kind"]))
 
 
 # ---------- what the pages ask ----------
@@ -671,21 +779,30 @@ def _words(q: str) -> tuple[list, str]:
     return _flat(q).split(), ""
 
 
-def clients(db, q="", sort="last", page=0) -> dict:
+GROUPS = {"loyal": "sold>1", "asleep": "sold>1 AND last<>'' AND last<(SELECT date(MAX(day),'-365 days') FROM orders WHERE own=0 OR own IS NULL)", "new": "first<>'' AND first>(SELECT date(MAX(day),'-90 days') FROM orders)", "risk": "(back>1 AND back>=.3*n OR back>0 AND sold=0)", "shop": "kind='shop'", "tied": "id IN (SELECT a FROM tie UNION SELECT b FROM tie)"}
+
+
+def clients(db, q="", sort="last", page=0, gov="", town="", group="") -> dict:
     w, d = _words(q)
     where, a = " AND ".join(["1"] + ["flat LIKE ?"] * (len(w) + bool(d))), [f"%{x}%" for x in [*w, *([d] if d else [])]]
     if sort == "risk":
         where += " AND back>1"
+    if group in GROUPS:
+        where += f" AND {GROUPS[group]}"
+    for k, v in (("gov", gov), ("town", town)):
+        if v:
+            where += f" AND {k}=?"
+            a.append("" if v == "-" else v)
     by = {"last": "last DESC, id DESC", "many": "sold DESC, sum DESC", "sum": "sum DESC", "risk": "back*1.0/n DESC, back DESC", "name": "flat"}.get(sort, "last DESC")
     n = db.execute(f"SELECT COUNT(*) FROM client WHERE {where}", a).fetchone()[0]
     return {"n": n, "rows": [_client(r) for r in db.execute(f"SELECT * FROM client WHERE {where} ORDER BY {by} LIMIT {PAGE} OFFSET ?", (*a, max(0, page) * PAGE))]}
 
 
 def _client(r) -> dict:
-    return {**{k: r[k] for k in ("id", "name", "street", "gov", "n", "sold", "back", "off", "sum", "first", "last", "note")}, "also": json.loads(r["also"]), "tel": json.loads(r["tel"])}
+    return {**{k: r[k] for k in ("id", "name", "street", "gov", "town", "place", "via", "kind", "n", "sold", "back", "off", "sum", "first", "last", "note")}, "also": json.loads(r["also"]), "tel": json.loads(r["tel"])}
 
 
-def orders(db, q="", st="", since="", until="", code="", page=0) -> dict:
+def orders(db, q="", st="", since="", until="", code="", page=0, gov="", town="", fam="", way="") -> dict:
     where, a = ["1"], []
     w, d = _words(q)
     if d:
@@ -704,21 +821,28 @@ def orders(db, q="", st="", since="", until="", code="", page=0) -> dict:
     if code:
         where.append("o.id IN (SELECT ord FROM item WHERE code=?)")
         a.append(code)
+    if fam:
+        where.append("o.id IN (SELECT ord FROM item WHERE fam=?)")
+        a.append(fam)
+    for k, v in (("gov", gov), ("town", town), ("via", way)):
+        if v:
+            where.append(f"o.{k}=?")
+            a.append("" if v == "-" else v)
     base = f"FROM orders o LEFT JOIN client c ON c.id=o.client WHERE {' AND '.join(where)}"
     n, cod = db.execute(f"SELECT COUNT(*), SUM(CASE WHEN o.state IN ('done','swap') THEN COALESCE(o.cod, o.price, 0) END) {base}", a).fetchone()
     rows = db.execute(f"SELECT o.*, c.name AS who, c.back AS backs, c.n AS all_ {base} ORDER BY o.day DESC, o.own DESC, o.src DESC, o.line DESC LIMIT {PAGE} OFFSET ?", (*a, max(0, page) * PAGE))
     return {"n": n, "sum": round(cod or 0, 3), "rows": [{**dict(r), "tel": json.loads(r["tel"])} for r in rows]}
 
 
-def goods_(db, q="", sort="sold", page=0) -> dict:
-    where, a = "1", []
+def goods_(db, q="", sort="sold", page=0, fam="") -> dict:
+    where, a = ("i.fam=?", [fam]) if fam else ("1", [])
     for x in _flat(q).split():
         where += " AND i.code LIKE ?"
         a.append(f"%{x}%")
     by = {"sold": "sold DESC", "last": "last DESC", "back": "back*1.0/MAX(1, sold+back) DESC", "name": "code"}.get(sort, "sold DESC")
     base = f"FROM item i JOIN orders o ON o.id=i.ord LEFT JOIN good g ON g.code=i.code WHERE {where} GROUP BY i.code" + (" HAVING sold+back>9" if sort == "back" else "")
     n = db.execute(f"SELECT COUNT(*) FROM (SELECT SUM(CASE WHEN o.state IN ('done','swap') THEN i.n ELSE 0 END) AS sold, SUM(CASE WHEN o.state='back' THEN i.n ELSE 0 END) AS back {base})", a).fetchone()[0]
-    rows = [dict(r) for r in db.execute(f"SELECT i.code, SUM(CASE WHEN o.state IN ('done','swap') THEN i.n ELSE 0 END) AS sold, SUM(CASE WHEN o.state='back' THEN i.n ELSE 0 END) AS back, COUNT(*) AS n, MAX(o.day) AS last, g.price AS own, g.pic, g.name {base} ORDER BY {by}, n DESC LIMIT {PAGE} OFFSET ?", (*a, max(0, page) * PAGE))]
+    rows = [dict(r) for r in db.execute(f"SELECT i.code, MAX(i.fam) AS fam, SUM(CASE WHEN o.state IN ('done','swap') THEN i.n ELSE 0 END) AS sold, SUM(CASE WHEN o.state='back' THEN i.n ELSE 0 END) AS back, COUNT(*) AS n, MAX(o.day) AS last, g.price AS own, g.pic, g.name {base} ORDER BY {by}, n DESC LIMIT {PAGE} OFFSET ?", (*a, max(0, page) * PAGE))]
     for r in rows:
         r["price"] = r.pop("own") or price_of(db, r["code"])
         r["pic"] = bool(r["pic"])
@@ -811,7 +935,7 @@ def export(out, target: Path, which: dict) -> int:
     from openpyxl.styles import Font
     with Book(out) as db:
         rows, page = [], 0
-        while l := orders(db, which.get("q", ""), which.get("state", ""), which.get("from", ""), which.get("to", ""), which.get("code", ""), page)["rows"]:
+        while l := orders(db, which.get("q", ""), which.get("state", ""), which.get("from", ""), which.get("to", ""), which.get("code", ""), page, which.get("gov", ""), which.get("town", ""), which.get("fam", ""), which.get("way", ""))["rows"]:
             rows += l
             page += 1
     w = openpyxl.Workbook(write_only=True)
@@ -826,14 +950,37 @@ def export(out, target: Path, which: dict) -> int:
     return len(rows)
 
 
+def export_clients(out, target: Path, which: dict) -> int:
+    """The chosen clients with their numbers and places, for a message or a courier."""
+    import openpyxl
+    with Book(out) as db:
+        rows, page = [], 0
+        while l := clients(db, which.get("q", ""), which.get("sort", "last"), page, which.get("gov", ""), which.get("town", ""), which.get("group", ""))["rows"]:
+            rows += l
+            page += 1
+    w = openpyxl.Workbook(write_only=True)
+    s = w.create_sheet("Clients")
+    s.append(["Client", "Tel", "Tel 2", "Adresse", "Ville", "Gouvernorat", "Commandes", "Livrées", "Retours", "Total DT", "Première commande", "Dernière commande"])
+    safe = lambda t: "'" + t if t[:1] in "=+@" else t
+    for r in rows:
+        s.append([safe(r["name"]), *(r["tel"] + ["", ""])[:2], safe(r["street"]), r["town"], r["gov"], r["n"], r["sold"], r["back"], r["sum"], *(date.fromisoformat(r[k]) if r[k] else None for k in ("first", "last"))])
+    w.save(target)
+    return len(rows)
+
+
 # ---------- what the reader does ----------
 _LOOKED: dict = {}
+_TRIED: set = set()
 
 
 def about(out, work=None) -> dict:
-    conf = state(out)
-    if conf["on"] and work is not None and not work.state.get("busy") and time.time() - _LOOKED.get(str(out), 0) > 900:      # a book that was saved in Excel meanwhile
+    conf, old = state(out), False
+    if conf["on"] and (Path(out) / FILE).is_file():
+        with Book(out) as db:
+            old = db.execute("PRAGMA user_version").fetchone()[0] < SENSE and db.execute("SELECT 1 FROM raw LIMIT 1").fetchone() is not None
+    if conf["on"] and work is not None and not work.state.get("busy") and (time.time() - _LOOKED.get(str(out), 0) > 900 or old and str(out) not in _TRIED):      # a book that was saved in Excel meanwhile
         _LOOKED[str(out)] = time.time()
+        _TRIED.add(str(out))
         try:
             work.start(lambda step: read(out, step))
         except ValueError:
@@ -844,28 +991,48 @@ def about(out, work=None) -> dict:
     with Book(out) as db:
         src = [dict(r) for r in db.execute("SELECT path, kind, n, first, last, say FROM src WHERE n>0 OR say<>'' ORDER BY kind, last DESC")]
         n = db.execute("SELECT (SELECT COUNT(*) FROM orders), (SELECT COUNT(*) FROM client), (SELECT COUNT(DISTINCT code) FROM item), (SELECT COALESCE(SUM(n),0) FROM src)").fetchone()
+        years = [r[0] for r in db.execute("SELECT DISTINCT substr(day,1,4) AS y FROM orders WHERE day<>'' ORDER BY y DESC")]
         couriers = [r[0] for r in db.execute("SELECT courier FROM orders WHERE courier<>'' GROUP BY courier COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 12")]
-    return {**conf, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "couriers": couriers, "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
+    return {**conf, "years": years, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "towns": towns_(), "ways": {k: t for k, t, _ in market.VIA}, "old": old, "couriers": couriers, "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
+
+
+def towns_() -> dict:
+    B = towns.book()
+    return {g[0]: sorted(x[0] for x in B["del"] if x[2] == n) for n, g in enumerate(B["gov"])}
 
 
 def _add(db, d: dict, hid: int) -> int:
     """One order that was written here, put in its place without going through all the others."""
+    at = market.where(d["street"], d["gov"], gov_of)
     of = {c for t in d["tel"] for (c,) in db.execute("SELECT client FROM known WHERE tel=?", (t,))}
     if not of and len(k := name_key(d["name"])) > 1 and sum(map(len, k)) > 7:      # the same name in the same place with a new number: the same client
-        here = _places(d["street"], d["gov"])
-        same = [r for r in db.execute(f"SELECT * FROM client WHERE {' AND '.join(['flat LIKE ?'] * len(k))} LIMIT 30", tuple(f"%{x}%" for x in k)) if name_key(r["name"]) == k and here & _places(r["street"], r["gov"])]
+        same = [r for r in db.execute(f"SELECT * FROM client WHERE {' AND '.join(['flat LIKE ?'] * len(k))} LIMIT 30", tuple(f"%{x}%" for x in k)) if name_key(r["name"]) == k and at["gov"] and (at["gov"], at["town"]) == (r["gov"], r["town"])]
         of = {same[0]["id"]} if len(same) == 1 else set()
     if len(of) > 1:                                 # two cards were one person all along
         a, *more = sorted(of)
         db.executemany("INSERT OR REPLACE INTO same VALUES(?,?,1)", [(a, c) for c in more])
-        settle(db)
-        return a
+        for c in more:
+            _one(db, a, c)
+        of = {a}
     i = next(iter(of), 0) or 1 + max(db.execute("SELECT COALESCE(MAX(client),0) FROM known").fetchone()[0], db.execute("SELECT COALESCE(MAX(id),0) FROM client").fetchone()[0])
     db.executemany("INSERT OR IGNORE INTO known VALUES(?,?)", [(t, i) for t in d["tel"]])
-    n = db.execute("INSERT INTO orders(key,client,day,name,alias,tel,street,gov,what,price,cod,state,paid,courier,ref,note,src,line,own) VALUES(?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,0,?,1)", (f"hand-{hid}", i, d["day"], d["name"], json.dumps(d["tel"]), d["street"], gov_of(d["gov"], d["street"]), d["what"], d["price"], d["cod"], d["state"], d["paid"], d["courier"], d["ref"], d["note"], hid)).lastrowid
-    db.executemany("INSERT INTO item VALUES(?,?,?)", [(n, c, k) for c, k in goods(d["what"])])
+    n = db.execute("INSERT INTO orders(key,client,day,name,alias,tel,street,gov,what,price,cod,state,paid,courier,ref,note,src,line,own,town,place,sure) VALUES(?,?,?,?,'',?,?,?,?,?,?,?,?,?,?,?,0,?,1,?,?,?)", (f"hand-{hid}", i, d["day"], d["name"], json.dumps(d["tel"]), d["street"], at["gov"], d["what"], d["price"], d["cod"], d["state"], d["paid"], d["courier"], d["ref"], d["note"], hid, at["town"], at["place"], at["sure"])).lastrowid
+    fam = lambda c: (db.execute("SELECT fam FROM item WHERE code=? AND fam<>'' LIMIT 1", (c,)).fetchone() or [""])[0]
+    db.executemany("INSERT INTO item(ord, code, n, fam) VALUES(?,?,?,?)", [(n, c, k, fam(c)) for c, k in goods(d["what"])])
     cards(db, [i])
     return i
+
+
+def _one(db, a: int, c: int) -> None:
+    """Two cards become one, without reading all the others again."""
+    db.execute("UPDATE orders SET client=? WHERE client=?", (a, c))
+    db.execute("UPDATE known SET client=? WHERE client=?", (a, c))
+    db.execute("DELETE FROM own WHERE client=?", (c,))
+    db.execute("DELETE FROM client WHERE id=?", (c,))
+    db.execute("DELETE FROM tie WHERE (a=? AND b=?) OR (a=? AND b=?)", (a, c, c, a))
+    db.execute("UPDATE tie SET a=? WHERE a=?", (a, c))
+    db.execute("UPDATE tie SET b=? WHERE b=?", (a, c))
+    cards(db, [a])
 
 
 def _gone(db, key: str) -> None:
@@ -965,8 +1132,32 @@ def do(out, b: dict, work, on_shelves=None) -> dict:
             if what == "join":
                 for r in db.execute("SELECT d FROM own WHERE client=?", (c,)).fetchall():
                     db.execute("INSERT OR IGNORE INTO own VALUES(?,?)", (a, r[0]))
-                settle(db)
+                _one(db, a, c)
             return {"id": a}
+        if what == "placed":                      # an address that the reader explains holds for every order that has it
+            t, g, w = str(b.get("street") or "")[:200], str(b.get("gov") or ""), str(b.get("town") or "")
+            if not t or g not in GOVS or w and w not in towns_()[g]:
+                raise ValueError("Choose a governorate.")
+            db.execute("INSERT OR REPLACE INTO placed VALUES(?,?,?)", (t, g, w))
+            db.execute("UPDATE orders SET gov=?, town=?, place='', sure=1 WHERE street=?", (g, w, t))
+            cards(db, [r[0] for r in db.execute("SELECT DISTINCT client FROM orders WHERE street=?", (t,)).fetchall()])
+            return {"ok": True}
+        if what == "old":                         # many old orders that were sent and have no result: one word for all, and it can be taken back
+            if b.get("undo"):
+                l = db.execute("SELECT o.id, o.client FROM mark m JOIN orders o ON o.key=m.key WHERE m.at=?", (int(b["undo"]),)).fetchall()
+                db.executemany("UPDATE orders SET state='sent' WHERE id=?", [(r["id"],) for r in l])
+                db.execute("DELETE FROM mark WHERE at=?", (int(b["undo"]),))
+                cards(db, list({r["client"] for r in l}))
+                return {"ok": True}
+            until, to = day_of(b.get("until")), b.get("state")
+            if not until or to not in ("done", "back", "off"):
+                raise ValueError("Choose a day and a result.")
+            now = int(time.time())
+            l = db.execute("SELECT id, key, client, paid FROM orders WHERE state='sent' AND (day<=? AND day<>'' OR day='' AND ?)", (until, int(bool(b.get("undated"))))).fetchall()
+            db.executemany("INSERT OR REPLACE INTO mark VALUES(?,?,?,?)", [(r["key"], to, r["paid"], now) for r in l])
+            db.executemany("UPDATE orders SET state=? WHERE id=?", [(to, r["id"]) for r in l])
+            cards(db, list({r["client"] for r in l}))
+            return {"n": len(l), "undo": now}
         if what == "good":
             db.execute("INSERT INTO good(code, name, price) VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET name=excluded.name, price=excluded.price", (str(b["code"])[:80], str(b.get("name") or "")[:80], number(b.get("price"))))
             return {"ok": True}
@@ -978,20 +1169,27 @@ def ask(out, d: dict) -> dict:
     k, page = d.get("see"), int(d["page"]) if str(d.get("page") or "").isdigit() else 0
     with Book(out) as db:
         if k == "clients":
-            return clients(db, d.get("q", ""), d.get("sort", "last"), page)
+            return clients(db, d.get("q", ""), d.get("sort", "last"), page, d.get("gov", ""), d.get("town", ""), d.get("group", ""))
         if k == "client":
             c = card(db, int(d["id"])) if str(d.get("id") or "").isdigit() else None
             if not c:
                 raise ValueError("This client was not found.")
             for r in c["orders"]:
                 r["tel"] = json.loads(r["tel"])
-            return {**c, "perhaps": perhaps(db, c["id"])}
+            return {**c, "perhaps": perhaps(db, c["id"]), "tied": [{**_client(r), "why": r["why"], "what": r["what"]} for r in db.execute("SELECT c.*, t.why, t.what FROM tie t JOIN client c ON c.id=CASE WHEN t.a=? THEN t.b ELSE t.a END WHERE t.a=? OR t.b=? LIMIT 12", (c["id"],) * 3)]}
         if k == "orders":
-            return orders(db, d.get("q", ""), d.get("state", ""), d.get("from", ""), d.get("to", ""), d.get("code", ""), page)
+            return orders(db, d.get("q", ""), d.get("state", ""), d.get("from", ""), d.get("to", ""), d.get("code", ""), page, d.get("gov", ""), d.get("town", ""), d.get("fam", ""), d.get("way", ""))
         if k == "goods":
-            return goods_(db, d.get("q", ""), d.get("sort", "sold"), page)
+            return goods_(db, d.get("q", ""), d.get("sort", "sold"), page, d.get("fam", ""))
         if k == "numbers":
-            return numbers(db, d.get("year", ""))
+            m = numbers(db, d.get("year", ""))
+            s = db.execute("SELECT COUNT(*), COALESCE(SUM(sum),0) FROM client WHERE kind='shop'").fetchone()
+            return {**m, "years_": m["years"], **market.overview(db, d.get("year", "")), "shops": {"n": s[0], "sum": s[1]}}
+        if k == "places":
+            return market.places(db, d.get("year", ""))
+        if k == "check":
+            old = [dict(r) for r in db.execute("SELECT substr(day,1,4) AS k, COUNT(*) AS n, SUM(COALESCE(cod, price, 0)) AS sum FROM orders WHERE state='sent' GROUP BY k ORDER BY k")]
+            return {**market.doubts(db, page), "old": {"n": sum(r["n"] for r in old), "sum": sum(r["sum"] or 0 for r in old), "years": old, "until": (date.today() - timedelta(45)).isoformat()}}
         if k == "who":
             return {"client": known_as(db, d.get("tel", ""))}
     raise ValueError("The request could not be read.")

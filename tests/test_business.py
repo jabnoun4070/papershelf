@@ -29,8 +29,8 @@ def book(p, *rows, head=HEAD, above=3):
     w.save(p)
 
 
-ROWS = [L(D(1), "Selma Ferch", "98111222", "rue des pins Sousse", "moss-1", 30), L(None, "Bruno Aldane", "22 333 444\n55 666 777", "Sfax centre", "2 x moss-1\nroof-9", 90, "Retour", "Retour"), L(D(2), "Nora Weil", 97123456, "Gabès", "roof-9", 45, "envoyé", ""),
-        L(D(2, 4), "Selma Ferch", "21000333", "rue des lilas Sousse", "roof-9", 45), L(None, "Selma Ferch", "24999888", "Tozeur", "roof-9", 45), L(D(9, 4), "Bruno Aldane", "22333444", "Sfax route de Tunis", "moss-1", 30, "Retour", "Retour")]
+ROWS = [L(D(1), "Selma Ferch", "98111222", "rue des pins Akouda", "moss-1", 30), L(None, "Bruno Aldane", "22 333 444\n55 666 777", "Sfax centre", "2 x moss-1\nroof-9", 90, "Retour", "Retour"), L(D(2), "Nora Weil", 97123456, "Gabès", "roof-9", 45, "envoyé", ""),
+        L(D(2, 4), "Selma Ferch", "21000333", "rue des lilas Akouda", "roof-9", 45), L(None, "Selma Ferch", "24999888", "Tozeur", "roof-9", 45), L(D(9, 4), "Bruno Aldane", "22333444", "Sfax route de Tunis", "moss-1", 30, "Retour", "Retour")]
 
 
 @pytest.fixture
@@ -62,7 +62,7 @@ def test_a_client_is_known_by_the_number_and_moves(shop):
     c = see(shop, "clients", q="selma")
     assert c["n"] == 2                          # the third Selma lives elsewhere and has another number: only the reader knows
     one = see(shop, "client", id=next(r["id"] for r in c["rows"] if r["n"] == 2))
-    assert [(x["v"], x["old"]) for x in one["tel"]] == [("21000333", False), ("98111222", True)] and [(x["v"], x["old"]) for x in one["street"]] == [("rue des lilas Sousse", False), ("rue des pins Sousse", True)]
+    assert [(x["v"], x["old"]) for x in one["tel"]] == [("21000333", False), ("98111222", True)] and [(x["v"], x["old"]) for x in one["street"]] == [("rue des lilas Akouda", False), ("rue des pins Akouda", True)]
     assert one["sold"] == 2 and one["sum"] == 91 and len(one["perhaps"]) == 1
     B.do(shop, {"do": "join", "id": one["id"], "with": one["perhaps"][0]["id"]}, None)
     assert see(shop, "clients", q="selma")["n"] == 1

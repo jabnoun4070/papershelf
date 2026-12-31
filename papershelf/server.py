@@ -284,11 +284,11 @@ class Handler(SimpleHTTPRequestHandler):
         if path == "/api/business/good.webp":
             b = business.picture(self.out, ask.get("code", ""))
             return self._send(200, b, "image/webp") if b else self._send(404, b"")
-        if path == "/api/business/orders.xlsx":
+        if path in ("/api/business/orders.xlsx", "/api/business/clients.xlsx"):
             with tempfile.TemporaryDirectory() as t:
-                p = Path(t) / "orders.xlsx"
-                business.export(self.out, p, ask)
-                return self._send(200, p.read_bytes(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", {"Content-Disposition": f'attachment; filename="Orders {time.strftime("%Y-%m-%d")}.xlsx"'})
+                p, who = Path(t) / "orders.xlsx", path.endswith("clients.xlsx")
+                (business.export_clients if who else business.export)(self.out, p, ask)
+                return self._send(200, p.read_bytes(), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", {"Content-Disposition": f'attachment; filename="{'Clients' if who else 'Orders'} {time.strftime("%Y-%m-%d")}.xlsx"'})
         if path == "/api/gist":
             try:
                 return self._json(gist.do(self.out, {"id": ask.get("id")}))

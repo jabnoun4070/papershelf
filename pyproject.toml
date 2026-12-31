@@ -26,7 +26,7 @@ Homepage = "https://github.com/jabnoun4070/papershelf"
 packages = ["papershelf"]
 
 [tool.setuptools.package-data]
-papershelf = ["subjects.json", "widths.json", "places.json", "show/*", "fonts/*", "packs/*.txt", "see/*", "letters/*.txt", "tessdata/*", "readers/*", "words/*", "certs/*", "web/*", "web/fonts/*", "web/types/*", "web/legal/*", "web/guide/*", "web/vendor/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*"]
+papershelf = ["subjects.json", "widths.json", "places.json", "tunisia.json", "show/*", "fonts/*", "packs/*.txt", "see/*", "letters/*.txt", "tessdata/*", "readers/*", "words/*", "certs/*", "web/*", "web/fonts/*", "web/types/*", "web/legal/*", "web/guide/*", "web/vendor/*", "web/vendor/katex/*", "web/vendor/katex/fonts/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
