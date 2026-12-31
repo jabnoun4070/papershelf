@@ -119,7 +119,8 @@ PROGRAMS = (".exe", ".msi", ".dll", ".iso", ".apk", ".sys", ".bin", ".dat", ".lo
 
 def look_all(source: Path, more, out: Path, known=None, packs=None) -> dict:
     """The files of the main folder and of the other folders of the reader. An unplugged disk does not empty the library."""
-    from . import bundles, choose
+    from . import bundles, business, choose
+    away = business.apart(out, [source, *(more or [])])      # the folder of a shop has a place of its own
     rule, packs = bundles.rules(out), packs if packs is not None else []
     only = choose.all_rules(out)
     found = choose.narrow(bundles.look(source, out, rule, packs), only.get(os.path.normcase(str(source))))
@@ -134,7 +135,8 @@ def look_all(source: Path, more, out: Path, known=None, packs=None) -> dict:
                 extra[p] = s
     if len(extra) > MOST:
         extra = dict(sorted(extra.items(), key=lambda x: -x[1][1])[:MOST])
-    return {**extra, **found}
+    both = {**extra, **found}
+    return {k: v for k, v in both.items() if not any(business._under(k, f) for f in away)} if away else both
 
 
 def other_folders(out: Path) -> list:

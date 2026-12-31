@@ -5268,5 +5268,13 @@ Lang.add({
 "I speak with my notice, and softly": "أتكلم مع إشعاري وبهدوء",
 "The sound comes together with the words, I say your name first, and I read in one language.": "يأتي الصوت مع الكلام، وأقول اسمك أولًا، وأقرأ بلغة واحدة.",
 "Type a phone number under “New order”: when the client is known, the name and the address come by themselves.": "اكتب رقم الهاتف في «طلب جديد»: إذا كان الزبون معروفًا يأتي الاسم والعنوان وحدهما.",
-"Report or thesis": "تقرير أو مذكرة"
+"Report or thesis": "تقرير أو مذكرة",
+"read about them": "قُرئ عنه",
+"like in the e-mail address": "كما في عنوان البريد",
+"has this number already": "لديه هذا الرقم من قبل",
+"is here already, open the card": "موجود من قبل، افتح البطاقة",
+"Choose the folder of your shop, with the order files": "اختر مجلد متجرك وفيه ملفات الطلبات",
+"I am looking for order files near your library …": "أبحث عن ملفات طلبات قرب مكتبتك…",
+"I found order files here:": "وجدت ملفات طلبات هنا:",
+"This folder lies in your library: keep its files off the shelves and out of the search": "هذا المجلد داخل مكتبتك: أبقِ ملفاته خارج الرفوف والبحث"
 });

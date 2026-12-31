@@ -158,3 +158,27 @@ def test_it_stays_here(shop, tmp_path):
     before = {p: p.read_bytes() for p in (tmp_path / "books").rglob("*") if p.is_file()}
     B.do(shop, {"do": "forget"}, None)
     assert not (shop / "business.db").exists() and not B.state(shop)["on"] and before == {p: p.read_bytes() for p in (tmp_path / "books").rglob("*") if p.is_file()}
+
+
+def test_a_shop_inside_the_library_has_its_own_place(shop, tmp_path):
+    from papershelf import library as L
+    top = tmp_path / "home"
+    (top / "letters").mkdir(parents=True)
+    (top / "letters" / "a.txt").write_text("moss")
+    assert set(L.look_all(top, [], shop)) == {str(top / "letters" / "a.txt")}
+    (tmp_path / "books").rename(top / "books")                 # the reader moves the folder into the library
+    assert set(L.look_all(top, [], shop)) == {str(top / "letters" / "a.txt")} and B.state(shop)["folders"] == [str(top / "books")]
+    B.read(shop)
+    assert see(shop, "orders")["n"] == 6
+    B.do(shop, {"do": "set", "apart": {"folder": str(top / "books"), "yes": False}}, None)
+    assert len(L.look_all(top, [], shop)) == 2
+    work = keeper.Work()                                       # a folder whose files are on the shelves already stays there until the reader says otherwise
+    B.do(shop, {"do": "set", "folders": [str(top / "books"), str(top / "letters")]}, work, lambda f: f.endswith("letters"))
+    assert B.state(shop)["inside"] == [str(top / "books"), str(top / "letters")]
+
+
+def test_folders_with_order_books_are_proposed(shop, tmp_path):
+    (tmp_path / "home").mkdir()
+    (tmp_path / "poems").mkdir()
+    (tmp_path / "poems" / "a.csv").write_text("title;year\nmoss;1900\n")
+    assert [r["path"] for r in B.likely(shop, [str(tmp_path / "home")]) if str(tmp_path) in r["path"]] == [str(tmp_path / "books")]

@@ -5268,5 +5268,13 @@ Lang.add({
 "I speak with my notice, and softly": "Je parle avec mon message, et doucement",
 "The sound comes together with the words, I say your name first, and I read in one language.": "Le son arrive avec les mots, je dis d'abord votre nom, et je lis dans une seule langue.",
 "Type a phone number under “New order”: when the client is known, the name and the address come by themselves.": "Tapez un numéro sous « Nouvelle commande » : si le client est connu, le nom et l'adresse viennent seuls.",
-"Report or thesis": "Rapport ou mémoire"
+"Report or thesis": "Rapport ou mémoire",
+"read about them": "lu à son sujet",
+"like in the e-mail address": "comme dans l'adresse e-mail",
+"has this number already": "a déjà ce numéro",
+"is here already, open the card": "est déjà là, ouvrir la fiche",
+"Choose the folder of your shop, with the order files": "Choisissez le dossier de votre boutique, avec les fichiers de commandes",
+"I am looking for order files near your library …": "Je cherche des fichiers de commandes près de votre bibliothèque …",
+"I found order files here:": "J'ai trouvé des fichiers de commandes ici :",
+"This folder lies in your library: keep its files off the shelves and out of the search": "Ce dossier est dans votre bibliothèque : garder ses fichiers hors des étagères et de la recherche"
 });

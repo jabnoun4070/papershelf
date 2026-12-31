@@ -278,7 +278,7 @@ class Handler(SimpleHTTPRequestHandler):
             return self._json(self._logos_state())
         if path == "/api/business":
             try:
-                return self._json(business.ask(self.out, ask) if ask.get("see") else business.about(self.out, self.server.till))
+                return self._json({"rows": business.likely(self.out, [read_json(self.out / "source.json", {}).get("folder", ""), *other_folders(self.out)])} if ask.get("see") == "likely" else business.ask(self.out, ask) if ask.get("see") else {**business.about(self.out, self.server.till), "tops": [read_json(self.out / "source.json", {}).get("folder", ""), *other_folders(self.out)]})
             except ValueError as e:
                 return self._json({"error": str(e)}, 404)
         if path == "/api/business/good.webp":
@@ -2067,8 +2067,15 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     if d.get("do") == "pick":
                         from . import desk
-                        return self._json({"folder": str(desk.choose() or "")})
-                    return self._json(business.do(self.out, d, self.server.till))
+                        top = Path(read_json(self.out / "source.json", {}).get("folder") or Path.home())
+                        return self._json({"folder": str(desk.choose("Choose the folder of your shop, with the order files", str(top.parent)) or "")})
+                    def shelved(f):
+                        with opened(self.out) as db:
+                            return any(business._under(p, f) for p in (os.path.join(read_json(self.out / "source.json", {}).get("folder", ""), k) for k in db.files()))
+                    r = business.do(self.out, d, self.server.till, shelved)
+                    if d.get("do") == "set" and self.watcher:
+                        self.watcher.wake.set()
+                    return self._json(r)
                 except (ValueError, KeyError, TypeError, OSError) as e:
                     return self._json({"error": str(e) if isinstance(e, ValueError) else "The request could not be read."}, 400)
             if self.path == "/api/gist":

@@ -74,11 +74,68 @@ class Book:
 
 def state(out) -> dict:
     d = vault.shaped(vault.load(Path(out) / STATE, {}), folders=list)
-    return {"on": bool(d.get("on")), "name": str(d.get("name") or "")[:60], "folders": [str(f) for f in d.get("folders") or []][:8], "backup": bool(d.get("backup")), "fee": d.get("fee") if isinstance(d.get("fee"), (int, float)) else 0}
+    return {"on": bool(d.get("on")), "name": str(d.get("name") or "")[:60], "folders": [str(f) for f in d.get("folders") or []][:8], "backup": bool(d.get("backup")), "inside": [str(f) for f in d.get("inside") or []][:8], "fee": d.get("fee") if isinstance(d.get("fee"), (int, float)) else 0}
 
 
 def _keep(out, d: dict) -> None:
     vault.save(Path(out) / STATE, d)
+
+
+def _under(p, top) -> bool:
+    a, b = os.path.normcase(os.path.abspath(p)), os.path.normcase(os.path.abspath(top))
+    return a.startswith(b.rstrip("\\/") + os.sep)
+
+
+def apart(out, tops: list) -> list[str]:
+    """The folders of the shop that lie inside a folder of the library: the library does not read them. One that was moved in there is followed."""
+    conf = state(out)
+    if not conf["on"]:
+        return []
+    moved = False
+    for n, f in enumerate(conf["folders"]):
+        if not os.path.isdir(f):
+            new = next((x for t in tops if os.path.isdir(x := os.path.join(str(t), re.split(r"[\\/]", f.rstrip("\\/"))[-1])) and x not in conf["folders"]), "")
+            if new:
+                conf["folders"][n], moved = new, True
+    if moved:
+        _keep(out, conf)
+        _LOOKED.pop(str(out), None)
+    return [f for f in conf["folders"] if f not in conf["inside"] and any(_under(f, t) for t in tops)]
+
+
+def likely(out, tops: list, most=5.0) -> list[dict]:
+    """Folders near the library that hold order books, so that nobody has to look for them."""
+    end, home, got = time.time() + most, Path.home(), []
+    roots = list(dict.fromkeys([*(str(Path(t).parent) for t in tops), *(str(home / n) for n in ("Downloads", "Documents", "Desktop"))]))
+    skip = {os.path.normcase(os.path.abspath(x)) for x in [out, *tops]}
+    for root in roots:
+        try:
+            l = sorted((e.path for e in os.scandir(root) if e.is_dir(follow_symlinks=False) and not e.name.startswith((".", "$"))), key=lambda p: -os.path.getmtime(p))
+        except OSError:
+            continue
+        for top in l[:60]:
+            if os.path.normcase(os.path.abspath(top)) in skip or any(g["path"] == top for g in got):
+                continue
+            files, seen = [], 0
+            for d, dirs, names in os.walk(top):
+                dirs[:] = [x for x in dirs if not x.startswith((".", "$")) and x not in ("node_modules", "site-packages")][:40] if d.count(os.sep) - top.count(os.sep) < 3 else []
+                seen += len(names)
+                files += [Path(d) / n for n in names if n.lower().endswith((".xlsx", ".csv")) and not n.startswith((".", "~$"))]
+                if seen > 5000 or time.time() > end:
+                    break
+            n = 0
+            for f in sorted(files, key=lambda f: -f.stat().st_mtime)[:6]:
+                if time.time() > end or n > 4:
+                    break
+                try:
+                    n = max(n, sum(len(table(s)) for s in sheets(f)) if f.stat().st_size < 4e6 else 0)
+                except Exception:
+                    continue
+            if n > 4:
+                got.append({"path": top, "files": len(files)})
+            if time.time() > end:
+                return got[:4]
+    return got[:4]
 
 
 # ---------- single things ----------
@@ -787,7 +844,8 @@ def about(out, work=None) -> dict:
     with Book(out) as db:
         src = [dict(r) for r in db.execute("SELECT path, kind, n, first, last, say FROM src WHERE n>0 OR say<>'' ORDER BY kind, last DESC")]
         n = db.execute("SELECT (SELECT COUNT(*) FROM orders), (SELECT COUNT(*) FROM client), (SELECT COUNT(DISTINCT code) FROM item), (SELECT COALESCE(SUM(n),0) FROM src)").fetchone()
-    return {**conf, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
+        couriers = [r[0] for r in db.execute("SELECT courier FROM orders WHERE courier<>'' GROUP BY courier COLLATE NOCASE ORDER BY COUNT(*) DESC LIMIT 12")]
+    return {**conf, "states": {k: v[0] for k, v in STATES.items()}, "govs": list(GOVS), "couriers": couriers, "src": src, "gone": [f for f in conf["folders"] if not Path(f).is_dir()], "orders": n[0], "clients": n[1], "goods": n[2], "read": n[3], "work": work or {}}
 
 
 def _add(db, d: dict, hid: int) -> int:
@@ -828,7 +886,7 @@ def _order(b: dict) -> dict:
     return d
 
 
-def do(out, b: dict, work) -> dict:
+def do(out, b: dict, work, on_shelves=None) -> dict:
     what = b.get("do")
     if what == "set":
         conf = state(out)
@@ -841,7 +899,12 @@ def do(out, b: dict, work) -> dict:
                     raise ValueError(f"This folder was not found: {f}")
                 if Path(f).resolve().is_relative_to(Path(out).resolve()) or Path(out).resolve().is_relative_to(Path(f).resolve()):
                     raise ValueError("Choose a folder outside of the library.")
-            conf["folders"] = list(dict.fromkeys(l))
+            old, conf["folders"] = conf["folders"], list(dict.fromkeys(l))
+            # files of the library that lie in there already stay on the shelves until the reader says otherwise
+            conf["inside"] = [f for f in conf["folders"] if f in conf["inside"] or f not in old and on_shelves is not None and on_shelves(f)]
+        if isinstance(b.get("apart"), dict):
+            f, yes = str(b["apart"].get("folder")), bool(b["apart"].get("yes"))
+            conf["inside"] = [x for x in conf["inside"] if x != f] + ([f] if f in conf["folders"] and not yes else [])
         if isinstance(b.get("backup"), bool):
             conf["backup"] = b["backup"]
         conf["on"] = True
