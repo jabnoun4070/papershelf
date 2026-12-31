@@ -40,8 +40,10 @@ def arabic(page: Image.Image, found: list, heard: list | None = None, plain: Ima
             read = lambda im: ocr._arabic(im.convert("RGB"), t, 200, latin)[0]
             good = lambda l: sum(w[5] > 80 and bool(LETTERS.search(w[4])) for w in l)
             all_ = read(page)
+            reads = [all_]
             if plain is not None and plain.size == page.size and script == "Arabic":
-                all_ = max(all_, read(plain), key=good)
+                reads.append(read(plain))
+                all_ = max(reads, key=good)
             words = [w for w in all_ if LETTERS.search(w[4]) and w[5] > 55]
         except (OSError, RuntimeError, ValueError):
             return [], False
@@ -63,8 +65,51 @@ def arabic(page: Image.Image, found: list, heard: list | None = None, plain: Ima
             for w in more:
                 if LETTERS.search(w[4]) if len(w) < 10 else re.search(r"\d", w[4]):
                     _vote(w, [v for v in (words if len(w) < 10 else all_) if min(w[2], v[2]) - max(w[0], v[0]) > .6 * max(w[2] - w[0], v[2] - v[0]) and v[1] < (w[1] + w[3]) / 2 < v[3]])
+            _printed_lines(more, reads)
         heard += more or all_
     return out, script == "Arabic" and len(out) > .25 * len(found) or len(out) > .5 * len(found)
+
+
+def _printed_lines(more: list, reads: list) -> None:
+    """Clean print is read best by the reader of whole lines. Where it was sure of every word of a line, and the line holds no Latin letters or formulas, its words stand."""
+    rows: dict = {}
+    for w in more:
+        rows.setdefault(w[8], []).append(w)
+    for n, row in rows.items():
+        ar = [w for w in row if LETTERS.search(w[4])]
+        comma = [w for w in row if re.fullmatch(r"[A-Za-z]", w[4]) and w[5] < 75]      # a comma between two words, taken for a letter
+        if not ar or any(re.search(r"[A-Za-zÀ-ÿΔ=<>+×°]", w[4]) for w in row if w not in comma):
+            continue
+        x0, x1, h = min(w[0] for w in row), max(w[2] for w in row), float(np.median([w[3] - w[1] for w in ar]))
+        y0, y1 = min(w[1] for w in ar), max(w[3] for w in ar)
+        best, sure = None, 0.0
+        for l in reads:
+            own = [v for v in l if v[0] > x0 - .5 * h and v[2] < x1 + .5 * h and y0 < (v[1] + v[3]) / 2 < y1 and str(v[4]).strip()]
+            words = [v for v in own if LETTERS.search(v[4])]
+            if not words or len(words) < 2 and len(re.sub(r"\W", "", words[0][4])) < 4:
+                continue
+            least, far = min(v[5] for v in words), sorted((v[0], v[2]) for v in own)
+            gaps = max([far[0][0] - min(w[0] for w in ar), max(w[2] for w in ar) - max(b for _, b in far), *(q[0] - p[1] for p, q in zip(far, far[1:]))])
+            if least >= 84 and gaps < 1.3 * h and not any(v[5] < 60 and len(str(v[4]).strip()) > 1 for v in own) and least > sure:
+                best, sure = own, least
+        if best is None:
+            continue
+        a, b = (_plain(re.sub(r"[^\w]", "", "".join(v[4] for v in sorted(l, key=lambda v: -v[2])))) for l in (ar, [v for v in best if LETTERS.search(v[4])]))
+        if difflib.SequenceMatcher(None, a, b, autojunk=False).ratio() < .5:      # the two saw something quite different: that is no clean print
+            continue
+        for w in ar:
+            more.remove(w)
+        for w in [w for w in row if w not in ar and w not in comma]:      # a sign that was all the other reader saw of a word
+            if any(LETTERS.search(v[4]) and min(v[2], w[2]) - max(v[0], w[0]) > .5 * (v[2] - v[0]) for v in best):
+                more.remove(w)
+        for w in comma:
+            w[4], w[5] = "،", 90
+            del w[9:]
+        for v in best:
+            if len(str(v[4]).strip()) == 1 and v[5] < 60:
+                continue
+            if LETTERS.search(v[4]) or not any(min(v[2], w[2]) - max(v[0], w[0]) > .5 * (v[2] - v[0]) for w in row if w not in ar):
+                more.append([v[0], y0, v[2], y1, v[4], 96, y1 - y0, y1, n])
 
 
 MONTHS = "جانفي فيفري مارس أفريل ماي جوان جويلية أوت سبتمبر أكتوبر نوفمبر ديسمبر يناير فبراير أبريل مايو يونيو يوليو أغسطس".split()
@@ -533,19 +578,122 @@ def _say(lines: list, cut: Image.Image | None = None) -> dict:
     return {"say": lines} if lines else {}
 
 
+def _edge_off(I: np.ndarray, raw: np.ndarray) -> np.ndarray:
+    """The dark table beside the sheet, seen at the edge of the photo, is no part of the page."""
+    import cv2
+    H, W = I.shape
+    m = ((I > 60) & (raw.mean(2) < 110)).astype(np.uint8)
+    n, lab, st, _ = cv2.connectedComponentsWithStats(cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8)))
+    I = I.copy()
+    for i in range(1, n):
+        x, y, w, h, a = (int(v) for v in st[i])
+        at = (y <= 2 or y + h >= H - 2) and w > .3 * W and h < .12 * H, (x <= 2 or x + w >= W - 2) and h > .3 * H and w < .12 * W
+        if any(at) and a > .3 * w * h:
+            z = slice(max(0, y - 14), y + h + 14), slice(max(0, x - 14), x + w + 14)
+            I[z][cv2.dilate((lab[z] == i).astype(np.uint8), np.ones((27, 27), np.uint8)) > 0] = 0
+    return I
+
+
+def form(seen: dict) -> tuple:
+    """The page made straight along its ruled lines: (page, ink, the words that were read, its tables, its squares to tick, what a hand wrote or stamped)."""
+    from . import ruled
+    from .remake import ink
+    page, heard = seen["page"].convert("RGB"), [list(w) for w in seen.get("heard") or []]
+    size = .64 * float(np.median([b[3] - b[1] for b in seen["arabic"]] or [60]))
+    a, I = np.asarray(page), seen["I"]
+    try:
+        found = ruled.tables(I, ruled.coloured(a), size)
+        way = ruled.bend(found, I.shape) if found else None
+        if way:
+            flat = ruled.straight(page, way)
+            b = np.asarray(flat)
+            again = ruled.tables(ink(b), ruled.coloured(b), size)
+            if len(again) == len(found) and all(len(x["cells"]) == len(y["cells"]) for x, y in zip(again, found)):
+                page, a, I, found = flat, b, ink(b), again
+                for w in heard:
+                    w[:4] = ruled.moved(w[:4], way)
+        pen = ruled.coloured(a)
+        if found:
+            a = ruled.without(a, I, pen, found)
+            I = ink(a)
+    except (ValueError, IndexError, np.linalg.LinAlgError):      # lines that fit no net: the page stays as it is
+        found, pen = [], ruled.coloured(a)
+    I = _edge_off(I, a)
+    a, I = a.copy(), I.copy()
+    boxes = ruled.ticks(I, pen, size)
+    for b in boxes:                             # they are drawn again, and no word reaches into them
+        z = slice(max(0, b[1] - 3), b[3] + 3), slice(max(0, b[0] - 3), b[2] + 3)
+        a[z], I[z] = 255, 0
+        for w in list(heard):
+            if w[1] < (b[1] + b[3]) / 2 < w[3] and min(w[2], b[2]) - max(w[0], b[0]) > 0:
+                left, right = b[0] - w[0], w[2] - b[2]
+                if max(left, right) < .25 * (b[2] - b[0]) or str(w[4]).strip() in ("□", "[", "]", "[]", "ا", "O", "0"):
+                    heard.remove(w)
+                elif right > left:
+                    w[0] = b[2] + 3
+                else:
+                    w[2] = b[0] - 3
+    a[(I < 14) & ~pen] = 255                    # the paper is white, not nearly
+    return Image.fromarray(a), I, heard, found, boxes, ruled.hands(I, pen, size)
+
+
+def _by_hand(lines: list, box, hand: np.ndarray, I: np.ndarray) -> None:
+    """Words that lie under a stamp or a signature, or are one, are never set in letters: they stay in the picture."""
+    x0, y0, x1, y1 = box
+    for ln in lines:
+        x, y, w, h = ln["b"]
+        z = slice(max(0, int(y0 + y * (y1 - y0))), int(y0 + (y + h) * (y1 - y0)) + 1), slice(max(0, int(x0 + x * (x1 - x0))), int(x0 + (x + w) * (x1 - x0)) + 1)
+        dark = I[z] > 40
+        if dark.any() and (hand[z] & dark).sum() > .2 * dark.sum():
+            ln["no"] = 1
+
+
+def _bold(said: list, got: list, I: np.ndarray) -> None:
+    """The lines in bold letters, when a page has both: their strokes are thicker than those of the others."""
+    import cv2
+    all_ = []
+    for lines, (x0, y0, x1, y1) in zip(said, got):
+        for ln in lines:
+            if ln.get("no") or len(re.findall(r"\w", ln["t"])) < 3:
+                continue
+            x, y, w, h = ln["b"][0] * (x1 - x0) + x0, ln["b"][1] * (y1 - y0) + y0, ln["b"][2] * (x1 - x0), ln["b"][3] * (y1 - y0)
+            m = (I[int(y):int(y + h) + 1, int(x):int(x + w) + 1] > 110).astype(np.uint8)
+            if m.sum() > 50:
+                d = cv2.distanceTransform(m, cv2.DIST_L2, 5)
+                all_.append((ln, float(np.percentile(d[m > 0], 85)), h))
+    if len(all_) < 2:
+        return
+    usual = float(np.median([h for *_, h in all_]))
+    thick = [t / min(1.6, max(.8, h / usual)) for _, t, h in all_]
+    thin = min(thick)
+    for (ln, *_), t in zip(all_, thick):
+        if t > 1.13 * thin:
+            ln["f"] = 1
+
+
 def whole(seen: dict) -> dict:
     """The model of a page that is kept as it looks."""
-    I, page = seen["I"], seen["page"]
+    page, I, heard, tables, boxes, hand = form(seen)
     high = float(np.median([b[3] - b[1] for b in seen["arabic"]] or [40]))
     got = blocks(I, high)
     if not got:
         raise ValueError("No printed text was found on this picture.")
-    X0, Y0, X1, Y1 = min(b[0] for b in got), min(b[1] for b in got), max(b[2] for b in got), max(b[3] for b in got)
+    all_ = [*got, *boxes, *([t["xs"][0], t["ys"][0], t["xs"][-1], t["ys"][-1]] for t in tables)]
+    X0, Y0, X1, Y1 = min(b[0] for b in all_), min(b[1] for b in all_), max(b[2] for b in all_), max(b[3] for b in all_)
     m = .05 * (X1 - X0)
     X0, Y0, X1, Y1 = X0 - m, Y0 - m, X1 + m, Y1 + m
     k = (842.0 if X1 - X0 > 1.15 * (Y1 - Y0) else 595.0) / (X1 - X0)
-    odd = dictionary()
-    items = [{"type": "image", **_say(told(seen.get("heard") or [], b, odd), page.crop(b)), "x": round((b[0] - X0) * k, 2), "y": round((b[1] - Y0) * k, 2), "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "src": white(page.crop(b)), "kept": 1, "id": n + 1} for n, b in enumerate(got)]
+    odd, said = dictionary(), []
+    for b in got:
+        said.append(told(heard, b, odd))
+        _by_hand(said[-1], b, hand, I)
+    _bold(said, got, I)
+    items = [{"type": "image", **_say(said[n], page.crop(b)), "x": round((b[0] - X0) * k, 2), "y": round((b[1] - Y0) * k, 2), "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "src": white(page.crop(b)), "kept": 1, "id": n + 1} for n, b in enumerate(got)]
+    for b in boxes:
+        items.append({"type": "rect", "x": round((b[0] - X0) * k, 2), "y": round((b[1] - Y0) * k, 2), "w": round((b[2] - b[0]) * k, 2), "h": round((b[3] - b[1]) * k, 2), "stroke": "#161616", "sw": round(max(.5, b[4] * k), 2), "r": [0, 0, 0, 0], "id": len(items) + 1})
+    for n, t in enumerate(tables):              # its lines are real ones now
+        items.append({"type": "table", "x": round((t["xs"][0] - X0) * k, 2), "y": round((t["ys"][0] - Y0) * k, 2), "w": round((t["xs"][-1] - t["xs"][0]) * k, 2), "h": round((t["ys"][-1] - t["ys"][0]) * k, 2), "xs": [round((v - t["xs"][0]) * k, 2) for v in t["xs"]], "ys": [round((v - t["ys"][0]) * k, 2) for v in t["ys"]],
+                      "cells": t["cells"], "stroke": "#161616", "sw": round(max(.5, t["sw"] * k), 2), "id": len(items) + 1})
     return {"w": round((X1 - X0) * k, 1), "h": round((Y1 - Y0) * k, 1), "items": items, "fonts": [], "checks": [], "page": 1, "kept": "arabic", "view": [int(v) for v in (X0, Y0, X1, Y1)]}
 
 

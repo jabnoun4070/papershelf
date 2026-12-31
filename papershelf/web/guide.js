@@ -10,6 +10,10 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.25, "money", "Your shop, understood", "Addresses, names and products are put in order. A map shows where your orders go, and the overview says what comes back, who comes again and what to do about it.", "business"],
+  [2.25, "clock", "Nothing gets lost while I work", "At work now shows what is running, with a way to stop it. A check of references goes on after an update.", "research/check"],
+  [2.25, "globe", "Translate any document", "The button is on the page of every document. A small model made only for translating can be fetched, and you can test it here.", "quick"],
+  [2.25, "wand", "Forms with stamps, rebuilt", "I say first whether a photo is worth it. Tables are drawn again, print becomes letters, and the page goes on to Word or a quick task.", "quick?task=rebuild"],
   [2.24, "convert", "A PDF as Word that looks like the original", "Fonts, tables, columns, logos, stamps, headers and footers stay in their place, and formulas become real equations. Quick tasks, Convert, Word.", "quick"],
   [2.24, "pen", "I propose what you wrote before", "When you correct a person or add an order, posts, institutes, products and couriers that I know come up while you type.", "people"],
   [2.23, "money", "Your shop", "Orders, client cards, products and numbers from the Excel files that you keep. Type a phone number, and I say who it is and whether their orders come back.", "business"],

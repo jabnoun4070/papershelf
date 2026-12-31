@@ -17,11 +17,11 @@ echo Preparing Papershelf. This happens once and takes a few minutes.
 if not exist "%RUN%" goto failed
 :check
 rem -I: look only at what is installed, never at the unzipped folder
-"%RUN%" -I -c "import sys,papershelf,pypdfium2,pikepdf,PIL,numpy,reportlab,openpyxl,sympy;sys.exit(papershelf.__version__!='2.24.0')" >nul 2>nul
+"%RUN%" -I -c "import sys,papershelf,pypdfium2,pikepdf,PIL,numpy,reportlab,openpyxl,sympy;sys.exit(papershelf.__version__!='2.25.0')" >nul 2>nul
 if not errorlevel 1 goto open
-echo Installing Papershelf 2.24.0. This needs the internet and can take a few minutes...
+echo Installing Papershelf 2.25.0. This needs the internet and can take a few minutes...
 "%RUN%" -m pip install --quiet --disable-pip-version-check --upgrade "%~dp0."
-"%RUN%" -I -c "import sys,papershelf,pypdfium2,pikepdf,PIL,numpy,reportlab,openpyxl,sympy;sys.exit(papershelf.__version__!='2.24.0')"
+"%RUN%" -I -c "import sys,papershelf,pypdfium2,pikepdf,PIL,numpy,reportlab,openpyxl,sympy;sys.exit(papershelf.__version__!='2.25.0')"
 if errorlevel 1 goto failed
 "%RUN%" -I -m papershelf shortcut >nul 2>nul
 echo Done. From now on, use the Papershelf icon on your desktop. This window closes by itself.

@@ -773,6 +773,13 @@ class Handler(SimpleHTTPRequestHandler):
                 return self._json(studio.to_desk(out, d["id"], int(d.get("page", 1)), d))
             elif do == "print":
                 made = studio.print_pages(out, d["id"], d.get("page", 1), d.get("notes", True), d.get("clean", False))
+            elif do == "task":                  # the rebuilt page as a file on the tray of the quick tasks
+                p = studio.for_task(out, d["id"], d.get("page", 1), d.get("notes", True), d.get("clean", False), self.server.tray.root / "rebuilt")
+                return self._json({"file": self.server.tray.point([str(p)])[0]["file"]})
+            elif do == "word":
+                made = studio.word(out, d["id"], int(d.get("page", 1)), d.get("notes", True))
+            elif do == "suits":
+                return self._json(studio.suits(out, d["id"], int(d.get("page", 1))))
             elif do == "sheets":
                 return self._json({"rows": sheet.kept(out)})
             elif do == "sheet":

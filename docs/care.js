@@ -57,8 +57,12 @@ function updates() {
   const u = S.update, say = h("p", {class: "bad", role: "alert"}), box = h("div", {}), fail = e => { say.textContent = why(e); draw.busy = false; };
   const again = async () => { S = await send("api/care"); draw(); };
   const run = async (b, fn) => { b.disabled = true; say.textContent = ""; try { await fn(); } catch (e) { fail(e); b.disabled = false; } };
-  const apply = async () => {
-    const r = await care({do: "apply"}); box.replaceChildren(h("p", {role: "status"}, h("b", {}, "Papershelf closes and opens again. "), "Keep this window open, it comes back by itself.")); draw.busy = true;
+  const apply = async now => {
+    const r = await care({do: "apply", now: now === true});
+    if (r.running) {                            // something is at work: the reader says whether the update waits
+      let quit = false; const rows = h("div", {}, window.Works?.list(r.running)), later = h("button", {class: "btn main", onclick: async () => { later.disabled = true; later.textContent = "The update waits. Keep this window open."; while (!quit && box.isConnected) { await wait(1500); const {rows: l} = await window.Works.now().catch(() => ({})); if (!l) continue; rows.replaceChildren(window.Works.list(l)); if (!l.length) return apply().catch(fail); } }}, "Wait, then update by itself"), at = h("button", {class: "btn", onclick: () => { quit = true; at.disabled = true; at.textContent = "One moment, everything is put away"; apply(true).catch(e => { fail(e); at.disabled = false; }); }}, "Update now");
+      draw.busy = true; box.replaceChildren(h("p", {role: "status"}, h("b", {}, "Something is still running.")), rows, h("p", {class: "note"}, "If you update now, the check of references, downloads, the backup and the order books go on by themselves afterwards. Other work is stopped, and I tell you what it was."), h("div", {class: "acts"}, later, at, h("button", {class: "link", onclick: () => { quit = true; draw.busy = false; draw(); }}, "Cancel"))); return; }
+    box.replaceChildren(h("p", {role: "status"}, h("b", {}, "Papershelf closes and opens again. "), "Keep this window open, it comes back by itself.")); draw.busy = true;
     for (let n = 0; n < 260; n++) { await wait(1000); let w; try { w = await (await fetch("api/where", {cache: "no-store"})).json(); } catch { continue; } if (w.version === r.version || n > 6) { const s = await send("api/care").catch(() => null); if (s?.update.result) { location.reload(); return; } } }
     fail("Papershelf did not come back. Start it from its icon."); };
   const fetchIt = async b => { await care({do: "fetch"}); const bar = h("progress", {max: 1}); b.replaceWith(bar); for (;;) { await wait(400); const w = await send("api/work"); if (w.total) { bar.max = w.total; bar.value = w.done; } if (!w.busy) { if (!w.ok) throw w.say; break; } } await apply(); };

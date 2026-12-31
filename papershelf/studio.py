@@ -182,6 +182,12 @@ def said(out, pid, page, text) -> None:
         ix.again(pid, read_json(Path(out) / "user.json", {}).get(pid, {}), fixes.spoken(Path(out)).get(pid, ""))
 
 
+def suits(out, pid, page) -> dict:
+    """What can be expected of a rebuild, before a minute is spent on it."""
+    from . import suits as s
+    return s.look(picture(out, pid, page))
+
+
 def load(out, pid, page) -> dict:
     p = place(out, pid, page)
     d = vault.load(p, {}) or None
@@ -223,7 +229,8 @@ def to_desk(out, pid, page, d) -> dict:
     return drafts.save(Path(out), {"text": text, "title": "" if text.startswith("# ") else str(d.get("title") or ""), "lang": parts.language(text) if parts.language(text) in ("en", "fr", "ar") else ""})
 
 
-def print_pages(out, pid, which, notes=True, clean=False) -> Path:
+def print_pages(out, pid, which, notes=True, clean=False, to: Path | None = None) -> Path:
+    """to: a folder of the program, when the page only goes on to a quick task."""
     from . import pdftext
     room = spells.Room(Path(out))
     m = room.open(pid)
@@ -231,13 +238,43 @@ def print_pages(out, pid, which, notes=True, clean=False) -> Path:
     data = {"pages": [read_json(place(out, pid, n), None) for n in todo], "notes": {k: bool(notes.get(k, True)) for k in ("mark", "line", "hand")} if isinstance(notes, dict) else bool(notes), "clean": bool(clean)}
     if not todo or None in data["pages"]:
         raise ValueError("This page was not rebuilt yet.")
-    p = room.shelve(f"{m['title'][:70]}, {'clean text' if clean else 'rebuilt'}.pdf", "remake", [pid], folder=PDFS)
+    name = f"{m['title'][:70]}, {'clean text' if clean else 'rebuilt'}.pdf"
+    if to:
+        to.mkdir(parents=True, exist_ok=True)
+        p = to / spells.safe(name, 90)
+    else:
+        p = room.shelve(name, "remake", [pid], folder=PDFS)
     to_pdf(Path(out), data, p, m["title"])
     if not clean:
         try:
             pdftext.lines(p)
         except Exception as e:                  # the page itself is fine: only copying from it is less easy
             print(f"The text of {p.name} was not put together: {type(e).__name__}: {e}", flush=True)
+    return p
+
+
+def for_task(out, pid, page, notes, clean, to: Path) -> Path:
+    """The rebuilt page as a file that the quick tasks can read: Word for an Arabic page, because a PDF loses its letters, and else a PDF."""
+    from . import fromphoto
+    m = read_json(place(out, pid, int(page)), None)
+    if m and not clean and fromphoto.arabic(m):
+        title = spells.Room(Path(out)).open(pid)["title"]
+        return fromphoto.docx(m, to / (spells.safe(title, 70) + ", rebuilt.docx"), title)
+    return print_pages(out, pid, page, notes, clean, to)
+
+
+def word(out, pid, page, notes=True) -> Path:
+    """The rebuilt page as a Word file, in the folder of the rebuilt pages."""
+    from . import twin
+    room = spells.Room(Path(out))
+    m = room.open(pid)
+    with tempfile.TemporaryDirectory(prefix="papershelf-word-") as t:
+        f = for_task(out, pid, page, notes, False, Path(t))
+        if f.suffix == ".pdf":
+            twin.docx(f, Path(t) / "page.docx")
+            f = Path(t) / "page.docx"
+        p = room.shelve(f"{m['title'][:70]}, rebuilt.docx", "remake", [pid], folder=PDFS)
+        shutil.copyfile(f, p)
     return p
 
 

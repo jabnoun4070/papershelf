@@ -1,5 +1,34 @@
 # What changed
 
+## 2.25.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.25.0-parts1.zip`. Your order books are put in order again once, which takes about a minute.
+
+**Business, made anew**
+- **Addresses are understood.** Governorate and town are read out of whatever was typed, in Arabic, French or with digits for letters. An address with no place in it stays without one, and nothing is guessed.
+- **One card for one client.** The phone number decides. Two cards with the same name in the same place are shown to you side by side, and you say whether it is one person.
+- **Products** that were written in several ways are one product, and products of one name with many numbers or colours are one family.
+- **Overview** says in sentences what the orders show: what comes back and what that costs, who comes again and how soon, which places are strong for their size, which products are ordered together. Each sentence opens the orders or clients behind it.
+- **Places.** A map of the governorates by orders, money, clients in 1000 people or returns, and the towns of each.
+- **Clients** can be chosen by governorate, town and kind, sorted by any column, and sent out as an Excel file. A card shows who is connected by the same address or the same profile.
+- **To check** collects what only you can know: orders that were sent and never got a result, doubles, addresses without a town, and wrong numbers.
+
+**Work that takes long**
+- **At work now**, at the bottom of the page, shows everything that runs, with **Stop**.
+- A check of references says when it was done before, and asks whether you want it again. It can be stopped, and goes on from there.
+- An update does not collide with running work. You choose to wait, or to update now. The check of references, downloads, the backup and the order books then go on by themselves.
+- The program ends at once when it is told to. Before, it waited for every question that was still open, so an update seemed to do nothing.
+
+**Translating**
+- **Translate** stands beside **Convert** on the page of every document.
+- A model made only for translating can be fetched, 1.1 GB. It works on your computer, and Warqa's mind stays free for the rest.
+- **Test how well it translates** compares twelve sentences in six directions with a translation by a person, and gives a number for your computer.
+
+**Rebuilding a page**
+- Forms and tables: the lines are found under signatures and stamps, made straight, and drawn as a real table. Printed words become letters, and what a pen or a stamp has left stays as it was.
+- Every photo is looked at first: it suits well, it will partly work, or it is not worth the time, and why. **Which pictures suit best?** says it in short.
+- A rebuilt page goes on: **Make a Word file**, or a quick task, without saving it first.
+
 ## 2.24.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.24.0-parts1.zip`.
