@@ -665,6 +665,32 @@ def verdict(name: str, size: int, friend: bool, conf: dict, inline=False, kind="
     return ("auto", "") if friend else ("ask", "You have not written to this person yet.")
 
 
+PICS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff", ".heic"}
+
+
+def real(head: bytes) -> str:
+    """The ending that a picture or a PDF should have, from its first bytes."""
+    for sign, ext in ((b"\xff\xd8\xff", ".jpg"), (b"\x89PNG\r\n", ".png"), (b"GIF8", ".gif"), (b"BM", ".bmp"), (b"II*\0", ".tif"), (b"MM\0*", ".tif")):
+        if head.startswith(sign):
+            return ext
+    if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+        return ".webp"
+    if head[4:8] == b"ftyp" and head[8:12] in (b"heic", b"heix", b"hevc", b"mif1", b"msf1", b"heim"):
+        return ".heic"
+    return ".pdf" if b"%PDF-" in head[:1024] else ""
+
+
+def called(name: str, head: bytes, subj="") -> str:
+    """The name that a file gets here. A mail program writes blob.jpg on every picture that was pasted, also when it is another kind of picture and says nothing about what is on it."""
+    p, ext = Path(name), real(head)
+    low = p.suffix.lower()
+    if ext and ext != low and low in PICS and (ext in PICS or ext == ".pdf") and {ext, low} not in ({".jpg", ".jpeg"}, {".tif", ".tiff"}):
+        p = p.with_suffix(ext)
+    if re.fullmatch(r"[\d_ -]*(?:blob|image|unnamed|noname|untitled|sans titre|img|attachment)?[\d_ ()-]*", p.stem, re.I) and p.suffix.lower() in PICS and (t := re.sub(r"^(?:\s*(?:re|fwd?|tr|rv)\s*:)+\s*", "", subj or "", flags=re.I).strip()):
+        p = Path(re.sub(r'[\\/:*?"<>|\s]+', " ", t).strip(" .")[:80] + p.suffix)
+    return p.name
+
+
 def inspect(p: Path, name: str) -> str:
     """What is wrong with a file that was fetched, or an empty text. It is looked at and never opened by another program."""
     ext = Path(name).suffix.lower()
@@ -672,7 +698,9 @@ def inspect(p: Path, name: str) -> str:
         head = f.read(8192)
     if head[:2] == b"MZ" or head[:4] in (b"\x7fELF", b"\xca\xfe\xba\xbe", b"\xcf\xfa\xed\xfe") or head[:2] == b"#!":
         return "It is a program with another name."
-    if ext == ".pdf" and b"%PDF-" not in head[:1024] or ext in (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip") and head[:2] != b"PK" or ext in (".jpg", ".jpeg") and head[:2] != b"\xff\xd8" or ext == ".png" and head[:4] != b"\x89PNG":
+    if ext in PICS:
+        return "" if real(head) in PICS else "It is not what its name says."      # a PNG that is called .jpg is still a picture
+    if ext == ".pdf" and b"%PDF-" not in head[:1024] or ext in (".docx", ".xlsx", ".pptx", ".odt", ".ods", ".odp", ".zip") and head[:2] != b"PK":
         return "It is not what its name says."
     if ext == ".pdf":
         import pikepdf
@@ -753,12 +781,12 @@ def _twin(place: Path, f: Path) -> Path | None:
     return None
 
 
-def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
-    """Take attachments into the folder “From mail”. own: the reader pressed the button for these."""
+def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False, place=None) -> str:
+    """Take attachments into the folder “From mail”. own: the reader pressed the button for these. place: {file: its own folder}, for work that was handed in."""
     from .spells import fresh, safe
     out, folder, n, bad, old = Path(out), Path(folder), 0, 0, 0
     with store(out) as db:
-        rows = [dict(r) for r in db.execute(f"SELECT a.*, m.acc, m.box, m.uid, m.name AS who, m.addr, m.at FROM att a JOIN msg m ON m.id=a.msg WHERE a.id IN ({','.join('?' * len(ids))}) AND a.state IN ('auto','ask','late')", ids)]
+        rows = [dict(r) for r in db.execute(f"SELECT a.*, m.acc, m.box, m.uid, m.name AS who, m.addr, m.at, m.subj FROM att a JOIN msg m ON m.id=a.msg WHERE a.id IN ({','.join('?' * len(ids))}) AND a.state IN ('auto','ask','late')", ids)]
     if not folder.is_dir():
         raise ValueError("Your folder was not found, so the files have no place to go.")
     accs = {a["id"]: a for a in state(out)["accounts"]}
@@ -780,13 +808,15 @@ def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
                     mark(r["id"], "gone", "The mail is no longer in the inbox.")
                     bad += 1
                     continue
-                place = folder / "From mail" / (safe(r["who"] or r["addr"].split("@")[0])[:60] or "Someone")
+                home = (place or {}).get(r["id"]) or folder / "From mail" / (safe(r["who"] or r["addr"].split("@")[0])[:60] or "Someone")
                 hold = out / "mail" / "hold"
                 hold.mkdir(parents=True, exist_ok=True)
                 tmp = hold / f"{secrets.token_hex(6)}.tmp"
                 try:
                     tmp.write_bytes(undo(bytes(raw), r["enc"]))
                     clean = re.sub(r"[\u200b-\u200f\u202a-\u202e]", "", r["name"])
+                    with open(tmp, "rb") as f:
+                        clean = called(clean, f.read(1024), r["subj"])
                     why = inspect(tmp, clean)
                     if not why and scan(tmp) is False:
                         why = "The virus scanner of Windows found something in it."
@@ -794,14 +824,14 @@ def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
                         mark(r["id"], "bad", why)
                         bad += 1
                         continue
-                    twin = _twin(folder / "From mail", tmp)
+                    twin = None if place else _twin(folder / "From mail", tmp)
                     if twin:                    # the same file came before, from this mail or another one
                         mark(r["id"], "here", "", twin.relative_to(folder).as_posix())
                         old += 1
                         continue
-                    place.mkdir(parents=True, exist_ok=True)
+                    home.mkdir(parents=True, exist_ok=True)
                     p = Path(clean)
-                    q = fresh(place, (safe(p.stem)[:100] or "file") + p.suffix.lower())
+                    q = fresh(home, (safe(p.stem)[:100] or "file") + p.suffix.lower())
                     import shutil
                     shutil.move(tmp, q)
                     stamp(q)
@@ -812,6 +842,8 @@ def fetch(out, folder, ids: list[int], step=lambda *a: None, own=False) -> str:
                     bad += 1
                 finally:
                     tmp.unlink(missing_ok=True)
+    if place:
+        return f"{n} files are in your folder “Handed in”." if n != 1 else "1 file is in your folder “Handed in”."
     if old and not n:
         return "It is already in your folder “From mail”." if old == 1 else f"All {old} are already in your folder “From mail”."
     return f"{n} files are in your folder “From mail”." if n != 1 else "1 file is in your folder “From mail”."
@@ -914,7 +946,7 @@ def hints(out, n=40) -> list[dict]:
     if not any_(out):
         return []
     with store(out) as db:
-        return [dict(r) for r in db.execute("SELECT h.*, m.name AS who, m.addr, m.subj, m.at FROM hint h JOIN msg m ON m.id=h.msg WHERE h.state='new' AND h.day>=? ORDER BY h.day, h.time LIMIT ?", (dt.date.today().isoformat(), n))]
+        return [dict(r) for r in db.execute("SELECT h.*, m.name AS who, m.addr, m.subj, m.at FROM hint h JOIN msg m ON m.id=h.msg WHERE h.state='new' AND h.day>=? ORDER BY h.day, h.time LIMIT ?", (dt.date.today().isoformat(), n)) if not re.search(r"\b24(?:h)?\s?/\s?7\b", r["say"])]
 
 
 def waiting(out) -> dict:
@@ -1054,6 +1086,7 @@ class Post:
     def __init__(self, out, tell, folder):
         self.out, self.tell, self.folder = Path(out), tell, folder
         self.wake, self.end, self.busy, self.at = threading.Event(), threading.Event(), "", [0, 0, ""]
+        self.halt = False                       # the reader stopped this look: the next one comes at its time
 
     def start(self):
         threading.Thread(target=self._run, daemon=True).start()
@@ -1067,12 +1100,19 @@ class Post:
 
     def _run(self):
         try:
+            if any_(self.out):
+                with store(self.out) as db:     # pictures that were refused for their ending alone, before 2.19 could tell them apart
+                    db.execute("UPDATE att SET state='ask', why='You decide about every file.' WHERE state='bad' AND why='It is not what its name says.' AND " + "(" + " OR ".join("lower(name) LIKE ?" for _ in PICS) + ")", [f"%{x}" for x in sorted(PICS)])
+            from . import handed
+            handed.sorted_(self.out)
             n = single(self.out)
             if n:
                 print(f"{n} double connections of a mailbox were removed", flush=True)
         except Exception as e:
             print(f"The mail accounts could not be looked at: {type(e).__name__}", flush=True)
         self.wake.wait(12)
+        self.dates()
+        self.signatures()                       # also when no account can be reached today
         while not self.end.is_set():
             try:
                 self.round()
@@ -1103,12 +1143,15 @@ class Post:
         remove(self.out, i, forget)
 
     def look(self, a: dict):
-        self.busy = a["id"]
+        self.busy, self.halt = a["id"], False
         first = not a.get("full")
         try:
-            r = Reader(self.out, a, lambda n, t, k: setattr(self, "at", [n, t, k]), lambda: self.end.is_set() or not self.on(a["id"]))
+            r = Reader(self.out, a, lambda n, t, k: setattr(self, "at", [n, t, k]), lambda: self.end.is_set() or self.halt or not self.on(a["id"]))
             new = r.run()
             if not self.on(a["id"]):            # paused or cut off in the middle
+                return
+            if self.halt:
+                change(self.out, a["id"], last=int(time.time()))
                 return
             change(self.out, a["id"], state="ok", said="", last=int(time.time()), ok=int(time.time()), full=True)
         except Refused as e:
@@ -1124,9 +1167,28 @@ class Post:
             return
         finally:
             self.busy, self.at = "", [0, 0, ""]
+        if new or first:
+            from . import handed
+            handed.sorted_(self.out)
         self.take()
+        self.dates()
+        self.signatures()
         if not first:
             self.news(new)
+
+    def dates(self):
+        from . import appoint
+        try:
+            appoint.look(self.out)
+        except Exception as e:                  # the calendar must never stop the mail
+            print(f"The days of the mails could not be read: {type(e).__name__}", flush=True)
+
+    def signatures(self):
+        from . import folk
+        try:
+            folk.from_mail(self.out, self.end.is_set)
+        except Exception as e:                  # the address book must never stop the mail
+            print(f"The signatures could not be read: {type(e).__name__}", flush=True)
 
     def take(self):
         """Files that come by themselves: safe kinds from people the reader writes to."""
@@ -1159,4 +1221,5 @@ class Post:
     def about(self) -> dict:
         s = state(self.out)
         keys = locker.about(self.out)
-        return {"accounts": [{**{k: a.get(k) for k in ("id", "address", "host", "state", "said", "paused", "ok", "full")}, "key": ("mail-" + a["id"]) in keys, "keys": KEYS.get(a["host"], ""), "busy": self.busy == a["id"], "at": self.at if self.busy == a["id"] else None} for a in s["accounts"]], "past": [{"id": a["id"], "address": a["address"], "n": n} for a in s["past"] if (n := counted(self.out, a["id"]))], "set": s["set"], "trust": s["trust"], "rules": s["rules"]}
+        from . import handed
+        return {"folder": str(self.folder() or ""), "handed": len(handed.groups(self.out)), "accounts": [{**{k: a.get(k) for k in ("id", "address", "host", "state", "said", "paused", "ok", "full")}, "key": ("mail-" + a["id"]) in keys, "keys": KEYS.get(a["host"], ""), "busy": self.busy == a["id"], "at": self.at if self.busy == a["id"] else None} for a in s["accounts"]], "past": [{"id": a["id"], "address": a["address"], "n": n} for a in s["past"] if (n := counted(self.out, a["id"]))], "set": s["set"], "trust": s["trust"], "rules": s["rules"]}

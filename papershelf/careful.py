@@ -31,7 +31,7 @@ def _file(out) -> Path:
 def state(out) -> dict:
     """auto: None until the reader was asked. done: {book: {on, title, bad, doubt, look, n}}."""
     d = vault.shaped(vault.load(_file(out), {}), done=dict, journals=dict)
-    return {"auto": d.get("auto") if isinstance(d.get("auto"), bool) else None, "done": d.get("done") or {}, "journals": d.get("journals") or {}}
+    return {"auto": d.get("auto") if isinstance(d.get("auto"), bool) else None, "done": d.get("done") or {}, "journals": d.get("journals") or {}, "rest": d.get("rest") if isinstance(d.get("rest"), (int, float)) else 0}
 
 
 def _keep(out, change) -> None:
@@ -162,15 +162,20 @@ def turn(out) -> dict | None:
     return best[1] if best else None
 
 
-def go(out) -> str:
+def rest(out, hours=20) -> None:
+    """The reader stopped the check that runs by itself: not again today."""
+    _keep(out, lambda q: q.update(rest=int(time.time() + hours * 3600)))
+
+
+def go(out, step=lambda *a: None) -> str:
     """One paper, when it has its turn. It is called from time to time, and does nothing without the reader's yes."""
-    if state(out)["auto"] is not True or not BUSY.acquire(blocking=False):
+    if (s := state(out))["auto"] is not True or time.time() < s["rest"] or not BUSY.acquire(blocking=False):
         return ""
     try:
         p = turn(out)
         if not p:
             return ""
-        study(Path(out), lists(out, p["id"]), scholar.place(out, p["id"]), {"id": p["id"], "title": p["title"], "book": p["id"]}, lambda *a: None)
+        study(Path(out), lists(out, p["id"]), scholar.place(out, p["id"]), {"id": p["id"], "title": p["title"], "book": p["id"]}, step)
         return p["id"]
     finally:
         BUSY.release()

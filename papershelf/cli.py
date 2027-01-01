@@ -115,12 +115,13 @@ def main(argv=None):
 
 
 def _door(out, port, watch=True, locked=True):
-    from . import power, vault
+    from . import door, faults, power, vault, works
     from .gate import key
     from .server import make_server
     from .watch import Watcher
+    cut = faults.start(out)
     for p in ([port] if port == 0 else range(port, port + 20)):
-        if not p or not _taken(p):
+        if not p or door.free(p, tell=_hung):
             srv = make_server(out, p, watcher=Watcher(out).start() if watch else None, key=key(out) if locked else None)
             if watch:
                 from .together import show_card
@@ -129,9 +130,14 @@ def _door(out, port, watch=True, locked=True):
                 srv.bell.start()
                 srv.post.start()
                 _after(30, srv.looker.start)
+                srv.saver.start()
+                _after(12, srv.tray.go_on)
                 _after(20, srv.getter.go)       # what the reader asked for and did not get yet
             vault.keep(srv.updates.out)
             srv.updates.now_and_then()
+            faults.note(out, srv.server_address[1])
+            if cut:                             # the last one ended without closing: the reader hears what was at work
+                srv.left += [{"what": w, "about": a} for w, _, a in (str(x).partition(": ") for x in cut["doing"]) if w not in works.SELF]
             _after(5, power.measure)
             return srv
     sys.exit(f"The ports {port} to {port + 19} are in use. Choose another one with --port.")
@@ -140,15 +146,15 @@ def _door(out, port, watch=True, locked=True):
 def _app(a):
     """No console: what goes wrong is written in papershelf.log of the library and said in a window."""
     import threading
-    import traceback
 
-    from . import desk
+    from . import desk, faults
     from .gate import address, key
     from .library import read_json, start_library
     out = a.out.expanduser()
     out.mkdir(parents=True, exist_ok=True)
     if sys.stdout is None or sys.stderr is None:
         sys.stdout = sys.stderr = _log(out)
+    faults.place(out)
     try:
         known = read_json(out / "source.json", {}).get("folder")
         files = [str(p.expanduser().resolve()) for p in getattr(a, "files", [])]
@@ -156,6 +162,9 @@ def _app(a):
             return desk.window(address(url, key(out), "quick.html") + "#do=" + ",".join(_point(url, out, files) if files else []), desk.SMALL)
         if url:
             return a.hidden or desk.window(address(url, key(out), "quick.html" if a.search else ""), desk.SMALL if a.search else None)
+        from .backup import land
+        if land(out):                           # a library that was brought back takes its place before anything is opened
+            known = read_json(out / "source.json", {}).get("folder")
         folder = a.folder or (Path(known) if known else _choose())
         if not folder:
             return desk.tell("No folder was chosen. Start Papershelf again when you know which folder holds your files.")
@@ -175,12 +184,53 @@ def _app(a):
         elif not a.hidden:
             d.search() if a.search else d.open()
         d.run()
-        srv.shutdown()
+        from . import works
         from .power import READERS
+        from .server import WORK
+        srv.closing = True                      # a second start waits for this one, and does not open its window
+        works.pause(srv, WORK, getattr(srv, "watcher", None))
+        srv.shutdown()
+        srv.server_close()
         READERS.close()
+        srv.tray.end_now()
+        faults.close(out)
+        _leave()
     except (Exception, SystemExit) as e:
-        traceback.print_exc()
+        faults.caught("start")
         desk.tell(f"Papershelf could not start: {e}\n\nDetails are in {out / 'papershelf.log'}")
+
+
+def _break(how, step=None):
+    """For the tests: what a broken page can do to a helper."""
+    import ctypes
+    import time
+    if how == "crash":
+        ctypes.string_at(0)
+    if how != "fine":
+        time.sleep(60) if how == "sleep" else 1 / 0
+    return how
+
+
+def _hung(say):
+    from . import faults
+    print(say, flush=True)
+    faults.keep("program", None, say, kind="Hung")
+
+
+def _leave():
+    """The program ends now. Python would wait for every question that still waits in a row, for minutes, while the files of the program are held."""
+    import atexit
+    import os
+    import threading
+    t = threading.Thread(target=atexit._run_exitfuncs, daemon=True)      # the programs that were started beside are closed
+    t.start()
+    t.join(10)
+    for f in (sys.stdout, sys.stderr):
+        try:
+            f.flush()
+        except (AttributeError, OSError, ValueError):
+            pass
+    os._exit(0)
 
 
 def _point(url, out, files) -> list[str]:
@@ -195,7 +245,10 @@ def _point(url, out, files) -> list[str]:
 def _convert(a):
     from . import parts, receipt, write
     from .spells import safe
-    d = parts.read(a.file)
+    try:
+        d = parts.read(a.file)
+    except (ValueError, OSError) as e:
+        sys.exit(f"{a.file.name}: {e}")
     folder = a.out or a.file.resolve().parent
     folder.mkdir(parents=True, exist_ok=True)
     for to in a.to.split(","):
@@ -237,7 +290,11 @@ def _log(out):
 
 
 def _serve(out, port, browser, watch, locked=True):
+    from . import faults
+    from .backup import land
     from .gate import address
+    if not _running(Path(out), port):
+        land(out)
     srv = _door(out, port, watch, locked)
     url = address(f"http://127.0.0.1:{srv.server_address[1]}/", srv.gate.key, seconds=86400)
     print(f"Library open at {url}\n{'This address opens one window, once. ' if locked else ''}Keep this window open while you use it. Close it, or press Ctrl+C, to stop.", flush=True)
@@ -247,6 +304,9 @@ def _serve(out, port, browser, watch, locked=True):
         srv.serve_forever()
     except KeyboardInterrupt:
         pass
+    srv.server_close()
+    faults.close(out)
+    _leave()                                    # the questions that still wait would hold the window for minutes
 
 
 def _sendto(a):
@@ -311,6 +371,7 @@ def _known(library) -> dict:
 def _running(out, port):
     """The address of this same library when it is already open."""
     import json
+    import time
     import urllib.request
     for p in range(port, port + 20):
         if not _taken(p):
@@ -318,6 +379,12 @@ def _running(out, port):
         try:
             with urllib.request.urlopen(f"http://127.0.0.1:{p}/api/where", timeout=2) as r:
                 d = json.load(r)
+                if d.get("library") == str(Path(out).resolve()) and d.get("closing"):
+                    for _ in range(80):         # it is just putting its things away
+                        if not _taken(p):
+                            break
+                        time.sleep(.25)
+                    return None
                 if d.get("library") == str(Path(out).resolve()):
                     if d.get("version") != __version__:
                         raise SystemExit("An older Papershelf is still open. Close its black window (or quit it beside the clock), then start again.")

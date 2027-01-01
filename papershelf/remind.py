@@ -117,13 +117,16 @@ READ: dict = {}
 def _script(out, name):
     """A list of the library, read again only when it changed. It is looked at, never changed."""
     p = Path(out) / "data" / name
+    old = READ.get(str(p))
     try:
         s = p.stat()
         mark = (s.st_mtime_ns, s.st_size)
-        if (old := READ.get(str(p))) and old[0] == mark:
+        if old and old[0] == mark:
             return old[1]
         t = p.read_text(encoding="utf-8")
         d = json.loads(t[t.index("=") + 1:].rstrip().rstrip(";"))
+    except PermissionError:                     # Windows does not let it be read in the moment it is replaced: the one before is good for that long
+        return old[1] if old else {}
     except (OSError, ValueError):
         return {}
     READ.pop(str(p), None)
@@ -153,6 +156,11 @@ def dates(out, back=3, ahead=400) -> list[dict]:
         for d in f.get("dates", []):
             if d[1] == "ends" and low <= d[0] <= high:
                 rows.append({"day": d[0], "book": pid, "title": user.get(pid, {}).get("title") or p["title"], "say": d[4], "own": False, "page": d[2]})
+    from . import agenda
+    words, held = (lambda t: {w for w in re.findall(r"[^\W\d_]{5,}", agenda.fold(t))}), {}
+    for e in agenda.load(out)["events"]:
+        held.setdefault(e["from"], []).append((e.get("book"), words(f"{e['say']} {e.get('set', '')} {e.get('also', '')}")))
+    rows = [r for r in rows if r["own"] or not any(b == r["book"] or len(w & words(r["title"])) > 1 for b, w in held.get(r["day"], []))]      # it stands in the calendar already
     out_ = []
     for r in sorted(rows, key=lambda r: (r["day"], not r["own"])):
         r["key"] = f"{r['book']}:{r['day']}"
@@ -352,7 +360,8 @@ def said(r: dict, lang: str) -> dict:
 class Bell:
     """Looks twice a minute whether something has to be said."""
 
-    def __init__(self, out, tell):
+    def __init__(self, out, tell, busy=lambda: False):
+        self.busy = busy
         self.out, self.tell, self.end, self.fresh = Path(out), tell, threading.Event(), []
         self.asked = self.listed = 0
 
@@ -365,22 +374,23 @@ class Bell:
         if time.time() - self.asked < 3600:
             return
         self.asked = time.time()
-        from . import scholar
+        from . import scholar, works
         s = scholar.state(self.out)
         if s["weekly"] and s["follow"]:
-            threading.Thread(target=scholar.ask, args=(self.out,), daemon=True).start()
+            works.aside(self.out, "Looking for new papers", lambda step: scholar.ask(self.out))
         from . import hubs
         if hubs.state(self.out)["repos"]:       # programs whose new versions were asked for
-            threading.Thread(target=hubs.look, args=(self.out,), daemon=True).start()
+            works.aside(self.out, "Looking for new versions of programs", lambda step: hubs.look(self.out))
 
     def references(self):
         """The list of references of one paper, the one that is being read first. It stops when nothing is left to look at."""
-        if time.time() - self.listed < 60:
+        if time.time() - self.listed < 60 or self.busy():       # what the reader asked for goes first
             return
         self.listed = time.time()
-        from . import careful
-        if careful.state(self.out)["auto"]:
-            threading.Thread(target=careful.go, args=(self.out,), daemon=True).start()
+        from . import careful, works
+        s = careful.state(self.out)
+        if s["auto"] and time.time() > s["rest"] and (p := careful.turn(self.out)):
+            works.aside(self.out, "Checking references", careful.go, self.out, about=p["title"])
 
     def _run(self):
         self.end.wait(8)                        # the start of the program comes first

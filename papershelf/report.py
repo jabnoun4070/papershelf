@@ -28,7 +28,10 @@ LETTERS = re.compile(r"[^\w (),./+:;-]")
 
 def faults(out: Path, most=12) -> list[str]:
     """The last errors of the program: the kind and the lines of code, without the message."""
-    rows = []
+    from . import faults as memory
+    rows = [f"{time.strftime('%Y-%m-%d', time.localtime(r.get('at') or 0))} {r.get('v')} {r['kind']} at {' < '.join(str(c) for c in (r.get('code') or [])[:4]) or r.get('where')}" for r in memory.rows(out) if r.get("kind") not in ("Start", "End", None)]
+    if rows:
+        return [f"{n} times: {r}" if n > 1 else r for r, n in list(Counter(rows).items())[-most:]]
     for name in (LOG + ".1", LOG):
         try:
             text = (Path(out) / name).read_text(encoding="utf-8", errors="replace")[-400_000:]

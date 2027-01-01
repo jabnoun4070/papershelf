@@ -155,8 +155,8 @@ def _auto(part: str, n: int, total: float, bat: dict, quick: float | None) -> tu
             return "light", "The computer runs on its battery."
         if n <= 2 or total < 6:
             return "light", f"{n} {'core' if n == 1 else 'cores'} and {total:.0f} GB of memory leave little for other programs."
-        if n >= 6 and total >= 12 and not slow:
-            return "full", f"{n} cores and {total:.0f} GB of memory are enough to read many files at once."
+        if bat["has"]:                          # a laptop gets hot and loud long before its cores are used up
+            return "balanced", "A part of the cores read, so that a laptop stays cool. “Full” is faster, and hot."
         return "balanced", "Half of the cores read, the others stay for your programs."
     if total < 7 or slow:
         return "light", "The small model answers in good time here." if total >= 7 else f"The small model fits in {total:.0f} GB of memory."
@@ -169,15 +169,29 @@ def plan() -> dict:
     """{part: {choice, level, why}}, and what follows from it."""
     n, (total, free), bat, own, quick = cores(), memory(), battery(), saved(), speed()
     out = {}
+    from . import card
+    c = card.best()
     for part in PARTS:
         level, why = _auto(part, n, total, bat, quick)
+        if part == "mind" and c and c["memory"] >= 3.8 and total >= 12 and card.use("mind") and ((card.kept().get("mind") or {}).get("card") or {}).get("writes", 0) >= 24:
+            level, why = "full", "Your graphics card is quick enough for the largest model."
         choice = own.get(part) if own.get(part) in (("wait", "go") if part == "battery" else LEVELS) else "auto"
         out[part] = {"choice": choice, "level": level if choice == "auto" else choice, "why": why if choice == "auto" else "You chose this."}
-    jobs = {"light": 1, "balanced": max(1, n // 2), "full": min(n, 12)}[out["reading"]["level"]]
-    room = max(1, int((free - .8) / .45))           # what a reader needs, with something left for the rest
-    out["reading"] |= {"jobs": min(jobs, room), "tight": room < jobs}
+    use = {"light": 1, "balanced": max(1, n // (4 if bat["has"] else 2)), "full": n}[out["reading"]["level"]]      # cores at work
+    jobs = min(use, 12)
+    room = max(1, int((free - .8) / (.75 if _eyes() else .45)))      # what a reader needs, with something left for the rest
+    jobs, tight = min(jobs, room), room < jobs
+    out["reading"] |= {"jobs": jobs, "tight": tight, "side": max(1, min(4, use // jobs))}
     out["mind"]["threads"] = {"light": max(1, n // 4), "balanced": max(1, min(8, n // 2 if n > 4 else n - 1)), "full": max(1, min(12, n - 1))}[out["mind"]["level"]]
     return out
+
+
+def _eyes() -> bool:
+    try:
+        from . import eyes
+        return eyes.ready()
+    except Exception:
+        return False
 
 
 def choose(part: str, level: str) -> None:
@@ -254,8 +268,8 @@ def idle() -> float:
 
 def _born(side: int) -> None:
     humble()
-    from . import library, ocr      # noqa: F401  (loaded now, so the first file does not wait)
-    ocr.SIDE = side
+    from . import eyes, library, ocr      # noqa: F401  (loaded now, so the first file does not wait)
+    ocr.SIDE = eyes.THREADS[0] = side
 
 
 class Readers:
@@ -294,21 +308,46 @@ class Readers:
             pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _done(futures, todo, give, jobs, wait, first, go):
+    """The files as they are done. With `go`, only as many are given to the readers as are read at once, so that a stop waits for nothing else."""
+    rest, left, on = list(todo), set(), True
+    while rest or left:
+        while rest and (not go or len(left) < jobs):
+            if go and not (on := on and go()):
+                rest = []
+                break
+            try:
+                f = give(rest[0])
+            except RuntimeError:                # the readers broke down on a file before: those that are left come another time
+                if not go:
+                    raise
+                rest = []
+                break
+            futures[f] = rest.pop(0)
+            left.add(f)
+        if left:
+            got, left = wait(left, 1 if go else None, first)
+            yield from got
+            if go and on and not go():
+                on, rest = False, []
+
+
 READERS = Readers()
 KEEP = {"light": 0, "balanced": 120, "full": 600}
 
 
-def read(todo: list, work, stay: bool, jobs: int | None = None):
-    """Give (task, result or None, name of the fault) as the files are done. A file that breaks its reader does not take the others with it."""
-    from concurrent.futures import as_completed
+def read(todo: list, work, stay: bool, jobs: int | None = None, go=None):
+    """Give (task, result or None, name of the fault) as the files are done. A file that breaks its reader does not take the others with it.
+    go: asked about every second. When it says no, nothing new begins, and only what is being read now is waited for."""
+    from concurrent.futures import FIRST_COMPLETED, wait
     from concurrent.futures.process import BrokenProcessPool
     p = plan()["reading"]
     jobs = min(jobs or p["jobs"], len(todo))
-    side = max(1, min(4, cores() // jobs if p["level"] != "light" else 1))
+    side = max(1, min(4, p["jobs"] * p["side"] // jobs))
     pool, again = READERS.take(jobs, side), []
     try:
-        futures = {pool.submit(work, t): t for t in todo}
-        for f in as_completed(futures):
+        futures = {}
+        for f in _done(futures, todo, lambda t: pool.submit(work, t), jobs, wait, FIRST_COMPLETED, go):
             try:
                 yield futures[f], f.result(), ""
             except BrokenProcessPool:
@@ -318,6 +357,8 @@ def read(todo: list, work, stay: bool, jobs: int | None = None):
         if again:                               # one of them did it: each is read alone, to find out which
             READERS.close()
             for t in again:
+                if go and not go():
+                    break
                 try:
                     yield t, READERS.take(1, side).submit(work, t).result(), ""
                 except BrokenProcessPool as e:

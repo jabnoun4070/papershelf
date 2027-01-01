@@ -17,6 +17,7 @@ The code of Papershelf is under the [MIT licence](LICENSE), copyright 2026 Jihed
 | Root certificates of Mozilla, from [certifi](https://github.com/certifi/python-certifi) | MPL 2.0 | `papershelf/certs/LICENSE.txt` |
 | Country shapes from [Natural Earth](https://www.naturalearthdata.com/) through world-atlas | public domain | |
 | City names from [GeoNames](https://www.geonames.org/) | CC BY 4.0 | |
+| Map and place names of Tunisia, from [Map Tunisia](https://github.com/Alaa-Taieb/map-tunisia) by Alaa Taieb, map data © OpenStreetMap contributors, number of people from the census of 2024 (Institut national de la statistique) | ODbL 1.0 | `papershelf/tunisia.json`, made by `tools/tunisia.py` |
 | [Harper](https://writewithharper.com), in `packs` (used in the page, fetched on request) | Apache 2.0 | inside the package |
 | [Grammalecte](https://grammalecte.net), in `packs` (runs as a program of its own, fetched on request) | GPL 3 | inside the package, with its source |
 | [Ayaspell](https://ayaspell.sourceforge.net) word list, in `packs` (fetched on request) | GPL 2, LGPL 2.1 or MPL 1.1 | inside the package |
@@ -56,8 +57,11 @@ The sixteen pictures of the test for the eyes were drawn for Papershelf. Two are
 | [ONNX Runtime](https://onnxruntime.ai) | MIT |
 | [llama.cpp](https://github.com/ggml-org/llama.cpp) | MIT |
 | [Qwen3.5](https://huggingface.co/Qwen), also its eyes for pictures | Apache 2.0 |
+| [Hy-MT2-1.8B](https://huggingface.co/tencent) by Tencent, the translator, only if you choose it | Apache 2.0 |
 | [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) by Google, in the [ONNX form](https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX) | Apache 2.0 |
 | [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) by OpenBMB, only if you choose it | Apache 2.0 |
+| [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) by Microsoft, in the small form of Xenova, for the search by meaning, only if you choose it | MIT |
+| [ONNX Runtime with DirectML](https://github.com/microsoft/onnxruntime) and DirectML by Microsoft, for reading photos on a graphics card, only if you try the card | MIT; DirectML: [its own terms](https://www.nuget.org/packages/Microsoft.AI.DirectML) |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc., the natural voice, only if you choose it. Its use is limited: not for harm, and not to speak as a real person without their consent. `papershelf/voice.py` follows the order of its [package](https://pypi.org/project/supertonic/) (MIT) | [BigScience Open RAIL-M](https://huggingface.co/spaces/bigscience/license) |
 | [Pyodide](https://pyodide.org), the closed room | MPL 2.0 |
 | [Python](https://www.python.org), inside it | Python Software Foundation licence |

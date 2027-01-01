@@ -128,6 +128,8 @@ def pieces(t: str, most=MOST) -> list[str]:
 # ---------------------------------------------------------------- the voice
 def _load() -> dict:
     if not _S:
+        from . import card
+        card.open_eyes()                        # one runtime for the whole program, whoever needs it first
         import onnxruntime as ort
         o = ort.SessionOptions()
         o.intra_op_num_threads = max(1, min(6, power.cores() - 1))

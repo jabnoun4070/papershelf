@@ -26,7 +26,7 @@ const ALL = [
     ["Draw a circuit, logic gates, an automaton, a graph or a tree", "Say it in a few words. You get one figure for the students and one with the answers. FlowCraft has to be on this computer.", "figure", 1]]],
   ["Put my files in order", [
     ["Put a messy folder in order", "Open the folder in Files and press “Put in order”. Nothing moves before you agree.", "files", 1],
-    ["Find files that I have twice", "Files, then Equal files.", "files?see=copies", 1],
+    ["Find files that I have twice", "Files, then More, Files I have twice.", "files?see=copies", 1],
     ["See what fills my disk", "Files, then Space.", "files?see=space", 1],
     ["Undo a move, a new name or a deletion", "Files, then History. Deleted files are also in the recycle bin.", "files?see=history", 1],
     ["Choose which folders are read", "Files, then Folders of the library.", "files?see=folders", 1]]],
@@ -36,7 +36,17 @@ const ALL = [
     ["Read my mail here", "Mail, Accounts. It is only read, never sent or deleted.", "mail/accounts", 1]]],
   ["Research and code", [
     ["Find papers, or all papers of a person", "Research asks several open sources at once.", "research", 1],
-    ["See who wrote, supervised or examined a thesis", "Inside them, then People. The names come from the covers, and you confirm them.", "people", 1],
+    ["Find the number or the address of somebody", "Inside them, then People. It fills itself from your mails and files. Or ask Warqa.", "people", 1],
+    ["See what changed around you: posts, numbers, addresses", "Inside them, then People, then Worth knowing or Timeline.", "people", 1],
+    ["Find out whose number or address it is", "Ask Warqa: whose number is …? She says it, too, when it comes from a trap.", "spirit", 1],
+    ["See how people are linked", "Inside them, then People, then Relations. Every line names its reason.", "people/map", 1],
+    ["See who wrote, supervised or examined a thesis", "Inside them, then People. The names come from the covers. On the page of a document you can correct them.", "people", 1],
+    ["Find who cites whom, who wrote with whom, and who works on a subject", "Ask Warqa: who cites …? Who wrote with …? Who works on …? The page of a person says it, too.", "people", 1],
+    ["Know who teaches what, in which semester", "Ask Warqa: who teaches … this year? What does … teach in semester 2? The page of a person shows it term by term.", "people", 1],
+    ["Keep the whole library in Google Drive or on a USB disk", "Safety and updates: locked with a password, only what is new is sent, and it comes back whole on a new computer.", "care", 1],
+    ["Ask what a mail says", "Ask Warqa: “What does the last mail of … say about the hours?” She finds the mail, answers from it and shows it.", "mail", 1],
+    ["Gather an exam that students sent by mail", "Mail, then Handed in: who sent what and when, whose mark is missing, and one folder for each student.", "mail/handed", 1],
+    ["Give an institute its logo", "Inside them, then People, then Places and posts. Open the place and press Give it a logo.", "people/places", 1],
     ["Check whether my references are real", "Research, Check references.", "research/check", 1],
     ["Run a notebook or a script", "Code. Unknown code runs in a closed room.", "code", 1]]],
   ["The app itself", [

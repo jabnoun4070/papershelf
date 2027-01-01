@@ -95,12 +95,27 @@ function view() {
   timer = setInterval(() => { if (!box.isConnected) return clearInterval(timer); if (!S || document.hidden) return; ask().then(() => { if (sig !== JSON.stringify([S.parts, S.work, S.busy, S.told, S.seen]) && !box.contains(document.activeElement?.closest("select"))) { const f = [...box.querySelectorAll("button")].indexOf(document.activeElement); draw(); f >= 0 && box.querySelectorAll("button")[f]?.focus({preventScroll: true}); } }, () => {}); }, 2000);
 }
 
+/* What a file is and what it tells, whatever its form. The reader can name it, and the next ones like it are known. */
+function gist(p) {
+  const s = h("section", {class: "sheet gist", hidden: true}), call = b => fetch("api/gist" + (b ? "" : "?id=" + p.id), b ? {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify(b)} : {cache: "no-store"}).then(async r => { const d = await r.json(); if (!r.ok) throw d.error; return d; });
+  const WAY = {phones: "Phone", mails: "E-mail", web: "Web", street: "Address", hours: "Hours", days: "Dates", money: "Amounts"}, link = (k, v) => k === "phones" ? h("a", {class: "notr", dir: "ltr", href: "tel:" + v.replace(/[^\d+]/g, "")}, v) : k === "mails" ? h("a", {class: "notr", dir: "ltr", href: "mailto:" + v}, v) : k === "web" ? h("a", {class: "notr", dir: "ltr", target: "_blank", rel: "noopener noreferrer", href: /^https?:/.test(v) ? v : "https://" + v}, v) : k === "days" ? h("time", {}, new Date(v + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"})) : raw(v);
+  const draw = d => {
+    const g = d.gist, edit = h("div"), all = {...d.sorts, ...Object.fromEntries(d.mine.map(k => [k, k]))}, name = g.k ? d.sorts[g.k] ? h("b", {}, d.sorts[g.k]) : raw(g.k) : h("b", {}, "I do not know what this is"); if (!g.words && !g.k) return;
+    const said = new Set(Object.values(g.facts).flat().map(v => fold(v).replace(/\D/g, "") || fold(v))), two = g.pairs.filter(([, v]) => !said.has(fold(v).replace(/\D/g, "") || fold(v)));
+    const open = () => { const pick = h("select", {"aria-label": "What it is"}, h("option", {value: ""}, "Another word"), Object.entries(all).map(([k, t]) => h("option", {value: k, selected: k === g.k}, t))), own = h("input", {type: "text", maxLength: 40, dir: "auto", placeholder: "Your own word", "aria-label": "Your own word", hidden: !!pick.value}); pick.onchange = () => { own.hidden = !!pick.value; if (!own.hidden) own.focus(); };
+      edit.replaceChildren(h("form", {class: "tools", onsubmit: async e => { e.preventDefault(); const k = pick.value || own.value.trim(); if (!k) return own.focus(); try { const r = await call({do: "teach", id: p.id, k}); draw(r); toast(r.also > 0 ? `Learned. ${r.also} more like it` : "Learned. I know the next ones like it"); } catch (x) { toast(why(x)); } }}, pick, own, h("button", {class: "btn main"}, "Save"), h("button", {class: "btn", type: "button", onclick: () => edit.replaceChildren()}, "Cancel"))); };
+    s.replaceChildren(h("h2", {}, "What it is"), h("p", {}, name, g.k && g.sure < .5 && h("span", {class: "note"}, " ", "perhaps"), g.own && h("span", {class: "note"}, " ", "you said so"), !g.own && g.like && h("a", {class: "note", href: route("paper/" + g.like)}, " ", "like one that you named"), " ", h("button", {class: "link", onclick: () => edit.childElementCount ? edit.replaceChildren() : open()}, g.k ? "Correct it" : "Name it")), edit,
+      (Object.keys(g.facts).length > 0 || two.length > 0) && h("dl", {class: "ways"}, Object.keys(WAY).filter(k => g.facts[k]).map(k => [h("dt", {}, WAY[k]), h("dd", {}, g.facts[k].map(v => h("div", {}, link(k, v))))]), two.map(([l, v]) => [h("dt", {}, raw(l)), h("dd", {}, raw(v))]))); s.hidden = false;
+  };
+  call().then(d => d.gist && draw(d), () => {}); return s;
+}
+
 /* On the page of a picture that stands alone. */
 function block(p) {
   const s = h("section", {class: "sheet", hidden: true}, h("h2", {}, "What it shows"));
   load().then(() => { if (!OF.has(p.id) && !S.with) return; s.append(words(p.id)); s.hidden = false; }, () => {}); return s;
 }
-Object.assign(window.Views ||= {}, {figures: gallery, pictures: view}); window.Sight = {block};
+Object.assign(window.Views ||= {}, {figures: gallery, pictures: view}); window.Sight = {block, gist};
 document.querySelector("#foot").prepend(h("p", {}, h("a", {href: route("pictures")}, "Eyes for pictures")));
 if (/^#\/(pictures|figures)/.test(location.hash)) A.start();
 })();

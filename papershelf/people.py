@@ -1,7 +1,7 @@
 """Who did what: the names on the cover of a thesis, a report, an evaluation or a CV, each with its role, in French, English and Arabic.
 
 What is read here is only a proposal. Nothing is kept before the reader says yes, and two spellings become one person only after a yes.
-Only covers are read: a dedication or a page of thanks names a family, and that is nobody's business. Of a CV the name is kept, never a number, an address or a birth date.
+Only covers are read: a dedication or a page of thanks names a family, and that is nobody's business. Of a CV only the name is taken here; how to reach somebody is read by contacts.py.
 Everything stays on this computer, in people.json.
 """
 from __future__ import annotations
@@ -10,6 +10,8 @@ import difflib
 import re
 import secrets
 import time
+from functools import lru_cache
+from collections import Counter
 from pathlib import Path
 
 from . import vault
@@ -102,7 +104,7 @@ def _seen(im) -> list:
         text = a if many > 2 and (p > l["sure"] - .1 or len(re.findall(r"[A-Za-zÀ-ÿ]", l["text"])) < many / 2) else l["text"]
         if (p if text is a else l["sure"]) < .55 or re.search(r"[\u2e80-\u9fff]", text):
             continue
-        if text is a and re.search(r"\d{4}", l["text"]):          # numbers are better known by the other reader
+        if text is a and re.search(r"\d{4}", l["text"]) and Counter(re.findall(r"\d", l["text"])) - Counter(re.findall(r"\d", a)):          # numbers are better known by the other reader
             text += " " + " ".join(re.findall(r"[\d/.\-–]{4,}", l["text"]))
         out.append([float(q[:, 0].min()), float(q[:, 1].min()), float(q[:, 0].max()), float(q[:, 1].max()), " ".join(text.split())])
     return out
@@ -111,7 +113,7 @@ def _seen(im) -> list:
 def lines(out, m: dict, page: int, quick=False) -> list | None:
     """The lines of one page: from the text of a PDF, by the eyes for a picture, or from what the library read.
     quick: nothing, when only the eyes could tell: they take seconds for a page."""
-    from . import eyes
+    from . import eyes, seen
     from .library import paper_file, read_json
     got, pdf = [], paper_file(Path(out), m["id"])
     if pdf and "picture" not in (m.get("what") or "") and page not in (m.get("scanned") if isinstance(m.get("scanned"), list) else []) and not (m.get("scanned") is True):
@@ -123,6 +125,8 @@ def lines(out, m: dict, page: int, quick=False) -> list | None:
             doc.close()
     text = " ".join(l[4] for l in got)
     if len(text) < 40 or len(AR.findall(text)) > .4 * len(text) or "\ufffd" in text and text.count("\ufffd") > 5:       # a scan, or Arabic whose letters stand in the wrong order
+        if had := seen.of(out, m["id"], page):  # the library read it with the same eyes
+            return had[0]
         if quick:
             return None
         if eyes.ready():
@@ -134,8 +138,17 @@ def lines(out, m: dict, page: int, quick=False) -> list | None:
 
 
 # ---------- names ----------
+_FAR = str.maketrans("łŁøØđĐıħŧĸ", "llooddihtk")     # letters that have no accent to take off
+
+
 def _flat(s: str) -> str:
-    return " ".join(fold(s).replace("’", "'").replace("‐", "-").split())
+    """The same names and houses are compared again and again: short words are remembered."""
+    return _bare(s) if len(s) < 200 else _bare.__wrapped__(s)
+
+
+@lru_cache(60_000)
+def _bare(s: str) -> str:
+    return " ".join(fold(s).translate(_FAR).replace("’", "'").replace("‐", "-").split())
 
 
 def person(text: str) -> tuple[str, str] | None:
@@ -154,11 +167,11 @@ def person(text: str) -> tuple[str, str] | None:
         if not 2 <= len(parts) <= 7 or re.search(r"[A-Za-z]", t) or any(_flat(w) in NOT for w in parts) or max(len(w) for w in parts) < 3:
             return None
         return t, before
-    if not 1 < len(parts) <= 7 or any(re.sub(r"^[dl]'|\W", "", _flat(w)) in NOT for w in parts):
+    if not 1 < len(parts) <= 7 or any(re.sub(r"^[dl]'|\W", "", _flat(w)) in NOT and not (w == "Du" and 0 < n < len(parts) - 1) for n, w in enumerate(parts)):      # Marc Du Plessis
         return None
-    if sum(len(re.sub(r"\W", "", w)) > 2 for w in parts) < 1 or not all(re.match(r"[A-ZÀ-ÞŒŠŽ]", w) or w.lower().strip(".'’") in SMALL for w in parts):
+    if sum(len(re.sub(r"\W", "", w)) > 2 for w in parts) < 1 or not all(w[0].isupper() or w[:2] in ("d'", "d’", "l'", "l’") and w[2:3].isupper() or w.lower().strip(".'’") in SMALL for w in parts):
         return None
-    return (t, before) if any(re.match(r"[A-ZÀ-ÞŒŠŽ]", w) and len(w) > 1 for w in parts) else None
+    return (t, before) if any(w[0].isupper() and len(w) > 1 for w in parts) else None
 
 
 def names(text: str) -> list[tuple[str, str, str]]:
@@ -393,9 +406,15 @@ def look(out, m: dict, again=False, quick=False) -> dict | None:
         return {"rows": [], "private": True}
     kept = Path(out) / "papers" / m["id"] / "cover.json"
     old = read_json(kept, None)
-    if old and old.get("v") == READ and not again:
+    if old and old.get("v") == READ and not again and not old.get("none"):
         return old
     many, best = len(m.get("pages") or [1]), None
+    if "picture" in (m.get("what") or "").lower():      # a cover that was photographed
+        from . import posted
+        if best := posted.read(out, m).get("cover"):
+            many = 0
+        elif m.get("kind") == "Picture":
+            return None
     for page in range(1, min(3, many) + 1):
         if page > 1 and "picture" in (m.get("what") or ""):
             break
@@ -455,7 +474,7 @@ def alike(a: str, b: str) -> int:
         return 1
     if bool(AR.search(a)) != bool(AR.search(b)):
         from .agenda import sound
-        p, q = ({s for w in k if len(s := sound(w)) > 1} for k in (x, y))
+        p, q = ({s.replace("g", "k") for w in k if len(s := sound(w)) > 1} for k in (x, y))      # قرمود is Garmoud
         return int(len(p & q) > 1 and (p <= q or q <= p))
     if len(x) == len(y) and len(x) > 1 or len(both) > 1:
         left, right = sorted(x - y), sorted(y - x)
@@ -659,14 +678,23 @@ def about(out) -> dict:
 
 def look_all(out, step) -> str:
     """Read every cover that waits, one after the other."""
+    from . import folk, keeper
+    from .library import write_json
     papers, facts = _library(out)
     l, n = waiting(out, papers, facts), 0
     for k, i in enumerate(l):
         step(k, len(l), "covers")
         try:
-            n += bool(look(out, papers[i])["rows"])
-        except (OSError, RuntimeError, ValueError, KeyError):
-            continue
+            got = look(out, papers[i])
+            if got is None:                     # no line of it can be read. It is written down, or the same file would wait again after every run
+                write_json(Path(out) / "papers" / i / "cover.json", {"v": READ, "none": 1, "rows": [], "title": "", "place": "", "when": "", "work": "", "p": 1})
+            elif got["rows"]:
+                n += 1
+                folk.reread(out, i)             # the book of people learns it at once
+        except keeper.Stopped:
+            raise
+        except Exception as e:                  # one odd file never ends the work for all the others
+            print(f"A cover could not be read: {type(e).__name__}", flush=True)
     step(len(l), len(l), "covers")
     return "covers"
 
@@ -681,10 +709,24 @@ ASKS = [(k, re.compile(r)) for k, r in ASKS]
 WHO = re.compile(r"^(?:tell me |dis moi |do you know |sais tu |and |et )?(?:who|whom|whose|qui|quels? (?:est|sont|encadr|rapport|examin|membre)|by whom|par qui|من(?! (?:فضلك|اجل))|هل تعرف)\b")
 
 
+def _whole(out) -> dict:
+    """Who did what, from the covers: what the reader confirmed, and what was read and nobody has checked yet."""
+    from . import folk
+    d = load(out)
+    who, books = {p["id"]: p for p in d["who"]}, dict(d["books"])
+    if (Path(out) / folk.FILE).exists():
+        for c in folk.about(out)["cards"]:
+            for w in c.get("works", []):
+                if w["work"] != "paper" and w["b"] not in d["books"] and w["b"] not in d["no"]:
+                    who[c["id"]] = {"id": c["id"], "name": c["name"], "also": c.get("also", [])}
+                    books.setdefault(w["b"], {"rows": [], "work": w["work"], "title": "", "read": 1})["rows"].append({"who": c["id"], "role": w["role"], "as": "", "p": w["p"]})
+    return {**d, "who": list(who.values()), "books": books}
+
+
 def asked(out, text: str, flat: str) -> dict | None:
-    """A question about who did what, answered only from what the reader has confirmed. Nothing when it is no such question."""
-    d = load(out) if (Path(out) / FILE).exists() else None
-    if not d or not d["books"] or len(flat) > 200:
+    """A question about who did what, answered from the covers. Nothing when it is no such question."""
+    d = _whole(out)
+    if not d["books"] or len(flat) > 200:
         return None
     bare = " ".join(re.sub(r"[^\w\s-]+", " ", flat.replace("'", " ")).split())
     words = set(re.findall(r"\w+", bare))
@@ -731,9 +773,9 @@ def answer(q: dict, T):
             seen.add((name, r, book))
             l.append(f"{name} {SAY[r][lang]} “{title[:90]}”" + (f" ({more})" if more else ""))
     if not l:
-        yield {"say": T(f"In the covers that you confirmed, I find nothing like that for {', '.join(q['names'])}.", f"Dans les couvertures que tu as confirmées, je ne trouve rien de tel pour {', '.join(q['names'])}.", f"في الأغلفة التي أكدتَها لا أجد شيئا كهذا عن {'، '.join(q['names'])}.")}
+        yield {"say": T(f"On the covers that I read, I find nothing like that for {', '.join(q['names'])}.", f"Sur les couvertures que j’ai lues, je ne trouve rien de tel pour {', '.join(q['names'])}.", f"في الأغلفة التي قرأتها لا أجد شيئا كهذا عن {'، '.join(q['names'])}.")}
         return
-    yield {"say": T(", ".join(l) if q["way"] == "of" else "; ".join(l), ", ".join(l) if q["way"] == "of" else " ; ".join(l), "، ".join(l) if q["way"] == "of" else "؛ ".join(l)) + T(". This is what you confirmed from the covers.", ". C’est ce que tu as confirmé d’après les couvertures.", ". هذا ما أكدتَه من الأغلفة.")}
+    yield {"say": T(", ".join(l) if q["way"] == "of" else "; ".join(l), ", ".join(l) if q["way"] == "of" else " ; ".join(l), "، ".join(l) if q["way"] == "of" else "؛ ".join(l)) + T(". It stands on the covers.", ". C’est écrit sur les couvertures.", ". هذا مكتوب على الأغلفة.")}
     pages = {}
     for r, name, book, page, title, more in q["rows"]:
         pages.setdefault(book, {"id": book, "title": title, "page": page, "text": f"{name}: {ROLE[r][lang]}"})

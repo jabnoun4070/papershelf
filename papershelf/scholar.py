@@ -27,6 +27,7 @@ from pathlib import Path
 from . import __version__, locker, vault
 from .lookup import A, _clean
 from .metadata import fold
+from .works import Stopped
 
 AGENT = {"User-Agent": f"Papershelf/{__version__} (https://github.com/jabnoun4070/papershelf)"}
 SOURCES = {"crossref": "Crossref", "arxiv": "arXiv", "dblp": "DBLP", "openalex": "OpenAlex"}
@@ -555,27 +556,74 @@ def read_list(text: str) -> list[dict]:
     return out[:500]
 
 
+def _part(where: Path) -> Path:
+    return where.with_name(where.name.replace("check-", "part-", 1))
+
+
+def begun(out) -> list[dict]:
+    """Checks that did not come to their end: {about, n, of, going}. going: the program was closed under it, and it goes on by itself."""
+    out_ = []
+    for f in sorted((Path(out) / "scholar").glob("part-*.json")):
+        d = vault.load(f, {})
+        if isinstance(d.get("rows"), list) and isinstance(d.get("about"), dict) and re.fullmatch(r"[0-9a-f]{12}", str(d["about"].get("id"))):
+            out_.append({"about": d["about"], "n": len(d.get("done") or []), "of": len(d["rows"]), "going": bool(d.get("going")), "rows": d["rows"]})
+    return out_
+
+
+def go_on(out, on=True) -> None:
+    """The check that was just cut short goes on after the next start, or waits for the reader."""
+    for f in (Path(out) / "scholar").glob("part-*.json"):
+        d = vault.load(f, {})
+        if d.get("rows") and (time.time() - f.stat().st_mtime < 90 if on else d.get("going")):
+            vault._write(f, json.dumps({**d, "going": on}, ensure_ascii=False))
+
+
 def doctor(out, rows: list[dict], where: Path, about: dict, step) -> str:
-    """Check a whole list. The result is kept and is shown again without asking anybody."""
+    """Check a whole list. The result is kept and is shown again without asking anybody. A check that was cut short goes on where it was."""
     MAIL["to"] = state(out)["mail"]
-    memo, done, twice = {}, [], {}
+    memo, done, twice, part, whole = {}, [], {}, _part(where), rows
+    had = vault.load(part, {}) if part.is_file() else {}
+    if had.get("rows") == json.loads(json.dumps(rows)) and isinstance(had.get("done"), list) and time.time() - had.get("on", 0) < 7 * 86400:
+        done = had["done"][:len(rows)]
+        for n, d in enumerate(done, 1):
+            twice.setdefault(name(d["work"]) if d.get("work") and d["state"] != "near" else _k(d.get("t") or ""), d.get("n") or str(n))
+        rows = rows[len(done):]
+    part.parent.mkdir(parents=True, exist_ok=True)
+
+    def put(going=True):
+        vault._write(part, json.dumps({"about": about, "on": int(time.time()), "rows": whole, "done": done, "going": going}, ensure_ascii=False))
+    put()
+    start = len(done)
     ids = sorted({r["arxiv"] for r in rows if r.get("arxiv") and not r.get("doi")})
     for k in range(0, len(ids), 40):            # arXiv answers for many numbers at once
-        step(0, len(rows), "arXiv")
+        try:
+            step(start, len(whole), "arXiv")
+        except Stopped:
+            put(False)
+            raise
         try:
             found = {w["arxiv"]: {**{a: b for a, b in w.items() if a != "source"}, "from": ["arxiv"]} for w in _arxiv(id_list=",".join(ids[k:k + 40]), max_results=40)}
             memo.update({i: found.get(i) for i in ids[k:k + 40]})
         except Away:
             break
-    with cf.ThreadPoolExecutor(4 if MAIL["to"] else 2) as pool:
-        for n, (r, got) in enumerate(zip(rows, pool.map(lambda r: check(out, r, memo), rows)), 1):
-            step(n, len(rows), (r.get("t") or r.get("x") or "")[:90])
+    pool = cf.ThreadPoolExecutor(4 if MAIL["to"] else 2)
+    try:
+        for n, (r, got) in enumerate(zip(rows, pool.map(lambda r: check(out, r, memo), rows)), start + 1):
+            step(n, len(whole), (r.get("t") or r.get("x") or "")[:90])
             key_ = name(got["work"]) if got.get("work") and got["state"] != "near" else _k(r.get("t") or "")
             if len(key_) > 8:
                 if key_ in twice:
                     got["again"] = twice[key_]
                 twice.setdefault(key_, r.get("n") or str(n))
             done.append({**{k: r[k] for k in ("n", "x", "t", "a", "year", "doi", "arxiv", "key", "type", "fields", "authors") if r.get(k)}, **got})
+            if not n % 6:
+                put()
+    except Stopped:
+        put(False)
+        raise Stopped(f"Stopped. {len(done)} of {len(whole)} are checked, and they are kept.") from None
+    finally:                                    # what still waits in the row is not asked any more
+        pool.shutdown(wait=False, cancel_futures=True)
+    part.unlink(missing_ok=True)
     count = {s: sum(d["state"] == s for d in done) for s in ("good", "add", "off", "bad", "near", "none", "skip", "away")}
     where.parent.mkdir(parents=True, exist_ok=True)
     vault._write(where, json.dumps({"about": about, "on": int(time.time()), "count": count, "rows": done}, ensure_ascii=False))

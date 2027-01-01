@@ -10,7 +10,7 @@ const book = id => (window.LIBRARY?.papers || []).find(p => p.id === id), pad = 
 const nice = at => { const d = new Date(at), n = new Date(), day = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(n).setHours(0, 0, 0, 0)) / 864e5), t = d.toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"}); return day === 0 ? `Today, ${t}` : day === 1 ? `Tomorrow, ${t}` : day === -1 ? `Yesterday, ${t}` : `${d.toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: d.getFullYear() === n.getFullYear() ? undefined : "numeric"})}, ${t}`; };
 
 /* ---------- going somewhere: over the shelves a panel opens, on the plain pages the page changes ---------- */
-const TITLES = {spirit: ["Warqa's settings", "gear"], quick: ["Quick tasks", "convert"], templates: ["Templates", "pen"], reminders: ["Reminders", "bell"], calendar: ["Calendar", "calendar"], recall: ["Find it with me", "lamp"], files: ["Files", "folder"], sheet: ["Exercise sheets", "exam"], phone: ["From your phone", "phone"], settings: ["Settings", "gear"], help: ["Help", "help"], today: ["Today", "sun"], references: ["References", "reference"], palace: ["Memory palace", "palace"], legal: ["Legal", "shield"], about: ["About Papershelf", "book"], research: ["Research", "globe"], mail: ["Mail", "mail"], writing: ["Writing desk", "pen"], code: ["Code", "code"], ready: ["Is everything ready?", "check"], minds: ["Minds for Warqa", "lamp"], shelf: ["Shelves that fill themselves", "shelf"], play: ["Cards and duel", "cards"], explore: ["Explore", "compass"], search: ["Search", "search"], read: ["Read", "book"], paper: ["Book", "book"]};
+const TITLES = {spirit: ["Warqa's settings", "gear"], quick: ["Quick tasks", "convert"], templates: ["Templates", "pen"], business: ["Business", "money"], reminders: ["Reminders", "bell"], calendar: ["Calendar", "calendar"], recall: ["Find it with me", "lamp"], files: ["Files", "folder"], sheet: ["Exercise sheets", "exam"], phone: ["From your phone", "phone"], settings: ["Settings", "gear"], help: ["Help", "help"], today: ["Today", "sun"], references: ["References", "reference"], palace: ["Memory palace", "palace"], legal: ["Legal", "shield"], about: ["About Papershelf", "book"], research: ["Research", "globe"], mail: ["Mail", "mail"], writing: ["Writing desk", "pen"], code: ["Code", "code"], ready: ["Is everything ready?", "check"], minds: ["Minds for Warqa", "lamp"], shelf: ["Shelves that fill themselves", "shelf"], play: ["Cards and duel", "cards"], explore: ["Explore", "compass"], search: ["Search", "search"], read: ["Read", "book"], paper: ["Book", "book"]};
 function go(r) { if (/^(?:tour|news|guide)$/.test(r) && window.Guide) return Guide[r](); if (r.startsWith("magic/")) { const id = r.slice(6); if (window.Magic) return Magic.open(id); } const k = r.split(/[/?]/)[0], t = TITLES[k] || ["Documents", "book"]; if (deep) Panels.open(r, t[0], t[1]); else location.hash = "/" + r; }
 
 /* ---------- her voice ---------- */
@@ -21,21 +21,69 @@ const tongue = t => /[\u0600-\u06ff]/.test(t) ? "ar" : /[àâçéèêëîïôù�
 /* Her natural voice (voice.py), when it is here: sentence by sentence, the next one is made while one is heard. Without it, or when it fails, a voice of the computer. */
 let near = null, turn = 0, sound = null, ends = null; const natural = async again => { if (again || near == null) { try { near = await (await fetch("api/voice", {cache: "no-store"})).json(); } catch { near = {ready: false}; } } return near; };
 const cut = t => { const L = []; for (const s of t.match(/[^.!?…؟\n]+[.!?…؟]*\s*/g) || []) { const x = s.trim(); if (!/[\p{L}\p{N}]/u.test(x)) continue; L.length && (L.at(-1) + x).length < 60 ? L[L.length - 1] += " " + x : L.push(x); } return L.flatMap(x => x.length > 400 ? x.match(/.{1,300}(?:\s|$)/g) || [x] : [x]); };
-async function human(t, lang, done) {
-  const me = ++turn, make = x => fetch("api/voice", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({do: "say", text: x, lang, voice: V.who || "F1", speed: Math.max(.7, Math.min(1.3, V.rate || 1))})}).then(async r => { if (!r.ok) throw (await r.json()).error; return URL.createObjectURL(await r.blob()); });
-  const L = cut(t); let next = L.length ? make(L[0]) : null; ends = done;
+const make_ = (x, lang) => fetch("api/voice", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({do: "say", text: x, lang, voice: V.who || "F1", speed: Math.max(.7, Math.min(1.3, V.rate || 1))})}).then(async r => { if (!r.ok) throw (await r.json()).error; return URL.createObjectURL(await r.blob()); });
+/* L: the sentences. first: those that were made before, so that the first word comes at once. soft: she begins low and grows, with a breath after her opening. */
+async function human(t, lang, done, L = cut(t), first = [], soft) {
+  const me = ++turn, make = x => make_(x, lang), full = V.loud ?? .8; let next = first.shift() || (L.length ? make(L[0]) : null); ends = done; const began = performance.now(), low = () => soft ? full * Math.min(1, .22 + .78 * (performance.now() - began) / 2600) : full, swell = soft && setInterval(() => { if (sound && me === turn) sound.volume = low(); if (low() >= full || me !== turn) clearInterval(swell); }, 90);
   for (let i = 0; i < L.length; i++) {
     let src; try { src = await next; } catch { return i || me !== turn ? stop(me) : plainVoice(t, lang, done); }
-    if (me !== turn) { URL.revokeObjectURL(src); return; } next = i + 1 < L.length ? make(L[i + 1]) : null; next?.catch(() => {});
-    await new Promise(ok => { sound = new Audio(src); sound.volume = .95; sound.onended = sound.onerror = sound.onpause = ok; sound.play().catch(ok); }); URL.revokeObjectURL(src);
+    if (me !== turn) { URL.revokeObjectURL(src); return; } next = i + 1 < L.length ? first.shift() || make(L[i + 1]) : null; next?.catch(() => {});
+    await new Promise(ok => { sound = new Audio(src); sound.volume = low(); sound.onended = sound.onerror = sound.onpause = ok; sound.play().catch(ok); }); URL.revokeObjectURL(src);
+    if (soft && !i && me === turn) await new Promise(ok => setTimeout(ok, 420));
     if (me !== turn) return;
   }
   stop(me);
 }
 function stop(me) { if (me === turn) { sound = null; const f = ends; ends = null; f?.(); } }
-function plainVoice(t, lang, done) { const v = voiceFor(lang); if (!v) { done?.(); return false; } synth.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = V.rate || .97; u.pitch = V.pitch || 1.05; u.volume = .9; u.onend = u.onerror = () => done?.(); synth.speak(u); return true; }
+function plainVoice(t, lang, done, soft) { const v = voiceFor(lang); if (!v) { done?.(); return false; } synth.cancel(); const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = V.rate || .97; u.pitch = V.pitch || 1.05; u.volume = (V.loud ?? .8) * (soft ? .7 : 1); u.onend = u.onerror = () => done?.(); synth.speak(u); return true; }
+/* A voice reads one language well and two badly. What stands in another one, such as the title of a file, is left out: it can be read on the page. */
+function oneTongue(t, lang) {
+  const it = {en: "this file", fr: "ce fichier", ar: "هذا الملف"}[lang] || "", other = lang === "ar" ? /[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’.&-]*(?:[\s,]+[A-Za-zÀ-ÿ][A-Za-zÀ-ÿ'’.&-]*)*/g : /[\u0600-\u06ff]+(?:[\s،.]+[\u0600-\u06ff]+)*/g;
+  const alien = q => lang === "ar" ? !/[\u0600-\u06ff]/.test(q) : /[\u0600-\u06ff]/.test(q) || q.trim().split(/\s+/).length > 2 && tongue(q) !== lang;
+  return t.replace(/[“«"„]\s*([^“”«»"„]{2,}?)\s*[”»"]/g, (m, q) => alien(q) ? it : q).replace(other, "").replace(/\(\s*[),]?\s*\)|https?:\S+/g, "").replace(/\s+([,.;:!?،؟])/g, "$1").replace(/([,:;])(?=\s*[.,:;])/g, "").replace(/\s{2,}/g, " ").trim();
+}
+/* What she says aloud about a thing she noticed. It is not what stands in the notice: a person who comes to the desk does not read a line out. */
+const SAYS = {
+  read: {en: ["shall we go on with what you were reading?", "your last book is still open where you stopped."], fr: ["on reprend ta lecture là où tu t'es arrêté ?", "ton dernier livre est resté ouvert à ta page."], ar: ["هل نواصل القراءة من حيث توقفت؟", "كتابك الأخير ما زال مفتوحا عند صفحتك."]},
+  mail1: {en: [w => w ? `${w} sent you a mail.` : "a new mail came for you."], fr: [w => w ? `${w} t'a envoyé un mail.` : "un nouveau mail est arrivé pour toi."], ar: [w => w ? `وصلتك رسالة من ${w}.` : "وصلتك رسالة جديدة."]},
+  mails: {en: [(w, n) => `${n} mails that matter came in.`], fr: [(w, n) => `${n} mails importants sont arrivés.`], ar: [(w, n) => `وصلتك ${n} رسائل مهمة.`]},
+  answer: {en: [w => `${w || "somebody"} still waits for your answer.`], fr: [w => `${w || "quelqu'un"} attend toujours ta réponse.`], ar: [w => `${w || "هناك من"} ينتظر ردك.`]},
+  hints: {en: ["I saw a date in your mail. Do you want a reminder?"], fr: ["j'ai vu une date dans tes mails. Tu veux un rappel ?"], ar: ["رأيت موعدا في بريدك. هل تريد تذكيرا؟"]},
+  key: {en: ["one of your keys stopped working."], fr: ["une de tes clés ne marche plus."], ar: ["أحد مفاتيحك لم يعد يعمل."]},
+  due: {en: ["it is time for your reminder."], fr: ["c'est l'heure de ton rappel."], ar: ["حان وقت تذكيرك."]},
+  day0: {en: ["there is something in your calendar today."], fr: ["il y a quelque chose dans ton agenda aujourd'hui."], ar: ["لديك موعد في تقويمك اليوم."]},
+  day1: {en: ["do not forget, you have something tomorrow."], fr: ["n'oublie pas, tu as quelque chose demain."], ar: ["لا تنس، لديك موعد غدا."]},
+  days: {en: [(w, n) => `something in your calendar comes in ${n} days.`], fr: [(w, n) => `une date de ton agenda arrive dans ${n} jours.`], ar: [(w, n) => `موعد في تقويمك بعد ${n} أيام.`]},
+  agenda: {en: ["I found dates in one of your files. Shall I mark them?"], fr: ["j'ai trouvé des dates dans un de tes fichiers. Je les note ?"], ar: ["وجدت تواريخ في أحد ملفاتك. هل أسجلها؟"]},
+  covers: {en: ["I read some names on your covers. Will you check them?"], fr: ["j'ai lu des noms sur tes couvertures. Tu les vérifies ?"], ar: ["قرأت أسماء على أغلفة ملفاتك. هل تراجعها؟"]},
+  handed: {en: ["your students handed in their work."], fr: ["tes étudiants ont rendu leur travail."], ar: ["سلم طلبتك أعمالهم."]},
+  papers: {en: ["there are new papers on a subject you follow."], fr: ["il y a de nouveaux articles sur un sujet que tu suis."], ar: ["ظهرت مقالات جديدة في موضوع تتابعه."]},
+  repo: {en: ["a program you follow has a new version."], fr: ["un programme que tu suis a une nouvelle version."], ar: ["صدرت نسخة جديدة من برنامج تتابعه."]},
+  refs: {en: ["some references look doubtful. Have a look when you can."], fr: ["quelques références semblent douteuses. Regarde quand tu peux."], ar: ["بعض المراجع تبدو مشكوكا فيها. ألق نظرة حين تستطيع."]},
+  backup: {en: ["your backup needs you for a moment."], fr: ["ta sauvegarde a besoin de toi un instant."], ar: ["نسختك الاحتياطية تحتاجك لحظة."]},
+  loose: {en: ["there are loose files I could put in order."], fr: ["il y a des fichiers en vrac que je peux ranger."], ar: ["هناك ملفات مبعثرة يمكنني ترتيبها."]},
+  moved: {en: ["an appointment has changed."], fr: ["un rendez-vous a changé."], ar: ["تغير أحد المواعيد."]}};
+let lastOpen = -1, NAME = ""; const pick_ = l => l[Math.floor(Math.random() * l.length)];
+/* {open, text, lang}: an opening with the name of the reader, and one short sentence in the language of the pages. */
+function spoken(c, plain) {
+  const lang = window.Lang?.code in {fr: 1, ar: 1} ? Lang.code : "en", ar = /[\u0600-\u06ff]/, who = c?.who && (lang === "ar") === ar.test(c.who) ? c.who.split(/\s+/).slice(0, 3).join(" ") : "", me = NAME && (lang === "ar") === ar.test(NAME) ? NAME : "";
+  const O = {en: me ? [`Hey ${me}.`, `${me}?`, `Excuse me, ${me}.`] : ["Hey.", "Excuse me."], fr: me ? [`Hé, ${me}.`, `${me} ?`, `Dis, ${me}.`] : ["Dis-moi.", "Excuse-moi."], ar: me ? [`${me}؟`, `عفوا يا ${me}.`] : ["عفوا.", "لحظة من فضلك."]}[lang]; lastOpen = (lastOpen + 1) % O.length;
+  let text = plain || ""; if (c) {
+    const k = c.key.split("-")[0], day = (c.say.match(/^(Today|Tomorrow|In (\d+) days)/) || []), kind = k === "mail" ? c.n === 1 ? "mail1" : "mails" : k === "cal" || k === "date" ? day[1] === "Today" ? "day0" : day[1] === "Tomorrow" ? "day1" : day[2] ? "days" : "" : k === "copies" ? "loose" : k, l = c.key === "refs-ask" ? null : SAYS[kind]?.[lang], s = l && pick_(l);
+    text = s ? typeof s === "function" ? s(k === "answer" ? who || (w => (lang === "ar") === ar.test(w) ? w : "")(c.say.replace(/ waits for your answer\.$/, "")) : who, k === "mail" ? c.n : +day[2]) : s : lang !== "en" && (window.T ? T(c.say) : c.say) === c.say && tongue(c.say.replace(/“[^”]*”/g, "")) !== lang ? {fr: "j'ai quelque chose pour toi. Regarde quand tu peux.", ar: "عندي شيء لك. انظر إليه متى شئت."}[lang] : oneTongue(window.T ? T(c.say) : c.say, lang);
+    if (k === "due" && tongue(c.say) === lang && c.say.length < 90) text += " " + c.say; }
+  text = oneTongue(text, lang); return {open: V.bare ? "" : O[lastOpen], text: text && text[0].toLocaleUpperCase() + text.slice(1), lang};
+}
+/* Her words are made before the notice is shown. Gives what plays them, or null when she is silent. */
+async function prepare(w) {
+  if (!V.on || !w?.text) return null; const n = V.plain ? {} : await natural().catch(() => ({})), all = [w.open, w.text].filter(Boolean).join(" ");
+  if (!n.ready) return synth && voiceFor(w.lang) ? {play: () => { hush(); plainVoice(all, w.lang, null, true); }, drop() {}} : null;
+  const L = [w.open, ...cut(w.text)].filter(Boolean), first = L.slice(0, 2).map(x => make_(x, w.lang)); for (const f of first) f.catch(() => {});
+  try { await Promise.race([Promise.all(first), new Promise((_, no) => setTimeout(() => no("late"), 14_000))]); } catch { return null; }
+  return {play: () => { hush(); human(all, w.lang, null, L, first, true); }, drop: () => first.forEach(f => f.then(u => URL.revokeObjectURL(u), () => {}))};
+}
 function speak(t, force, done) {
-  if (!(V.on || force) || !t) return false; hush(); const lang = tongue(t), x = t.replace(/\[\d\]/g, "").slice(0, done ? 20000 : 600);
+  if (!(V.on || force) || !t) return false; hush(); const lang = tongue(t), x = (force ? t : oneTongue(t, lang)).replace(/\[\d\]/g, "").slice(0, done ? 20000 : 600);
   if (V.plain || near && !near.ready && !force) return !!synth && plainVoice(x, lang, done);
   natural(force && !near?.ready).then(n => n.ready ? human(x, lang, done) : synth && plainVoice(x, lang, done)); return true;
 }
@@ -70,7 +118,7 @@ function remind(o = {}, then) {
 }
 /* "15 to 19 March 2027", with its hours. */
 const span = e => { const d = s => new Date(s + "T12:00").toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"}), one = e.from === e.to, near = e.from.slice(0, 7) === e.to.slice(0, 7); return h("span", {class: "dspan"}, h("span", {}, one ? new Date(e.from + "T12:00").toLocaleDateString("en-GB", {weekday: "long", day: "numeric", month: "long", year: "numeric"}) : near ? String(+e.from.slice(8)) : d(e.from)), !one && [" – ", h("span", {}, d(e.to))], e.time && [", ", h("bdi", {dir: "ltr"}, e.time + (e.end ? "–" + e.end : ""))]); };
-window.Aide = {natural, span, go, speak, hush, card, share, remind, nice, voice: V, keepVoice: keepV, voices: l => (synth?.getVoices() || []).filter(v => v.lang.toLowerCase().startsWith(l) && (V.web || v.localService)), ask};
+window.Aide = {natural, span, go, speak, spoken, prepare, oneTongue, hush, card, set me(n) { NAME = n || ""; }, share, remind, nice, voice: V, keepVoice: keepV, voices: l => (synth?.getVoices() || []).filter(v => v.lang.toLowerCase().startsWith(l) && (V.web || v.localService)), ask};
 if (!live && !A) return;
 
 /* What the reader already uses is not suggested again. */
@@ -78,11 +126,12 @@ const seen = new Set(), KNOWN = {quick: "quick", templates: "templates", reminde
 const mark = () => { const w = KNOWN[(location.hash.slice(2) || "").split(/[/?]/)[0]]; if (live && w && !seen.has(w)) { seen.add(w); ask("api/aide", {do: "used", what: w}).catch(() => {}); } }; addEventListener("hashchange", mark); mark();
 
 /* ---------- a reminder that comes while the window is open ---------- */
-let last = load("papershelf-bell", "");
+/* After an update the pages that are still open belong to the version before: they are loaded again, but never under the hands of somebody who writes. */
+let last = load("papershelf-bell", ""), app = ""; const fresh = v => { if (!v) return; app ||= v; if (v === app) return; const at = document.activeElement; if (at?.matches?.("textarea, input:not([type=checkbox]), [contenteditable=true]") && (at.value || at.textContent) || document.querySelector("dialog[open]") || /^#\/(writing|code|sheet|remake)\/./.test(location.hash)) return; location.reload(); };
 async function bell() {
-  try { const s = await ask("api/state"), r = s.bell?.[0]; if (r && r.id !== last && Date.now() / 1000 - +r.id < 120) { last = r.id; keep("papershelf-bell", r.id); ring(r); } } catch { /* the library is closed */ } setTimeout(bell, document.hidden ? 60000 : 20000);
+  try { const s = await ask("api/state"), r = s.bell?.[0]; fresh(s.app); if (r && r.id !== last && Date.now() / 1000 - +r.id < 120) { last = r.id; keep("papershelf-bell", r.id); ring(r); } } catch { /* the library is closed */ } setTimeout(bell, document.hidden ? 60000 : 20000);
 }
-function ring(r) { const b = h("div", {class: "bellbox", role: "alert"}, Icons.of("bell", 26), h("div", {}, h("b", {dir: "auto"}, r.text), h("div", {class: "cacts"}, h("button", {class: "btn main", onclick: () => { b.remove(); go(r.go); }}, "Look"), h("button", {class: "link", onclick: () => b.remove()}, "Close")))); document.body.append(b); speak(r.text); }
+function ring(r) { const b = h("div", {class: "bellbox", role: "alert"}, Icons.of("bell", 26), h("div", {}, h("b", {dir: "auto"}, r.text), h("div", {class: "cacts"}, h("button", {class: "btn main", onclick: () => { b.remove(); go(r.go); }}, "Look"), h("button", {class: "link", onclick: () => b.remove()}, "Close")))), w = spoken({key: "due-", say: r.text}); Promise.race([prepare(w), new Promise(ok => setTimeout(() => ok(null), 6000))]).then(v => { document.body.append(b); v?.play(); }); }
 if (live && !IN) setTimeout(bell, 4000);
 const PAPERS = () => h("div", {class: "acts"}, [["LICENSE", "The licence"], ["TERMS", "Terms of use"], ["PRIVACY", "Privacy"], ["NOTICE", "The work of others"]].map(([f, t]) => h("a", {class: "btn", href: `legal/${f}.txt`, target: "_blank", rel: "noopener"}, t)));
 /* Once, before anything else: what the program does with files, and what nobody promises. */
@@ -163,6 +212,7 @@ async function spirit() {
       h("section", {class: "sheet"}, h("h2", {}, "Her voice"), h("label", {class: "wtick"}, h("input", {type: "checkbox", checked: V.on, onchange: e => { keepV({on: e.target.checked}); draw(); if (V.on) speak(rows.find(r => r[0] === (Lang.code in {fr: 1, ar: 1} ? Lang.code : "en"))[2]); }}), " She speaks"),
         human_(), h("h3", {}, "The voices of this computer"), h("p", {class: "note"}, near?.ready && !V.plain ? "They are used only when the natural voice cannot speak." : "They come with Windows. They are quick, and sound less human."),
         h("ul", {class: "rem"}, rows.map(([l, n, t]) => { const v = Aide.voices(l); return h("li", {}, h("b", {class: "dday"}, n), v.length ? h("select", {"aria-label": n, onchange: e => { keepV({[l]: e.target.value}); hush(); plainVoice(t, l); }}, v.map(x => h("option", {selected: voiceFor(l)?.name === x.name}, x.name))) : h("p", {class: "note"}, "No voice of this language is installed. Windows adds one in Settings, Time and language, Speech."), v.length > 0 && h("button", {class: "btn", onclick: () => { hush(); plainVoice(t, l); }}, "Listen")); })),
+        h("label", {class: "wtick"}, h("input", {type: "checkbox", checked: !V.bare, onchange: e => { keepV({bare: !e.target.checked}); }}), " When she speaks by herself, she first says my name, softly"), h("label", {class: "slide"}, h("span", {}, "Soft"), h("input", {type: "range", min: .15, max: 1, step: .05, value: V.loud ?? .8, "aria-label": "How loud she speaks", onchange: async e => { keepV({loud: +e.target.value}); (await prepare(spoken(null, TRY[Lang.code] || TRY.en)))?.play(); }}), h("span", {}, "Loud")),
         h("label", {class: "slide"}, h("span", {}, "Slow"), h("input", {type: "range", min: .6, max: 1.15, step: .05, value: V.rate || 1, "aria-label": "Speed of her voice", onchange: e => { keepV({rate: +e.target.value}); speak(rows[0][2], true); }}), h("span", {}, "Quick")), h("label", {class: "slide"}, h("span", {}, "Low"), h("input", {type: "range", min: .8, max: 1.8, step: .05, value: V.pitch || 1.05, "aria-label": "Height of her voice", onchange: e => { keepV({pitch: +e.target.value}); hush(); plainVoice(rows[0][2], "en"); }}), h("span", {}, "High")),
         h("label", {class: "wtick"}, h("input", {type: "checkbox", checked: V.web, onchange: e => { keepV({web: e.target.checked}); draw(); }}), " Also offer the online voices of the browser. They sound better, but the words she says are sent to the maker of the browser.")),
       h("section", {class: "sheet"}, h("h2", {}, "What she knows about you"), h("p", {class: "prose"}, `She counts what is on your shelves, and remembers that you have used ${b.knows.used} parts of the library and sent ${b.knows.away} notes away. It is kept in aide.json on this computer, nowhere else.`), h("div", {class: "acts"}, h("button", {class: "btn", onclick: () => act({do: "forget"})}, "Forget it"), h("button", {class: "btn", onclick: () => window.Spirit?.minds()}, "Her mind and her name")))); };

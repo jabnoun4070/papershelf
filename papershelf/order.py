@@ -8,7 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from .disk import KIND_OF
-from .library import read_json, rel_of
+from .library import origin, read_json, rel_of
 from .living import LIKE
 from .spells import safe
 
@@ -28,7 +28,7 @@ def _links(out):
 
 def plan(room, folder: str, only=None) -> list:
     """[{from, to, why, name?}] for the files that lie directly in this folder."""
-    src = read_json(room.out / "source.json", {})
+    src = origin(room.out)
     top, main = Path(folder), Path(src.get("folder", ""))
     of = {}
     for m in room.all:
@@ -96,8 +96,8 @@ def plan(room, folder: str, only=None) -> list:
 
 def book_of(room) -> dict:
     """The book of each file, by its whole path."""
-    main = Path(read_json(room.out / "source.json", {}).get("folder", ""))
-    return {str(main / f): m for m in room.all if not m.get("inside") for f in [m["file"], *(m.get("copies") or [])]}
+    main = Path(origin(room.out).get("folder", ""))
+    return {str(main / f): m for m in room.all if not m.get("inside") and not m.get("missing") for f in [m["file"], *(m.get("copies") or [])]}
 
 
 __all__ = ["plan", "book_of", "rel_of"]

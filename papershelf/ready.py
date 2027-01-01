@@ -10,11 +10,11 @@ import threading
 import time
 from pathlib import Path
 
-from . import __version__, eyes, hubs, lab, locker, minds, ocr, pen, post, sight, spirit, together, vault, voice
+from . import __version__, eyes, hubs, lab, locker, minds, nearby, ocr, pen, post, sight, spirit, together, vault, voice
 
 LOCK = threading.RLock()
 USES = ("study", "research", "office", "mail", "code", "photos")
-NEED = {"photos": {"study", "photos"}, "mind": {"study", "research", "office"}, "pen": {"study", "research", "office"}, "room": {"code"}, "glance": {"photos"}, "sight": set(), "mini": set(), "voice": set()}      # what each use wants
+NEED = {"photos": {"study", "photos"}, "mind": {"study", "research", "office"}, "pen": {"study", "research", "office"}, "room": {"code"}, "glance": {"photos"}, "sight": set(), "mini": set(), "voice": set(), "tongue": set(), "near": {"study", "research", "office"}}      # what each use wants
 TABS = {"research": {"research"}, "mail": {"mail"}, "code": {"code"}}
 MB = 1_000_000
 
@@ -44,6 +44,10 @@ def _part(i: str, d: dict, sp) -> tuple[str, int]:
         return sight.part(i, sp)
     if i == "voice":
         return ("ok", 0) if voice.ready() else ("no", 0) if not eyes.state()["can"] else ("get", voice.size())
+    if i == "near":
+        return ("ok", 0) if nearby.ready() else ("no", 0) if not eyes.state()["can"] else ("get", nearby.size())
+    if i == "tongue":
+        return ("ok", 0) if sp.tongue() else ("no", 0) if spirit.sys.platform not in spirit.ENGINE else ("get", spirit.TONGUE["size"] + (0 if sp.server() else spirit.ENGINE[spirit.sys.platform][1]))
     if i == "photos":
         s = eyes.state()
         old = eyes.home().is_dir() and any(eyes.home().glob("*.onnx"))
@@ -69,6 +73,10 @@ def _bring(i: str, d: dict, sp, step) -> None:
         sight.bring(i, sp, step)
     elif i == "voice":
         voice.bring(step)
+    elif i == "near":
+        nearby.bring(step)
+    elif i == "tongue":
+        sp.bring_tongue(step)
     elif i == "photos":
         eyes.fetch(step)
     elif i == "mind":
@@ -211,12 +219,13 @@ def rows(srv, out) -> list[dict]:
     folder = Path(src.get("folder") or "")
     add("folder", "folder", "Your folder", str(folder) if src.get("folder") else "", "ok" if src.get("folder") and folder.is_dir() else "bad", "files?see=folders", "Choose folders", say="" if src.get("folder") and folder.is_dir() else "This folder was not found. Is its disk connected?")
     for i, icon, name, why in (("photos", "camera", "Reading photos and formulas", "Photos of pages become text, tables and formulas you can change."), ("mind", "lamp", "Warqa's mind", "She answers from your pages, sums up, corrects and translates."),
-                               ("glance", "eye", "A glance at your pictures", "Optional. Figures and photos are sorted by what they show, and found by it."), ("sight", "figure", "Pictures in words", "Optional. One sentence about a picture, written here on this computer."),
+                               ("near", "search", "Search by meaning", "It finds what says the same with other words, or in another language. Each file is read for it once, quietly, on this computer."), ("glance", "eye", "A glance at your pictures", "Optional. Figures and photos are sorted by what they show, and found by it."), ("sight", "figure", "Pictures in words", "Optional. One sentence about a picture, written here on this computer."),
                                ("voice", "voice", "A natural voice for Warqa", "Optional. She speaks English, French and Arabic with a human voice, on this computer."),
+                               ("tongue", "globe", "A translator", "Optional. A small model made only for translating, between English, French, Arabic and thirty other languages. It works on this computer."),
                                ("pen", "pen", "The checkers for writing", "Mistakes in English, French and Arabic, with what is right."), ("room", "code", "The closed room for code", "Code you do not know runs in it, without internet and without your files.")):
         st, size = _part(i, d, sp)
         said = get.said.get(i)
-        k = {"part": True, "wanted": bool(NEED[i] & uses) if uses else i not in ("room", "glance", "sight", "voice")}
+        k = {"part": True, "wanted": bool(NEED[i] & uses) if uses else i not in ("room", "glance", "sight", "voice", "tongue")}
         if i == "mind":
             k["minds"] = [{"id": m["id"], "size": m["size"], "say": m["say"], "advised": m["id"] == spirit.advised(), "fits": spirit.memory() >= m["needs"]} for m in spirit.MINDS]
             c = sp.choice()
@@ -228,7 +237,7 @@ def rows(srv, out) -> list[dict]:
                     said = p
         if i in get.wants() and st != "ok":
             st = "busy" if get.now == i else "wait"
-        add(i, icon, name, why, st, {"mind": "minds", "pen": "writing", "room": "code", "photos": "quick?task=rebuild", "glance": "pictures", "sight": "pictures", "voice": "spirit"}[i], "", size, said[1] if said and not said[0] else "", **k)
+        add(i, icon, name, why, st, {"mind": "minds", "pen": "writing", "room": "code", "photos": "quick?task=rebuild", "glance": "pictures", "sight": "pictures", "voice": "spirit", "near": "search", "tongue": "quick?task=translate"}[i], "", size, said[1] if said and not said[0] else "", **k)
     if not ocr.program():
         add("scans", "search", "Reading scans", "The text of scanned pages.", "bad", say="Tesseract is missing. The installer for Windows brings it; elsewhere, install the package tesseract-ocr.")
     boxes = post.state(out)["accounts"]

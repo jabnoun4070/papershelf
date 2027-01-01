@@ -202,6 +202,10 @@ def test_second_build_only_reads_new_files(lib, tmp_path):
     assert "1 already in the library, 1 to read" in log[0]
     (src / "a.pdf").unlink()
     data = build(src, out, use_ocr=False, jobs=1, log=log.append)
+    assert [bool(p.get("missing")) for p in data["papers"]] == [False, True]      # its file is gone, what was read stays
+    from papershelf import missing
+    missing.forget(out, "all")
+    data = build(src, out, use_ocr=False, jobs=1, log=log.append)
     assert [p["title"] for p in data["papers"]] == ["A second paper about rivers"]
     assert len(list((out / "papers").iterdir())) == 1
 

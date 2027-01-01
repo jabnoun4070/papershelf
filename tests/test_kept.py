@@ -67,8 +67,11 @@ def test_every_mark_of_a_kept_page_is_in_one_of_its_pieces():
     left = I > 60
     for i in m["items"]:
         a, b = i["x"] / k + x0, i["y"] / k + y0
-        left[max(0, int(b) - 1):int(b + i["h"] / k) + 2, max(0, int(a) - 1):int(a + i["w"] / k) + 2] = False
-    assert not left.any() and m["kept"] == "arabic" and all(i["type"] == "image" for i in m["items"])
+        e = 1 + round(i.get("sw", 0) / k)               # a line of the table is as wide outside as inside
+        left[max(0, int(b) - e):int(b + i["h"] / k) + e + 1, max(0, int(a) - e):int(a + i["w"] / k) + e + 1] = False
+    t = [i for i in m["items"] if i["type"] == "table"]
+    assert not left.any() and m["kept"] == "arabic" and all(i["type"] in ("image", "table") for i in m["items"])
+    assert len(t) == 1 and len(t[0]["cells"]) == 10     # the lines are drawn again, five rows with two cells
 
 
 @see
@@ -76,7 +79,11 @@ def test_every_mark_of_a_kept_page_is_in_one_of_its_pieces():
 def test_an_arabic_calendar_keeps_each_text_beside_its_date():
     """It was rebuilt with Latin letters, and its texts stood one row too high."""
     m = remake.make(calendar())
-    assert m.get("kept") == "arabic" and not [i for i in m["items"] if i["type"] in ("text", "table")]
+    assert m.get("kept") == "arabic" and not [i for i in m["items"] if i["type"] == "text"]
+    t = next(i for i in m["items"] if i["type"] == "table")
+    rows = [t["y"] + (a + b) / 2 for a, b in zip(t["ys"], t["ys"][1:])]
+    at = [[i for i in m["items"] if i["type"] == "image" and abs(i["y"] + i["h"] / 2 - y) < 12] for y in rows]
+    assert all(len(r) == 2 and max(i["x"] for i in r) > t["x"] + t["xs"][1] > min(i["x"] for i in r) for r in at)
 
 
 # ---------- nothing is lost in silence ----------

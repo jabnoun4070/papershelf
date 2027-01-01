@@ -403,6 +403,37 @@
   }
  },
  {
+  "id": "address-book",
+  "app": "Papershelf",
+  "name": "Find somebody's number, address or post",
+  "since": "2.15",
+  "where": "Inside them, then People. Or ask Warqa",
+  "needs": "for the numbers in your mails: a connected mail account",
+  "see": "names-on-covers",
+  "chapter": "Days and mail",
+  "go": "people",
+  "ask": "contacts address book phone number telephone email fax who is director secretary post institute signature vcard whose number changed relations map timeline | carnet adresses numero telephone contact fonction poste qui est le directeur signature a qui est ce numero relations carte chronologie | جهات الاتصال دفتر العناوين رقم هاتف بريد من هو المدير وظيفة توقيع",
+  "fr": "Ouvre « À l’intérieur », puis Personnes. Cherche un nom, une fonction ou un lieu. Ou demande à Warqa : « le numéro de … ? ». Corrige ce qui est faux avec « Corriger cette fiche ».",
+  "ar": "افتح «في داخلها» ثم الأشخاص، وابحث عن اسم أو وظيفة أو مكان. أو اسأل ورقة: «ما رقم …؟». صحّح الخطأ بزر «تصحيح هذه البطاقة».",
+  "parts": {
+   "What": "An address book that fills itself from the signatures of your mails and from your files: name, post, service, institute, phone, fax, e-mail, web pages and address. It knows the date of everything: what is new, what was before, and what does not work any more.",
+   "When": "You need to call somebody, want to know who holds a post, or want to see what changed around you.",
+   "Steps": [
+    "Connect your mail (**Mail**, **Accounts**). The signatures are read by themselves.",
+    "Open **Inside them**, then **People**. **Worth knowing** says what changed and what waits for a word from you.",
+    "**People** shows everybody, as cards or as a table of contacts. Group them by place, post, last mail or letter, or type a piece of a name, a post, a place or a number.",
+    "Open a person. Beside each number stands the mail or the page where it was read. **Earlier** holds what was before.",
+    "**Relations** draws a map. In the middle stand the reasons: a place, a subject, a mail, a file, a thesis. Press a name to start from there.",
+    "**Timeline** puts all changes, new people and files in order.",
+    "**Correct this person** changes an entry. What you write stays. **For my phone** saves the contacts in one file.",
+    "Or ask Warqa: “What is the number of …?”, “Who was the director before?”, “Whose number is …?”, “How do I know …?”, “What changed?”"
+   ],
+   "Example": "Orlane Vastel signs “Head of studies” until June and “Director” from July. The new post is shown, the old one stands under **Earlier**, and Warqa answers “who was head of studies before?”.",
+   "Good to know": "Papershelf reads the mails of the last three months at first. **Read a whole year** brings more names and a longer history. Traps, offers and unrelated pictures stand under **Set aside** and are in no answer.",
+   "Limits": "Papershelf knows only what stands in your mails and files: somebody who changed post and never wrote about it keeps the old one, and after a year and a half you see “not seen since”. A number on a photographed letter can be read wrongly. Handwriting and round stamps are not read yet."
+  }
+ },
+ {
   "id": "research",
   "app": "Papershelf",
   "name": "Find papers and check references",
@@ -461,7 +492,7 @@
   "since": "2.14",
   "where": "Inside them, then People. Or the page of a document whose cover names people",
   "needs": "nothing for PDFs with text. The eyes for photos of covers (Settings, Eyes for pictures)",
-  "see": "ask-warqa",
+  "see": "address-book",
   "chapter": "Research and code",
   "go": "people",
   "ask": "people names author supervisor jury reviewer examiner thesis report cv cover who wrote supervised | personnes noms auteur encadrant encadreur rapporteur jury these memoire couverture qui a encadre | أشخاص أسماء مؤلف مشرف لجنة مناقش أطروحة غلاف",
@@ -471,14 +502,14 @@
    "What": "The names on the cover of a thesis, a report, an evaluation or a CV are read with their role: author, supervisor, president, reviewer, examiner. You confirm them, and Papershelf remembers who did what.",
    "When": "You have many theses and reports, and want to know who supervised whom, or in which juries somebody sat.",
    "Steps": [
-    "Open **Inside them**, then **People**. The covers that wait for you stand at the top.",
+    "Open **Inside them**, then **People**. The covers that wait for you stand below the list.",
     "Open one. Its card **Who is on the cover** shows the names that were read.",
     "Correct a name, change a role, or untick a line. If a name was seen before in another spelling, say whether it is **the same** person.",
     "Press **Keep these names**, then **The next cover**.",
     "Ask Warqa: “Who supervised …?”, “Who was in the jury of …?”, “What did … supervise?”"
    ],
    "Example": "A cover says “Tiphaine Morlou”, another “Tiphaine Morlou Bergan”. Papershelf asks once whether they are one person, and then shows both theses on her page.",
-   "Good to know": "Only the cover is read, never a dedication or a page of thanks. Of a CV only the name is kept: no number, address or birth date. Everything stays on this computer, and **Forget this person** erases a name everywhere.",
+   "Good to know": "Only the cover is read, never a dedication or a page of thanks. Phone numbers, posts and addresses are in the same page: see **Find somebody's number, address or post**. Everything stays on this computer, and **Forget this person** erases a name everywhere.",
    "Limits": "A name that is badly printed can be read wrongly, so look before you keep it. Two different people with the very same name are taken for one."
   }
  },

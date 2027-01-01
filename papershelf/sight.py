@@ -356,11 +356,11 @@ def _open(f: Path) -> Image.Image:
 
 
 def look(out, papers: list, stop=lambda: False, step=lambda *a: None, kind=False) -> int:
-    """Give every new picture its kind. With the glance also its vector. Returns how many were looked at."""
+    """Give every new picture its kind. With the glance also its vector. Returns for how many something new was learnt."""
     todo, full, n, own = [], glance_ready(), 0, settings(out)["own"]
     with Memory(out) as M:
         have = {i: (s, m) for i, s, m in M.db.execute("SELECT id, stamp, mark FROM places")}
-        seen = {m: v for m, v in M.db.execute("SELECT mark, vec IS NOT NULL FROM pics")}
+        seen = {m: v for m, v in M.db.execute("SELECT mark, vec IS NOT NULL OR kind = 'empty' FROM pics")}
         P = pictures(papers)
         gone = have.keys() - {p["id"] for p in P}
         M.db.executemany("DELETE FROM places WHERE id = ?", [(i,) for i in gone])
@@ -629,7 +629,8 @@ class Looker:
     def __init__(self, out, sp, papers, busy=lambda: False, told=lambda pids: None):
         self.out, self.sp, self.papers, self.busy, self.told = Path(out), sp, papers, busy, told
         self.wake, self.end, self.now, self.say = threading.Event(), False, "", ""
-        self.at, self.queue, self.drop = [0, 0], [], False
+        self.at, self.queue, self.drop, self.until = [0, 0], [], False, 0.0
+        self.rested = (None, 0.0)               # the shelves as they were when nothing was left to look at, and when that was
 
     def start(self) -> None:
         threading.Thread(target=self._run, daemon=True).start()
@@ -644,38 +645,45 @@ class Looker:
         with _L:
             self.queue, self.drop = [], True
 
+    def halt(self) -> None:
+        """The reader stopped it in the list of works: what it does by itself rests for an hour."""
+        self.stop()
+        self.until = time.monotonic() + 3600
+
+    def off(self) -> bool:
+        return time.monotonic() < self.until
+
     def state(self) -> dict:
         return {"now": self.now, "at": self.at, "waiting": len(self.queue), "say": self.say}
 
     def _run(self):
         power.humble_thread()
         while not self.end:
-            self.wake.wait(20)
+            woke = self.wake.wait(20)
             self.wake.clear()
             try:
-                self.turn()
+                self.turn(woke)
             except Exception as e:              # the pictures are never a reason for the library to stop
                 self.now = ""
                 print(f"The pictures could not be looked at: {type(e).__name__}: {e}", flush=True)
                 time.sleep(30)
 
-    def turn(self) -> None:
+    def _news(self) -> tuple:
+        """What the quiet work depends on. While it stays the same there is nothing to look for."""
+        from . import logos, nearby
+        s = settings(self.out)
+        return (self.out / "data" / "library.js").stat().st_mtime_ns, logos.wanted(self.out), s["sort"], glance_ready(), "glance" in s["test"], nearby.there()
+
+    def turn(self, woke=True) -> None:
         P = self.papers()
-        if glance_ready() and "glance" not in settings(self.out)["test"] and not self.busy():
-            test(self.out, self.sp, only="glance")      # a few seconds, before anything is believed
-        if settings(self.out)["sort"] and not self.busy() and not power.must_wait(0, glance_ready()):
-            def step(n, whole):
-                self.now, self.at = "sort", [n, whole]
-            if look(self.out, P, lambda: self.end or bool(self.queue), step, kind=True):
-                self.told([])
-            self.now = ""
-        from . import logos
-        if logos.load(self.out)["on"] and not self.busy() and not power.must_wait(0, True):
-            def seen(n, whole):
-                self.now, self.at = "logos", [n, whole]
-            logos.look(self.out, P, seen, lambda: self.end or bool(self.queue) or not logos.load(self.out)["on"])
-            self.now = ""
-        by = {p["id"]: p for p in pictures(P)}
+        if self.off() and not self.queue:
+            return
+        news = self._news()
+        if woke or news != self.rested[0] or time.monotonic() - self.rested[1] > 900:
+            self._quiet(P)
+            if not (self.end or self.off() or self.queue or self.busy() or power.must_wait(0, True)) and news == self._news():
+                self.rested = (news, time.monotonic())
+        by = {p["id"]: p for p in pictures(P)} if self.queue or settings(self.out)["tell"] == "rest" else {}
         n = 0
         while self.queue and not self.end:
             with _L:
@@ -696,6 +704,46 @@ class Looker:
             self.at = [n, sum(1 for x, _ in todo if x)]
             self._one(by[i], lambda: self.end or power.idle() < 5)
         self.now = ""
+
+    def _quiet(self, P: list) -> None:
+        """What it does by itself: the kinds of pictures, the logos, what each file is, and who stands in it. Long reading runs in a process of its own, and all of it rests while new files are read."""
+        from . import apart
+        halt = lambda: self.end or self.off() or bool(self.queue) or self.busy()
+        if glance_ready() and "glance" not in settings(self.out)["test"] and not self.busy():
+            test(self.out, self.sp, only="glance")      # a few seconds, before anything is believed
+        if settings(self.out)["sort"] and not self.busy() and not power.must_wait(0, glance_ready()):
+            def step(n, whole):
+                self.now, self.at = "sort", [n, whole]
+            if look(self.out, P, halt, step, kind=True):
+                self.told([])
+            self.now = ""
+        from . import logos
+        if logos.wanted(self.out) and not self.busy() and not power.must_wait(0, True):
+            def seen(n, whole):
+                self.now, self.at = "logos", [n, whole]
+            with apart.Helper() as H:
+                logos.look(self.out, P, seen, lambda: halt() or not logos.wanted(self.out), H)
+            self.now = ""
+        if not self.busy() and not power.must_wait(0, True):
+            from . import folk, gist
+            def sorts(n, whole):
+                self.now, self.at = "gist", [n, whole]
+            with apart.Helper() as H:
+                n = gist.look(self.out, P, sorts, halt, H)
+            if n or gist.CHANGED:
+                gist.CHANGED.clear()
+                self.told([])
+            def read(n, whole, _=""):
+                self.now, self.at = "contacts", [n, whole]
+            with apart.Helper() as H:
+                from . import nearby
+                if nearby.ready() and nearby.waiting(self.out, P):
+                    def near(n, whole):
+                        self.now, self.at = "near", [n, whole]
+                    nearby.look(self.out, P, near, halt, H)
+                if folk.from_files(self.out, read, halt, H):
+                    folk.about(self.out)        # so that the page of the people is ready when it is opened
+            self.now = ""
 
     def _one(self, p, halt):
         if not p:

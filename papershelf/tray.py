@@ -12,11 +12,10 @@ import secrets
 import shutil
 import threading
 import time
-import traceback
 import zipfile
 from pathlib import Path
 
-from . import vault
+from . import faults, vault
 from .library import digest, original, paper_file, read_json, write_json
 from .sniff import identify
 
@@ -24,7 +23,7 @@ KEEP_DAYS, KEEP_JOBS = 14, 60
 MOST = 500                                      # files in one go
 ID = re.compile(r"[0-9a-f]{10}")
 BOOK = re.compile(r"[0-9a-f]{12}")
-DOES = {"convert", "extract", "analyse", "annotate", "summarise", "readable", "redraw", "pages", "split", "smaller", "lock", "clean", "join", "compare"}
+DOES = {"convert", "extract", "analyse", "annotate", "summarise", "readable", "redraw", "pages", "split", "smaller", "lock", "clean", "join", "compare", "translate"}
 READY = [
     {"id": "word", "name": "To Word", "steps": [{"do": "convert", "to": ["docx"]}]},
     {"id": "card", "name": "Card of a paper", "steps": [{"do": "analyse", "to": ["html"]}, {"do": "summarise", "size": "middle", "to": ["docx"]}, {"do": "annotate", "fields": ["title", "authors", "year", "doi", "arxiv", "keywords", "abstract", "sections", "tables", "figures", "references"]}, {"do": "extract", "what": ["references"], "refs": ["bib"]}]},
@@ -54,6 +53,17 @@ def checked(steps) -> list[dict]:
             k["to"] = some(s.get("to"), FORMATS)
             if s["do"] == "convert" and not k["to"]:
                 raise ValueError("Choose at least one format.")
+        if s["do"] == "convert" and s.get("look") == "clean":
+            k["look"] = "clean"                  # the text alone, and not the look of the page
+        if s["do"] in ("convert", "translate"):
+            from .tongues import LANG
+            k["lang"] = s.get("lang") if s.get("lang") in LANG else ""
+            if s["do"] == "translate":
+                k["to"] = some(s.get("to"), ("same", "docx", "pdf"))
+                if s.get("by") == "mind":
+                    k["by"] = "mind"
+                if not k["lang"] or not k["to"]:
+                    raise ValueError("Choose a language and a format.")
         if s["do"] == "extract":
             k["what"] = some(s.get("what"), ("tables", "figures", "pictures", "equations", "references", "text", "code", "links", "outline", "pages"))
             k["tables"], k["refs"] = some(s.get("tables"), ("xlsx", "csv", "tex", "md", "docx", "json", "html", "png")), some(s.get("refs"), ("bib", "ris", "json", "txt"))
@@ -84,12 +94,25 @@ class Tray:
         self.out, self.root = Path(out), root(out)
         self.lock, self.wake, self.queue, self.pool, self.end = threading.RLock(), threading.Event(), [], None, None
         self.stops: set = set()
+        self.shut = False
         self.runner = None
         for f in self.root.glob("jobs/*/job.json"):      # work that was cut by closing the program
             j = read_json(f, {})
             if j.get("state") in ("waiting", "busy"):
-                write_json(f, {**j, "state": "stopped", "now": ""})
+                if j.get("again", 0) < 2 and all(x.get("book") or Path(str(x.get("path"))).is_file() for x in j.get("inputs") or []):
+                    write_json(f, {**j, "state": "waiting", "now": "", "again": j.get("again", 0) + 1})      # it goes on with the file where it was
+                    self.queue.append((j.get("at", 0), j["id"]))
+                else:                           # it was cut twice: perhaps it is the reason
+                    write_json(f, {**j, "state": "stopped", "now": ""})
+        self.queue = [i for _, i in sorted(self.queue)]
         self.tidy()
+
+    def go_on(self):
+        """The tasks that the last closing has cut, after the start."""
+        with self.lock:
+            if self.queue and not self.runner:
+                self.runner = threading.Thread(target=self._run, daemon=True)
+                self.runner.start()
 
     # ---------- what comes in
 
@@ -186,16 +209,19 @@ class Tray:
                     return
                 i = self.queue.pop(0)
             f = self.root / "jobs" / i / "job.json"
-            at = 0
+            at = len(read_json(f, {}).get("items") or [])        # not from the beginning when it was cut before
             while True:
                 try:
                     at = self._pool().submit(work, str(self.out), i, at).result()
                     break
                 except BrokenProcessPool:       # this file broke its reader: say so, and go on with the next one
+                    if self.shut:
+                        return
                     self.pool = None
                     j = read_json(f, {})
                     if i in self.stops:
                         break
+                    faults.keep("tray", None, "A file broke the program that reads it.", kind="Crash", code=[s.get("do") for s in j.get("steps") or []])
                     n = len(j.get("items", []))
                     j.setdefault("items", []).append({"name": j["inputs"][n]["name"] if n < len(j["inputs"]) else "", "error": "This file broke the program that reads it. It was left out."})
                     j["done"] = at = len(j["items"])
@@ -203,7 +229,7 @@ class Tray:
                     if at > len(j["inputs"]):
                         break
                 except Exception as e:
-                    traceback.print_exc()
+                    faults.caught("tray")
                     j = read_json(f, {})
                     write_json(f, {**j, "state": "failed", "now": "", "error": f"The work stopped ({type(e).__name__}). Your files are unchanged."})
                     break
@@ -240,6 +266,13 @@ class Tray:
             if self.pool and not self.runner:
                 self.pool.shutdown(wait=False, cancel_futures=True)
                 self.pool = None
+
+    def end_now(self) -> None:
+        """The program closes. What is not finished stays as it is, and goes on after the next start."""
+        self.shut = True
+        with self.lock:
+            for p in list((self.pool._processes or {}).values()) if self.pool else []:
+                p.terminate()
 
     def stop(self, i: str) -> None:
         with self.lock:
@@ -416,7 +449,7 @@ def work(out: str, i: str, at: int) -> int:
         folder.mkdir(parents=True, exist_ok=True)
         try:
             save(f"Reading {x['name']}")
-            whole = any(s["do"] in ("convert", "extract", "analyse", "annotate", "summarise", "compare") for s in job["steps"])
+            whole = any(s["do"] in ("convert", "extract", "analyse", "annotate", "summarise", "compare", "translate") for s in job["steps"])
             d, src = _doc(out, x, place, lambda t: save(f"{x['name']}: {t}", False)) if whole else (None, _path(out, x))
             if d and "book" in x:
                 item["name"] = x["name"] = d.title
@@ -430,12 +463,12 @@ def work(out: str, i: str, at: int) -> int:
                 except ValueError as e:
                     item["say"].append({"do": s["do"], "bad": str(e)})
                 except Exception as e:
-                    traceback.print_exc()
+                    faults.caught("tray")
                     item["say"].append({"do": s["do"], "bad": f"This step failed ({type(e).__name__}). The other steps went on."})
         except ValueError as e:
             item["error"] = str(e)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("tray")
             item["error"] = f"This file could not be read ({type(e).__name__})."
         job["items"].append(item)
         job["done"] = n + 1
@@ -466,13 +499,18 @@ def work(out: str, i: str, at: int) -> int:
         except ValueError as e:
             item["error"] = str(e)
         except Exception as e:
-            traceback.print_exc()
+            faults.caught("tray")
             item["error"] = f"It failed ({type(e).__name__}). Your files are unchanged."
         job["items"].append(item)
         job["done"] = job["total"]
         save()
     shutil.rmtree(f.parent / "tmp", ignore_errors=True)
-    (f.parent / "rows.json").unlink(missing_ok=True)
+    for wait in (.1, .4, 1, 0):                 # Windows refuses while the page is reading it, and the finished work must not be called a failure for that
+        try:
+            (f.parent / "rows.json").unlink(missing_ok=True)
+            break
+        except OSError:
+            time.sleep(wait)
     job["done"], job["state"], job["now"] = job["total"], "done", ""
     for s in job["steps"]:
         s.pop("word", None)
@@ -480,7 +518,7 @@ def work(out: str, i: str, at: int) -> int:
     return len(job["inputs"])
 
 
-SAYS = {"convert": "Converting", "extract": "Taking things out", "analyse": "Analysing", "annotate": "Writing the JSON", "summarise": "Summarising", "readable": "Reading the scan", "redraw": "Drawing the page again", "pages": "Choosing the pages", "split": "Splitting", "smaller": "Making it smaller", "lock": "Locking", "clean": "Removing hidden details", "join": "Joining", "compare": "Comparing"}
+SAYS = {"convert": "Converting", "translate": "Translating", "extract": "Taking things out", "analyse": "Analysing", "annotate": "Writing the JSON", "summarise": "Summarising", "readable": "Reading the scan", "redraw": "Drawing the page again", "pages": "Choosing the pages", "split": "Splitting", "smaller": "Making it smaller", "lock": "Locking", "clean": "Removing hidden details", "join": "Joining", "compare": "Comparing"}
 
 
 def _free_name(folder: Path, name: str) -> str:
@@ -526,7 +564,9 @@ def _as_pdf(got, out, x, place, tmp) -> Path:
 def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write, receipt, tell):
     from .tasks import _free
     do = s["do"]
-    if do == "convert":
+    if do == "translate" or do == "convert" and s.get("lang"):
+        _translate(s, d, src, base, folder, files, item, out, x, tell)
+    elif do == "convert":
         for to in s["to"]:
             end, title, fn = write.FORMATS[to]
             if to == "pdf" and identify(src).family == "pdf":
@@ -536,12 +576,13 @@ def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write,
             end = write.ending(d, to)
             p = _free(folder, base + (f" ({title})" if end == ".zip" else "") + end)
             try:
-                notes = fn(d, p, source=src)
+                same = _twin(src, d, out, x, place, files.parent / "tmp", p, tell) if to == "docx" and s.get("look") != "clean" and identify(src).family in ("pdf", "picture") else None
+                notes = fn(d, p, source=src) if same is None else []
             except ValueError as e:
                 p.unlink(missing_ok=True)
                 item["say"].append({"do": do, "bad": f"{title}: {e}"})
                 continue
-            r = receipt.check(d, p, to)
+            r = same or receipt.check(d, p, to)
             r.update(title=title, file=len(item["files"]), notes=[*notes, *r["notes"]])
             item["receipts"].append(r)
             _add(item, files, p)
@@ -645,6 +686,76 @@ def _do(s, d, src, base, folder, files, item, rows, out, x, place, tasks, write,
             cleaned(src, p)
             item["say"].append({"do": do, "say": "Names, programs and dates hidden in the file are gone. What the pages show is the same."})
         _add(item, files, p)
+
+
+def _twin(src, d, out, x, place, tmp, p: Path, tell, plain=False) -> dict | None:
+    """A PDF or a photo as a Word file that looks like it. None when that fails: then the text alone is written."""
+    from . import twin
+    try:
+        r = twin.docx(_as_pdf((d, src), out, x, place, tmp), p, lambda k, n: tell(f"Page {k + 1} of {n}"), plain=plain)
+    except Exception as e:
+        print(f"The look could not be kept: {type(e).__name__}", flush=True)
+        p.unlink(missing_ok=True)
+        return None
+    says = []
+    if r["unread"]:
+        says.append("Some words do not say in the PDF which letters they are. They look right, and stay small pictures.")
+    if r["scans"]:
+        n = len(r["scans"])
+        says.append("1 page is a photo and stays a picture. Choose “Clean text” to get its words." if n == 1 else f"{n} pages are photos and stay pictures. Choose “Clean text” to get their words.")
+    if left := r["formulas"][0] - r["formulas"][1]:
+        says.append(f"{left} formulas stay pictures, because they were not read without a doubt." if left > 1 else "1 formula stays a picture, because it was not read without a doubt.")
+    return {"to": "docx", "notes": says, "words": r["words"], "missing": r["missing"], "pages": r["pages"]}
+
+
+def _translate(s, d, src, base, folder, files, item, out, x, tell):
+    """In place when the file can hold it, so that nothing of its look is lost. A PDF or a photo is rebuilt from what was read in it."""
+    import copy
+
+    from . import office, tongues, write
+    from .tasks import _free
+    low, name, rebuilt = src.suffix.lower(), tongues.LANG[s["lang"]], False
+    if low == ".pdf" and s.get("look") != "clean" and {"same", "docx"} & set(s["to"]):      # as Word first, with the look of its pages
+        t = folder / ".twin.docx"
+        if _twin(src, d, out, x, None, files.parent / "tmp", t, tell, plain=True) is not None:
+            src, low, rebuilt = t, ".docx", True
+    say = tongues.voice(out, s["lang"], tell, f"The document is called “{d.title[:120]}”." if d.title else "", books="book" in x, by=s.get("by", ""))
+    own, other, seen = low in tongues.SAME, None, []
+    fits = lambda to: own and (to == "same" or tongues_end(to) == low)
+    kept = folder / f".same{low}"
+
+    def inside():
+        if not kept.exists():
+            seen.append(tongues.same(src, kept, say))
+        return kept
+    for to in dict.fromkeys("docx" if t == "same" and not own else t for t in s["to"]):
+        end = low if to == "same" else write.ending(d, to)
+        p = _free(folder, f"{base} ({name}){end}")
+        if fits(to):
+            shutil.copyfile(inside(), p)
+        elif to == "pdf" and low in (".docx", ".docm", ".pptx", ".xlsx") and office.to_pdf(inside(), p, low == ".pptx"):
+            pass
+        else:
+            if other is None:
+                other = copy.deepcopy(d)
+                seen.append(tongues.doc(other, say))
+            write.FORMATS[to][2](other, p)
+        _add(item, files, p)
+    kept.unlink(missing_ok=True)
+    (folder / ".twin.docx").unlink(missing_ok=True)
+    if seen:
+        r = tongues.told(max(seen, key=lambda r: r["words"]))
+        if rebuilt:
+            r["say"].insert(1, "The PDF was rebuilt as Word first, with the look of its pages. A longer language moves the lines a little.")
+        elif not own:
+            r["say"].insert(1, "This file has no places to write into, so its text was rebuilt: the order and the parts are the same, the look is close.")
+        item["say"] += [{"do": "translate", "say": t} for t in r.pop("say")]
+        item["say"][-1].update(r)
+
+
+def tongues_end(to: str) -> str:
+    from .write import FORMATS
+    return FORMATS[to][0] if to in FORMATS else ""
 
 
 def _together(job, rows, files, write):

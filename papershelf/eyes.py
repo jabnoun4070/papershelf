@@ -165,6 +165,12 @@ def fetch(step) -> str:
     return "The eyes are ready."
 
 
+def forget() -> None:
+    """The models are loaded again with the next page: on the card, or not any more."""
+    with _LOCK:
+        _S.clear()
+
+
 def _rest():
     while True:
         time.sleep(20)
@@ -174,16 +180,31 @@ def _rest():
                 return
 
 
+THREADS = [0]                                   # set in the processes that read files beside each other
+
+
 def _s(name: str):
     _USED[0] = time.monotonic()
     if name not in _S:
+        from . import card
+        with_card = card.open_eyes()
         import onnxruntime as ort
         o = ort.SessionOptions()
-        o.intra_op_num_threads = max(1, min(6, power.cores() - (power.cores() > 2)))
+        o.intra_op_num_threads = THREADS[0] or max(1, min(4, power.cores() // 2))      # half of the computer stays with the reader
+        o.add_session_config_entry("session.intra_op.allow_spinning", "0")
+        o.enable_cpu_mem_arena = o.enable_mem_pattern = False             # what a page needed is given back after it: pages differ in size, and an arena would keep the largest of each
         o.log_severity_level = 3
         if not _S:
             threading.Thread(target=_rest, daemon=True).start()
-        _S[name] = ort.InferenceSession(str((READERS if name == "arabic.onnx" else home()) / name), o, providers=["CPUExecutionProvider"])
+        f = str((READERS if name == "arabic.onnx" else home()) / name)
+        plain = lambda: ort.InferenceSession(f, o, providers=["CPUExecutionProvider"])
+        if with_card and (card.FORCE.get("eyes") and name in card.EYES or card.use("eyes", name)):
+            try:
+                _S[name] = card.Session(f, o, plain)
+            except Exception as e:              # the processor can do all of it too
+                card.fault("eyes", e)
+        if name not in _S:
+            _S[name] = plain()
     return _S[name]
 
 

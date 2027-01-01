@@ -313,7 +313,7 @@ def test_the_change_and_the_way_back(tmp_path, broken):
         old = os.environ.get("PYTHONPATH"), os.environ.get("HOME")
         os.environ.update(PYTHONPATH=str(app), HOME=str(tmp_path))
         try:
-            assert up.apply(port, lambda: subprocess.run([*start[:3], "quit", "--port", str(port)], env=env, timeout=60), root=app.parent, start=start) == "9.0.0"
+            assert up.apply(port, lambda: subprocess.run([*start[:3], "quit", "--port", str(port)], env=env, timeout=60), root=app.parent, start=start, pid=first.pid) == "9.0.0"
         finally:
             for k, v in zip(("PYTHONPATH", "HOME"), old):
                 os.environ.pop(k, None) if v is None else os.environ.update({k: v})

@@ -71,8 +71,8 @@ def tell(text: str) -> None:
         print(text)
 
 
-def choose() -> str:
-    """The folder window of Windows itself, for a Python without tkinter."""
+def choose(title="Choose the folder that holds your files", start="") -> str:
+    """The folder window of Windows itself, for a Python without tkinter. It opens at start, in front of the other windows."""
     if not WIN:
         return ""
     import ctypes
@@ -83,9 +83,19 @@ def choose() -> str:
     shell, ole = ctypes.windll.shell32, ctypes.windll.ole32
     shell.SHBrowseForFolderW.restype = ctypes.c_void_p
     shell.SHGetPathFromIDListW.argtypes = [ctypes.c_void_p, w.LPWSTR]
+    user, back = ctypes.windll.user32, ctypes.WINFUNCTYPE(ctypes.c_int, w.HWND, w.UINT, w.LPARAM, w.LPARAM)
+    user.SendMessageW.argtypes, user.SetForegroundWindow.argtypes = [w.HWND, w.UINT, w.WPARAM, w.LPCWSTR], [w.HWND]
+
+    @back
+    def ready(win, msg, _a, _b):
+        if msg == 1:                             # the window stands: go to the folder, and to the front
+            if start:
+                user.SendMessageW(win, 0x400 + 103, 1, start)
+            user.SetForegroundWindow(win)
+        return 0
     ole.CoInitialize(None)
     name, path = ctypes.create_unicode_buffer(260), ctypes.create_unicode_buffer(1024)
-    got = shell.SHBrowseForFolderW(ctypes.byref(Ask(None, None, ctypes.cast(name, w.LPWSTR), "Choose the folder that holds your files", 0x41, None, 0, 0)))
+    got = shell.SHBrowseForFolderW(ctypes.byref(Ask(None, None, ctypes.cast(name, w.LPWSTR), title, 0x41, ctypes.cast(ready, ctypes.c_void_p), 0, 0)))
     return path.value if got and shell.SHGetPathFromIDListW(got, path) else ""
 
 

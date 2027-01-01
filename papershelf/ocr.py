@@ -91,7 +91,7 @@ def images_to_pdf(paths: list[Path], out: Path) -> None:
             xobj.ColorSpace = pikepdf.Name.DeviceRGB
         xobj.Type, xobj.Subtype = pikepdf.Name.XObject, pikepdf.Name.Image
         xobj.Width, xobj.Height, xobj.BitsPerComponent = w, h, 8
-        page = pdf.add_blank_page(page_size=(pw, ph))
+        page = pdf.add_blank_page(page_size=(min(14_400, max(3, pw)), min(14_400, max(3, ph))))
         page.Resources = pikepdf.Dictionary(XObject=pikepdf.Dictionary(Im0=pdf.make_indirect(xobj)))
         page.Contents = pdf.make_stream(f"q {pw:.3f} 0 0 {ph:.3f} 0 0 cm /Im0 Do Q".encode())
     pdf.save(out, compress_streams=True)
@@ -335,19 +335,23 @@ def _both(ar: list, la: list) -> list:
     return out + put.get(None, [])
 
 
-def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: str = "eng+fra", log=None, again=(), more=()) -> dict:
+def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: str = "eng+fra", log=None, again=(), more=(), eyed=None) -> dict:
     """Write a copy of *src* where the given pages can be searched.
 
     again: pages whose stored letters are wrong. more: pages with a header and a picture of text. For these the words are only returned.
+    eyed: pages that the eyes have read already. They read the pages of a short scan, and of a long one those that Tesseract could not read well.
     Returns the words of Arabic pages with their place, because the text layer of a PDF does not keep them in order.
     """
     have = languages()
     use = "+".join(x for x in lang.split("+") if x in have)
-    if not have:
+    from . import seen as look
+    sees = look.ready()
+    if not have and (not sees or again or more):
         pick_languages(lang)                    # says what is missing
     view = pdfium.PdfDocument(str(src))
     todo = pages_without_text(view) if pages is None else list(pages)
-    turned, given, extra, doubt, seen = 0, {}, {}, {}, set()
+    turned, given, extra, doubt, seen, eyed, kept = 0, {}, {}, {}, set(), dict(eyed or {}), {}
+    all_ = sees and (len(todo) <= look.FEW or not have)
 
     def read(i, clean, dpi, folder):
         """Everything Tesseract does for one page. Runs beside other pages."""
@@ -373,7 +377,7 @@ def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: s
     with pikepdf.open(src) as pdf, tempfile.TemporaryDirectory() as tmp, ThreadPoolExecutor(side) as pool:
         for at in range(0, len(every), side):
             pulse.beat(pulse.PAGE * 2)
-            jobs, sizes = [], {}
+            jobs, sizes, shown, by_eye = [], {}, {}, {}
             for i in every[at:at + side]:
                 if log:
                     log(len(sizes) + at + 1, len(every))
@@ -383,10 +387,36 @@ def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: s
                 im = page.render(scale=scale).to_pil().convert("RGB")
                 page.close()
                 sizes[i] = (w, h, scale)
+                if i in todo and (i in eyed or all_):
+                    by_eye[i] = eyed.get(i) or look.page(im)
+                    if by_eye[i]["lines"] or not have:
+                        continue
+                    by_eye.pop(i)
+                if sees and i in todo:
+                    shown[i] = im
                 Path(f"{tmp}/{i}").mkdir()
                 jobs.append(pool.submit(read, i, _even_light(im) if _uneven(im) else im, round(72 * scale), f"{tmp}/{i}"))
-            for job in jobs:
-                i, rot, arabic, words, lean = job.result()
+            done = [j.result() for j in jobs]
+            for i, rot, arabic, words, lean in done:
+                if i in shown and (len(words) < 8 or np.median([x[5] for x in words]) < 72):      # Tesseract is not sure of this page
+                    p = look.page(shown[i])
+                    if p["lines"] and p["sure"] > .75 and sum(len(l["text"]) for l in p["lines"]) > .5 * sum(len(x[4]) for x in words):
+                        by_eye[i] = p
+            for i, p in by_eye.items():
+                w, h, _ = sizes[i]
+                target = pdf.pages[i]
+                if p["turn"]:
+                    target.rotate(p["turn"], relative=True)
+                    w, h = (h, w) if p["turn"] in (90, 270) else (w, h)
+                    turned += 1
+                given[i + 1], kept[i + 1] = look.points(p, w), look.kept(p)
+                seen.add("ara" if p["ar"] else use or "eng")
+                with look.layer(given[i + 1], w, h) as layer:
+                    _overlay(pdf, target, layer.pages[0], w, h)
+                pulse.beat()
+            for i, rot, arabic, words, lean in done:
+                if i in by_eye:
+                    continue
                 w, h, scale = sizes[i]
                 target = pdf.pages[i]
                 if rot:
@@ -403,11 +433,10 @@ def add_text_layer(src: Path, out: Path, pages: list[int] | None = None, lang: s
                 if i in todo:
                     with pikepdf.open(f"{tmp}/{i}/{'ar' if arabic else 'p'}.pdf") as layer:
                         _overlay(pdf, target, layer.pages[0], w, h, lean)
-                shutil.rmtree(f"{tmp}/{i}", ignore_errors=True)
         if todo:
             pdf.save(out)
     view.close()
-    return {"pages": [i + 1 for i in todo], "turned": turned, "lang": "+".join(sorted(seen)), "words": given, "extra": extra, "doubt": {k: v for k, v in doubt.items() if v}}
+    return {"pages": [i + 1 for i in todo], "turned": turned, "lang": "+".join(sorted(seen)), "words": given, "extra": extra, "seen": kept, "doubt": {k: v for k, v in doubt.items() if v}}
 
 
 def pages_to_repair(pdf: pdfium.PdfDocument) -> tuple[list[int], list[int]]:

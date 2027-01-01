@@ -140,32 +140,44 @@ STEPS = ["Turning the page", "Making it flat", "Looking at its parts", "Reading 
 
 
 def rebuild(out, pid, which, step) -> str:
-    from . import remake
+    """Each page is read by a helper outside the program. A page that breaks it is left out, and the others go on."""
+    from . import apart
     _need()
     todo = list(range(1, pages(out, pid) + 1)) if which == "all" else [int(which)]
     bad = 0
-    for n, page in enumerate(todo):
-        tell = lambda s, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + s)
-        try:
-            im = picture(out, pid, page)
-            seen = remake.see(im, tell)
-            model = remake.build(seen, tell)
-            if seen.get("ground") and (page > FIGURE or paper_file(Path(out), pid) != original(Path(out), pid)) and kept.diagram(model):
-                model = {**kept.drawing(im), "view": [0, 0, *seen["flat"].size]}
-        except ValueError:
-            if len(todo) == 1:
-                raise
-            bad += 1
-            continue
-        x0, y0, x1, y1 = model.pop("view")
-        seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
-        model["first"] = True
-        write_json(place(out, pid, page), model)
-        if model.get("kept") not in ("arabic", "diagram"):       # there the first reading is better: it knows Arabic
-            said(out, pid, page, " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"]))
+    with apart.Helper() as h:
+        for n, page in enumerate(todo):
+            tell = lambda _d=0, _t=0, s=None, n=n: step(n * len(STEPS) + (STEPS.index(s) if s in STEPS else 0), len(todo) * len(STEPS), (f"Page {todo[n]}: " if len(todo) > 1 else "") + (s or "Starting"))
+            try:
+                text = h.call("studio:_page", str(out), pid, page, step=tell)
+            except ValueError:
+                if len(todo) == 1:
+                    raise
+                bad += 1
+                continue
+            if text:
+                said(out, pid, page, text)
     if bad == len(todo):
         raise ValueError("No printed text was found on these pages.")
     return "The page is rebuilt." if len(todo) == 1 else f"{len(todo) - bad} pages are rebuilt." + (f" {bad} had no printed text." if bad else "")
+
+
+def _page(out, pid, page, step) -> str:
+    """In the helper: read one page, keep what came out, and give back its words."""
+    from . import remake
+    tell = lambda s: step(0, 0, s)
+    im = picture(out, pid, page)
+    seen = remake.see(im, tell)
+    model = remake.build(seen, tell)
+    if seen.get("ground") and (page > FIGURE or paper_file(Path(out), pid) != original(Path(out), pid)) and kept.diagram(model):
+        model = {**kept.drawing(im), "view": [0, 0, *seen["flat"].size]}
+    x0, y0, x1, y1 = model.pop("view")
+    seen["flat"].convert("RGB").crop((x0, y0, x1, y1)).save(place(out, pid, page).with_suffix(".webp"), "WEBP", quality=82)
+    model["first"] = True
+    write_json(place(out, pid, page), model)
+    if model.get("kept") in ("arabic", "diagram"):               # there the first reading is better: it knows Arabic
+        return ""
+    return " ".join("".join(r.get("t") or f" {r['f']} " for r in ln["runs"]) for i in model["items"] if i["type"] == "text" for ln in i["lines"])
 
 
 def said(out, pid, page, text) -> None:
@@ -180,6 +192,12 @@ def said(out, pid, page, text) -> None:
     vault.save(p, all_)
     with Index(Path(out)) as ix:
         ix.again(pid, read_json(Path(out) / "user.json", {}).get(pid, {}), fixes.spoken(Path(out)).get(pid, ""))
+
+
+def suits(out, pid, page) -> dict:
+    """What can be expected of a rebuild, before a minute is spent on it."""
+    from . import apart
+    return apart.call("studio:_suits", str(out), pid, page)
 
 
 def load(out, pid, page) -> dict:
@@ -223,7 +241,8 @@ def to_desk(out, pid, page, d) -> dict:
     return drafts.save(Path(out), {"text": text, "title": "" if text.startswith("# ") else str(d.get("title") or ""), "lang": parts.language(text) if parts.language(text) in ("en", "fr", "ar") else ""})
 
 
-def print_pages(out, pid, which, notes=True, clean=False) -> Path:
+def print_pages(out, pid, which, notes=True, clean=False, to: Path | None = None) -> Path:
+    """to: a folder of the program, when the page only goes on to a quick task."""
     from . import pdftext
     room = spells.Room(Path(out))
     m = room.open(pid)
@@ -231,8 +250,16 @@ def print_pages(out, pid, which, notes=True, clean=False) -> Path:
     data = {"pages": [read_json(place(out, pid, n), None) for n in todo], "notes": {k: bool(notes.get(k, True)) for k in ("mark", "line", "hand")} if isinstance(notes, dict) else bool(notes), "clean": bool(clean)}
     if not todo or None in data["pages"]:
         raise ValueError("This page was not rebuilt yet.")
-    p = room.shelve(f"{m['title'][:70]}, {'clean text' if clean else 'rebuilt'}.pdf", "remake", [pid], folder=PDFS)
+    name = f"{m['title'][:70]}, {'clean text' if clean else 'rebuilt'}.pdf"
+    if to:
+        to.mkdir(parents=True, exist_ok=True)
+        p = to / spells.safe(name, 90)
+    else:
+        p = room.shelve(name, "remake", [pid], folder=PDFS)
     to_pdf(Path(out), data, p, m["title"])
+    from . import fromphoto, seen
+    if any(fromphoto.arabic(d) for d in data["pages"]):
+        seen.note(p, [[[t["x0"] / d["w"], t["y0"] / d["h"], t["x1"] / d["w"], t["y1"] / d["h"], t["t"]] for t in fromphoto.things(d) if t["k"] == "text"] for d in data["pages"]] if not clean else [])
     if not clean:
         try:
             pdftext.lines(p)
@@ -241,25 +268,61 @@ def print_pages(out, pid, which, notes=True, clean=False) -> Path:
     return p
 
 
+def for_task(out, pid, page, notes, clean, to: Path) -> Path:
+    """The rebuilt page as a file that the quick tasks can read: Word for an Arabic page, because a PDF loses its letters, and else a PDF."""
+    from . import fromphoto
+    m = read_json(place(out, pid, int(page)), None)
+    if m and not clean and fromphoto.arabic(m):
+        title = spells.Room(Path(out)).open(pid)["title"]
+        return fromphoto.docx(m, to / (spells.safe(title, 70) + ", rebuilt.docx"), title)
+    return print_pages(out, pid, page, notes, clean, to)
+
+
+def word(out, pid, page, notes=True) -> Path:
+    """The rebuilt page as a Word file, in the folder of the rebuilt pages."""
+    from . import twin
+    room = spells.Room(Path(out))
+    m = room.open(pid)
+    with tempfile.TemporaryDirectory(prefix="papershelf-word-") as t:
+        f = for_task(out, pid, page, notes, False, Path(t))
+        if f.suffix == ".pdf":
+            twin.docx(f, Path(t) / "page.docx")
+            f = Path(t) / "page.docx"
+        p = room.shelve(f"{m['title'][:70]}, rebuilt.docx", "remake", [pid], folder=PDFS)
+        shutil.copyfile(f, p)
+    return p
+
+
 # ---------- sheets ----------
+def _exercises(out, pid, page, step) -> dict:
+    return sheet.read(picture(out, pid, page), lambda s: step(0, 0, s))
+
+
+def _suits(out, pid, page, step) -> dict:
+    from . import suits as s
+    return s.look(picture(out, pid, page))
+
+
 def gather(out, ids, sid, step) -> str:
     """Read the exercises of these pictures and put them at the end of a sheet, in the order of their numbers."""
     _need()
     new, cut, bad = [], 0, 0
     jobs = [(i, n) for i in ids for n in range(1, min(pages(out, i), 12) + 1)]
-    for k, (pid, page) in enumerate(jobs):
-        step(k * 10, len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}")
-        tell = lambda s, k=k: step(k * 10 + (6 if "formulas" in s else STEPS.index(s) + 1 if s in STEPS else 0), len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}: {s[0].lower()}{s[1:]}")
-        try:
-            got = sheet.read(picture(out, pid, page), tell)
-        except ValueError:
-            bad += 1
-            continue
-        cut += got["cut"]
-        for e in got["exercises"]:
-            e["from"] = [pid, page]
-            new.append(e)
-        said(out, pid, page, " ".join(re.sub(r"[$\\{}]", " ", f"{e['word']} {e['n']} {e['title']} {e['text']}") for e in got["exercises"]))
+    from . import apart
+    with apart.Helper() as h:
+        for k, (pid, page) in enumerate(jobs):
+            tell = lambda _d=0, _t=0, s=None, k=k: step(k * 10 + (6 if s and "formulas" in s else STEPS.index(s) + 1 if s in STEPS else 0), len(jobs) * 10, f"Picture {k + 1} of {len(jobs)}" + (f": {s[0].lower()}{s[1:]}" if s else ""))
+            tell()
+            try:
+                got = h.call("studio:_exercises", str(out), pid, page, step=tell)
+            except ValueError:
+                bad += 1
+                continue
+            cut += got["cut"]
+            for e in got["exercises"]:
+                e["from"] = [pid, page]
+                new.append(e)
+            said(out, pid, page, " ".join(re.sub(r"[$\\{}]", " ", f"{e['word']} {e['n']} {e['title']} {e['text']}") for e in got["exercises"]))
     if not new:
         raise ValueError("No exercise was found on these pictures.")
     new.sort(key=lambda e: int(e["n"]) if str(e["n"]).isdigit() else 999)

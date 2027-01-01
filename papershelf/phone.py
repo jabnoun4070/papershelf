@@ -22,7 +22,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from .library import read_json, write_json
+from .library import origin, read_json, write_json
 
 PORT, MINUTES, MOST = 8790, 10, 300_000_000
 WAYS = ("keep", "pdf", "sheet", "page")
@@ -287,6 +287,8 @@ class Phones:
 
     def _run(self, job, folder, files, title) -> None:
         def step(done, total, say=None):
+            if job.get("halt"):
+                raise ValueError("Stopped. The photos that were kept before are in the library.")
             job.update(done=done, total=total, **({"say": say} if say else {}))
         try:
             with self.turn:                     # one after the other
@@ -295,8 +297,8 @@ class Phones:
         except ValueError as e:
             job.update(ok=False, say=str(e))
         except Exception as e:
-            import traceback
-            traceback.print_exc()
+            from . import faults
+            faults.caught("phone")
             job.update(ok=False, say=f"It stopped ({type(e).__name__}). The photos are safe on the computer.")
         finally:
             job["busy"] = False
@@ -366,15 +368,21 @@ class Phones:
                     box["bad"] = str(e)
                     raise
             try:
-                self.work.start(run, *a)
+                run_ = self.work.start(run, *a).get("run")
                 break
             except ValueError:
                 step(0, 0, "Waiting for another task of the computer")
                 time.sleep(1)
-        while self.work.state.get("busy"):
+        while (s := self.work.of(run_)).get("busy"):
+            if s.get("waiting"):
+                try:
+                    step(0, 0, "Waiting for another task of the computer")
+                except ValueError:
+                    self.work.stop(run_)
+                    raise
             time.sleep(.2)
         if "say" not in box:
-            raise ValueError(box.get("bad") or self.work.state.get("say") or "It stopped.")
+            raise ValueError(box.get("bad") or s.get("say") or "It stopped.")
         return box["say"]
 
     def _book(self, p: Path, wait=0) -> str | None:
@@ -382,7 +390,7 @@ class Phones:
         end = time.time() + wait
         rel = p.relative_to(self.watcher.folder).as_posix()
         while True:
-            for pid, f in read_json(self.out / "source.json", {}).get("files", {}).items():
+            for pid, f in origin(self.out).get("files", {}).items():
                 if f == rel and (self.out / "papers" / pid / "meta.json").exists() and not self.watcher.state["busy"]:
                     return f"paper/{pid}"
             if time.time() >= end:
@@ -488,7 +496,7 @@ class Knock(BaseHTTPRequestHandler):
         if path == "/state":
             from . import eyes
             self.door._seen(me)
-            return self._say(200, {"name": me["name"], "library": read_json(self.door.out / "source.json", {}).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6],
+            return self._say(200, {"name": me["name"], "library": origin(self.door.out).get("name") or self.door.watcher.folder.name, "eyes": eyes.ready(), "jobs": [self._tell(j) for j in sorted(self.door.jobs.values(), key=lambda j: -j["on"]) if j["me"] == me["id"]][:6],
                                    "box": [{"id": k, "name": v["name"], "size": v["size"]} for k, v in reversed(self.door.box.items()) if v["me"] == me["id"] and time.time() - v["on"] < 86400][:50]})
         m = re.fullmatch(r"/box/([0-9a-f]{16})", path)
         v = self.door.box.get(m[1]) if m else None

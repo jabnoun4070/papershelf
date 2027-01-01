@@ -385,6 +385,38 @@ def _calendar(path, kind, target, name):
     return {"kind": "Document", "abstract": f"A calendar with {len(rows)} event{'s' if len(rows) != 1 else ''}" + (f", from {rows[0][0][:10]} to {rows[-1][0][:10]}. The first is “{rows[0][1]}”." if rows else ".")}
 
 
+def contacts_in(text: str) -> list[list[str]]:
+    """[name, numbers, addresses, post, street] of every card in the address book of a phone."""
+    import quopri
+    text, rows = re.sub(r"=\r?\n(?==)", "", re.sub(r"\r?\n[ \t]", "", text)), []
+    for b in re.findall(r"BEGIN:VCARD(.*?)END:VCARD", text, re.S | re.I):
+        f: dict = {}
+        for m in re.finditer(r"^(?:item\d+\.)?([A-Z-]+)((?:;[^:\n]*)?):(.*)$", b, re.M | re.I):
+            v = m[3].strip()
+            if "QUOTED-PRINTABLE" in m[2].upper():
+                v = quopri.decodestring(v.encode("ascii", "ignore")).decode("utf-8", "replace")
+            f.setdefault(m[1].upper(), []).append(re.sub(r"\\([,;:])", r"\1", v.replace("\\n", " ")))
+        join = lambda k: ", ".join(dict.fromkeys(" ".join(x for x in v.split(";") if x) for v in f.get(k, [])))
+        who = join("FN") or join("N")
+        if who or f.get("TEL"):
+            rows.append([who, join("TEL"), join("EMAIL").lower(), ", ".join(x for x in (join("TITLE"), join("ORG")) if x), join("ADR")])
+    return sorted(rows, key=lambda r: r[0].casefold())
+
+
+def _cards(path, kind, target, name):
+    """The contacts of a phone or an address book: one line for each person."""
+    rows, head = contacts_in(read_text(path, 5_000_000)), ("Name", "Phone", "E-mail", "Post", "Address")
+    s = Sheet(clean_name(name), f"{len(rows)} contacts")
+    if len(rows) == 1:
+        for k, v in zip(head, rows[0]):
+            if v:
+                s.p(f"{k}: {v}")
+    else:
+        s.table([list(head)] + rows, "The contacts.")
+    s.save(target)
+    return {"kind": "Document", "title": rows[0][0] if len(rows) == 1 and rows[0][0] else clean_name(name), "abstract": f"{len(rows)} contact{'s' if len(rows) != 1 else ''}" + (f": {', '.join(r[0] for r in rows[:4] if r[0])}." if rows else ".")}
+
+
 # ---------- code ----------
 
 def _code(path, kind, target, name):
@@ -914,9 +946,14 @@ def _picture(path, kind, target, name):
         if kind.what.startswith("HEIC"):
             raise Unreadable("iPhone pictures (HEIC) need one more package. Install it with: pip install pillow-heif") from e
         raise Unreadable("This picture is damaged and cannot be opened.") from e
-    words, turn = words_in(shown), 0
+    from . import seen
+    eyed = seen.page(shown) if seen.ready() and min(shown.size) > 60 else None      # the eyes read a photo as it is, also turned, in poor light, or Arabic
+    if eyed:
+        words, turn = [(r[4], r[6], r[8]) for r in seen.rows(eyed["lines"]) if r[5] > 55], -eyed["turn"]
+    else:
+        words, turn = words_in(shown), 0
     good = sum(bool(GOOD.match(w)) for w, _, _ in words)
-    if good < 6 and min(size) > 350:            # a page photographed sideways looks empty
+    if not eyed and good < 6 and min(size) > 350:            # a page photographed sideways looks empty
         best = good
         for a in (90, 270):
             w2 = words_in(shown.rotate(a, expand=True))
@@ -935,8 +972,8 @@ def _picture(path, kind, target, name):
     text = " ".join(w for w, _, _ in words)
     row = Counter(k for w, _, k in words if GOOD.match(w))
     page = good >= 30 and sum(n >= 5 for n in row.values()) >= 3        # lines of text, not the labels of a chart
-    info = {"seen": text[:6000], "date": d.isoformat() if d else "", "size": list(size), "year": d.year if d else None, "scan": page}
-    if not ocr.languages() & {"eng", "fra"}:    # read again when Tesseract is there
+    info = {**({"eyed": eyed} if eyed else {}), "seen": text[:6000], "date": d.isoformat() if d else "", "size": list(size), "year": d.year if d else None, "scan": page}
+    if not eyed and not ocr.languages() & {"eng", "fra"}:      # read again when Tesseract is there
         info["later"] = "This picture was not read, because Tesseract is not installed."
     if page:
         return info                             # a page of text: read it like any scan
@@ -946,7 +983,7 @@ def _picture(path, kind, target, name):
         for w, h, k in words:
             lines.setdefault(k, []).append((w, h))
         lines = {k: [x for x in l if re.fullmatch(r"[^\W_][\w'’.,:%-]*", x[0])] for k, l in lines.items() if any(GOOD.match(w) and len(w) > 3 for w, _ in l)}      # with its short words, or it reads like a telegram
-        top = sorted(lines.values(), key=lambda l: -max(h for _, h in l))
+        top = sorted((l for l in lines.values() if l), key=lambda l: -max(h for _, h in l))
         said = list(dict.fromkeys(" ".join(w for w, _ in l) for l in top))[:5]
     else:
         said = []
@@ -980,6 +1017,26 @@ def _vector(path, kind, target, name):
 
 
 # ---------- archives, sound and the rest ----------
+
+APPLE = "Only Apple's own programs open this file. In them, choose File, then Export, and save it as PDF, Word or Excel."
+
+
+def _apple(path, kind, target, name):
+    """Pages, Numbers and Keynote: the print that Apple's program put inside, when there is one; else its picture and what to do."""
+    with zipfile.ZipFile(path) as z:
+        names = set(z.namelist())
+        if "QuickLook/Preview.pdf" in names:
+            Path(target).write_bytes(z.read("QuickLook/Preview.pdf"))
+            return {"title": clean_name(name), "kind": "Document", "subject": None}
+        s = Sheet(clean_name(name), f"{kind.what}, {_size(path.stat().st_size)}")
+        s.p(APPLE)
+        shot = next((n for n in ("preview.jpg", "QuickLook/Thumbnail.jpg", "preview-web.jpg") if n in names), None)
+        if shot:
+            with Image.open(io.BytesIO(z.read(shot))) as im:
+                s.picture(im.convert("RGB"), "Its first page.", border=True)
+        s.save(target)
+    return {"title": clean_name(name), "kind": "Document", "abstract": f"{kind.what}. {APPLE}", "note": APPLE, "subject": None}
+
 
 def _archive(path, kind, target, name):
     """A chest: what is inside, without unpacking it here."""
@@ -1131,6 +1188,6 @@ def _mystery(path, kind, target, name, why=""):
     return {"title": name, "kind": fam, "abstract": f"{kind.what}, {_size(size)}. {why}".strip(), "note": why, "subject": None}
 
 
-READERS = {"table": _table, "sheet": _workbook, "json": _json, "xml": _xml, "database": _database, "array": _array, "parquet": _parquet, "references": _bib, "calendar": _calendar,
+READERS = {"table": _table, "sheet": _workbook, "json": _json, "xml": _xml, "database": _database, "array": _array, "parquet": _parquet, "references": _bib, "calendar": _calendar, "cards": _cards,
            "code": _code, "settings": _settings, "notebook": _notebook, "markup": _markdown, "text": _plain, "latex": _latex, "web": _web, "ebook": _epub, "mail": _mail,
-           "word": _word, "slides": _slides, "oldsheet": _office_table, "opensheet": _office_table, "picture": _picture, "vector": _vector, "postscript": _vector, "archive": _archive, "media": _media, "empty": _empty}
+           "word": _word, "slides": _slides, "oldsheet": _office_table, "opensheet": _office_table, "picture": _picture, "vector": _vector, "postscript": _vector, "archive": _archive, "apple": _apple, "media": _media, "empty": _empty}

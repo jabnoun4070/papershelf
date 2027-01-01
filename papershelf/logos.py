@@ -3,7 +3,7 @@
 How they are found, without any model:
 1. Panels: equal light or dark panels in rows, one logo in each. A line of words that stands at the same height in most panels is a caption and is cut off; it gives the name.
 2. Groups: four or more marks of about the same size that stand apart from each other, such as "Our partners".
-3. The head and the foot of a letter: compact marks that are not words.
+3. The head and the foot of a letter: compact marks that are not words. A PDF says itself where a picture was put: on a cover or in a letterhead such a small picture is a logo as a whole, with the words in it.
 4. A picture that is nothing but one logo.
 What is written in or under a logo gives its name; round seals are unrolled first. The models for pictures, when they are here, only suggest a name. The reader has the last word.
 
@@ -14,6 +14,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import io
+import itertools
 import json
 import os
 import re
@@ -26,7 +27,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image, ImageOps
 
-RULE = 3        # what counts as a logo; a new rule looks at the files again
+RULE = 4        # what counts as a logo; a new rule looks at the files again
 SMALL = {"of", "the", "de", "du", "des", "la", "le", "les", "et", "and", "for", "d", "l", "in", "sa", "del", "di"}
 NOISE = re.compile(r"^(www\.|https?:|@)|\.(com|org|net|gov|edu|tn|fr|ph)\b|^\W*$|^[\d\W]+[BMK%€$]?$", re.I)
 
@@ -214,13 +215,23 @@ def spots(im: Image.Image, page=False) -> list[dict]:
     if min(H, W) > 250 and (g := _group(marks)) and (not page or all(b[2] < .3 * W and b[3] < .2 * H for b in g)):
         out += [{"box": b, "name": "", "how": "group"} for b in g]
     if page:
+        put = im.info.get("put") or []
+        out = [o for o in out if not any(_over(o["box"], b) for b in put)] + [{"box": b, "name": "", "how": "put"} for b in put]
         for b in marks:
+            if any(_over(b, c) for c in put):
+                continue
             if b not in [o["box"] for o in out] and (b[1] + b[3] < .24 * H or b[1] > .86 * H) and b[2] < .4 * W and b[3] < .2 * H:
                 out.append({"box": b, "name": "", "how": "head"})
     if not out and not page and reads and _alone(a, words):
         x, y, w, h = _tight(a, (0, 0, W, H), inset=0) or (0, 0, W, H)
         out.append({"box": (x, y, w, h), "name": "", "how": "alone"})
     return out
+
+
+def _over(a, b) -> bool:
+    """Does one box lie on the other for the most part?"""
+    u, v = min(a[0] + a[2], b[0] + b[2]) - max(a[0], b[0]), min(a[1] + a[3], b[1] + b[3]) - max(a[1], b[1])
+    return u > 0 and v > 0 and u * v > .4 * min(a[2] * a[3], b[2] * b[3])
 
 
 def _emblem(a: np.ndarray, box) -> float:
@@ -367,6 +378,38 @@ def written(cut: np.ndarray) -> str:
                         e[1] += 1
     good = [e for e in seen.values() if len(e[0]) > 1 and e[1] > 2]
     return _plain(" ".join(e[4] for e in sorted(good, key=lambda e: (round(e[3] * 6), e[2]))))
+
+
+def read_(cut: np.ndarray) -> str:
+    """The name in a logo as the eyes read it, when they are here: the line that names a house, else the largest words."""
+    from . import eyes
+    if not eyes.ready():
+        return ""
+    from .contacts import AR
+    im = Image.fromarray(cut)
+    k = max(1.0, 900 / max(im.size))
+    im = im.resize((round(im.width * k), round(im.height * k)), Image.LANCZOS)
+    quads = eyes.find(im)
+    crops = [eyes.take(im, q) for q in quads]
+    far = eyes.arabic(crops) if crops and eyes.arabic_there() else [("", 0.0)] * len(crops)
+    rows = []
+    for q, l, (a, p) in zip(quads, eyes.words(crops) if crops else [], far):
+        t, sure = (a, p) if len(AR.findall(a)) > 4 and p > .7 and p > l["sure"] - .1 else (l["text"], l["sure"])
+        t = " ".join(t.split()).strip(" -–_,;:|«»\"'“”")
+        if sure > (.64 if AR.search(t) and len(t) > 14 else .82) and len(re.findall(r"[^\W\d_]", t)) > 2:
+            rows.append((float(q[:, 1].min()), float(q[:, 1].max() - q[:, 1].min()), t))
+    rows.sort()
+    t = ""
+    for n, (_, _, x) in enumerate(rows):
+        if HOUSE.match(x) and len(x.split()) > 1:
+            t = x + (" " + rows[n + 1][2] if n + 1 < len(rows) and (AR.search(x) and AR.search(rows[n + 1][2]) or re.match(r"(?i)(?:et|de|du|des|of|and|for)\s", rows[n + 1][2])) else "")
+            break
+    if not t and rows:
+        high = max(h for _, h, _ in rows)
+        t = " ".join(x for _, h, x in rows if h > .55 * high and not AR.search(x)) or rows[0][2]
+    if sum(c.isupper() for c in t) > .4 * sum(c.isalpha() for c in t) and len(t.split()) > 1:
+        t = " ".join(w if len(w) < 5 and w.isupper() and w.lower() not in SMALL | {"on"} or "@" in w else w.lower() if n and w.lower() in SMALL | {"on"} else w.capitalize() for n, w in enumerate(t.split()))
+    return t[:80].strip()
 
 
 def under(cut: np.ndarray) -> str:
@@ -562,8 +605,67 @@ def views(f: Path):
                     continue
             for i in first + more[:9]:
                 w, h = pdf[i].get_size()
-                im = pdf[i].render(scale=min(2.6, 2400 / max(w, h, 1))).to_pil().convert("RGB")
+                k_ = min(2.6, 2400 / max(w, h, 1))
+                im = pdf[i].render(scale=k_).to_pil().convert("RGB")
+                im.info["put"] = _put(pdf[i], np.asarray(im), k_, i, w, h) if h > w else []
                 yield im, i + 1, h > w or i not in more
+
+
+def _put(page, a: np.ndarray, k: float, n: int, w: float, h: float) -> list[tuple[int, int, int, int]]:
+    """The small pictures that were put on a cover, on a letterhead or at the foot of a page, as (x, y, width, height)."""
+    import pypdfium2 as pdfium
+    import pypdfium2.raw as raw
+    got: list = []
+    try:
+        if page.get_rotation():
+            return []
+        text = page.get_textpage().get_text_range() if n < 2 else ""
+        words = len(text.split())
+        cover = n == 0 and 12 < words < 330 or n == 1 and 12 < words < 200 and bool(COVER.search(text))
+        deep = .46 if cover else .2 if n == 0 else .13
+        for o in itertools.islice(page.get_objects(filter=[raw.FPDF_PAGEOBJ_IMAGE, raw.FPDF_PAGEOBJ_FORM], max_depth=1), 400):
+            x0, y0, x1, y1 = o.get_bounds()
+            x0, x1, y0, y1 = max(0, x0), min(w, x1), max(0, h - y1), min(h, h - y0)
+            u, v = x1 - x0, y1 - y0
+            if u > .55 * w and 20 < v < .2 * h and y1 < .26 * h and n == 0:      # the whole head is one picture: the logos stand in it
+                x, y, p, q = (round(z * k) for z in (x0, y0, u, v))
+                c = a[y:y + q, x:x + p]
+                got += [(x + b[0], y + b[1], b[2], b[3]) for b in _marks(c, _read(c, "11")) if _emblem(c, b) > .5 and _solid(c, b) and b[2] < .4 * p] if min(c.shape[:2]) > 40 else []
+                continue
+            if u < 18 or v < 14 or u > .46 * w or v > .2 * h or not .22 < u / v < 7 or y1 > deep * h and y0 < .88 * h:
+                continue
+            got.append(tuple(round(q * k) for q in (x0, y0, u, v)))
+    except (pdfium.PdfiumError, OSError, ValueError):
+        return []
+    for b in list(got):                             # a picture on a picture: the outer one counts
+        if any(c != b and c[0] <= b[0] + 2 and c[1] <= b[1] + 2 and c[0] + c[2] >= b[0] + b[2] - 2 and c[1] + c[3] >= b[1] + b[3] - 2 for c in got):
+            got.remove(b)
+    got = [b for b in dict.fromkeys(got) if _drawn(a, b)]
+    return got if len(got) < 9 else []
+
+
+def _drawn(a: np.ndarray, box) -> bool:
+    """A logo, and no portrait, no photo and no signature: flat colours, or a calm ground with something solid on it."""
+    import cv2
+    x, y, w, h = box
+    c = a[y:y + h, x:x + w]
+    if min(c.shape[:2]) < 20:
+        return False
+    edge = np.concatenate([c[:2].reshape(-1, 3), c[-2:].reshape(-1, 3), c[:, :2].reshape(-1, 3), c[:, -2:].reshape(-1, 3)]).astype(int)
+    calm = max((np.abs(edge - np.median(edge, axis=0)).max(1) < 24).mean(), (edge.min(1) > 228).mean())
+    if .6 < w / h < 1.2:                                # a portrait: skin in the upper middle
+        r, g, b = (c[int(.08 * h):int(.6 * h), int(.25 * w):int(.75 * w), i].astype(int) for i in range(3))
+        d = np.maximum(np.maximum(r, g), b) - np.minimum(np.minimum(r, g), b)
+        if ((r > 95) & (g > 50) & (b > 40) & (r - g > 15) & (r - g < 80) & (r >= b) & (d > 15) & (d < 110) & (r < 250)).mean() > .45:
+            return False
+    s = cv2.resize(c, (72, max(8, min(200, int(72 * h / w)))), interpolation=cv2.INTER_AREA)
+    m = _ink(s)
+    if not .06 < m.mean() < .985 and calm > .9:         # nothing, or a pen
+        return False
+    q = cv2.bilateralFilter(s, 5, 30, 3).reshape(-1, 3).astype(int) // 36
+    n = np.sort(np.unique(q[:, 0] * 64 + q[:, 1] * 8 + q[:, 2], return_counts=True)[1])[::-1]
+    flat = n[:8].sum() / n.sum()
+    return bool(calm > .8 and flat > .5 or calm > .25 and flat > .7 or flat > .82)
 
 
 def _flat_white(im: Image.Image) -> Image.Image:
@@ -588,10 +690,28 @@ def _own(out) -> Path:
     return Path(out) / "logos"
 
 
+_READ: dict = {}
+
+
 def load(out) -> dict:
+    """What is known about the logos. The file is read again only when it changed, and everybody gets a copy to write in."""
     from .library import read_json
-    d = read_json(_own(out) / "logos.json", {})
-    return {"on": bool(d.get("on")), "seen": d.get("seen") or {} if d.get("rule", 0) == RULE else {}, "rule": RULE, "items": d.get("items") or {}, "no": d.get("no") or [], "folder": d.get("folder") or ""}
+    p = _own(out) / "logos.json"
+    try:
+        s = p.stat()
+        mark = (str(p), s.st_mtime_ns, s.st_size, s.st_ino)
+    except OSError:
+        mark = None
+    d = _READ.get("d") if mark and _READ.get("mark") == mark else None
+    if d is None:
+        d = read_json(p, {})
+        _READ.update(mark=mark, d=d)
+    return {"on": bool(d.get("on")), "seen": dict(d.get("seen") or {}) if d.get("rule", 0) == RULE else {}, "rule": RULE, "items": {k: {**i, "from": list(i.get("from") or [])} for k, i in (d.get("items") or {}).items()}, "no": list(d.get("no") or []), "folder": d.get("folder") or ""}
+
+
+def wanted(out) -> bool:
+    """The reader wants logos to be looked for."""
+    return load(out)["on"]
 
 
 def _keep(out, d: dict) -> None:
@@ -734,17 +854,24 @@ def proof(im: Image.Image, got: list, title="", few=False) -> list[tuple[dict, s
             out.append((o, o["name"], True, wall))
             continue
         t = ring(cut)
-        t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else written(cut)
+        t = t if len([q for q in t.split() if len(q) > 2]) >= 2 else (read_(cut) if o["how"] == "put" else "") or written(cut)
         if not t and wall and o in crowd:               # it stands among logos, so a less certain reading may be proposed
             t = inside(cut)
         if o["how"] == "head" and t.islower() and len(t) < 5:       # the crumbs of two titles printed over each other
             t = ""
-        ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head"
+        if o["how"] == "put" and (re.match(r"(?i)page \d", t) or not t and re.search(r"(?i)\bcv\b|curriculum|r[ée]sum[ée]", title)):
+            continue
+        ok = bool(t) or wall and (o in crowd or o["how"] == "alone") or few and o["how"] == "head" or o["how"] == "put"
         out.append((o, t, bool(o["name"]) and t.lower() == o["name"].lower() and len(t) > 3, ok))
+    said = [t.casefold() for o, t, _, _ in out if o in crowd and o["how"] == "group" and t]
+    if said and max(map(said.count, said)) > 2:         # LSTM, LSTM, LSTM: the boxes of a drawing
+        out = [x for x in out if x[0] not in crowd]
+        crowd = []
     most = crowd and sum(bool(t) and not o.get("under") for o, t, _, _ in out if o in crowd) >= .5 * len(crowd)       # most of a wall can be read: the others are logos too
     return [(o, t, sure) for o, t, sure, ok in out if ok or most and o in crowd]
 
 
+COVER = re.compile(r"(?i)\b(?:th[eè]se|thesis|dissertation|m[ée]moire|rapport|report|projet|project|universit|facult|institut|minist|pr[ée]sent[ée]|submitted|jury)|جامعة|وزارة|أطروحة|مذكرة")
 HOUSE = re.compile(r"(?i)^\W*((?:universit[éey]|facult[éey]|institut|[ée]cole|centre|center|laborato|minist|academy|acad[ée]mie|college|coll[èe]ge|school|department of|société|association|fondation|foundation)\w*\b.*)|((?:جامعة|كلية|المعهد|معهد|المدرسة|وزارة|مركز|مخبر)\s.*)")
 
 
@@ -765,16 +892,34 @@ def _houses(out, pid: str, page: int) -> list[str]:
     return list(dict.fromkeys(got))
 
 
+def _asked(out, got: dict) -> int:
+    """Write the questions down, all at once."""
+    n = 0
+    with _L:
+        d = load(out)
+        for k, (known, t) in got.items():
+            if k in d["items"] and not d["items"][k]["name"]:
+                d["items"][k].update(asked=RULE, near=known, **({"guess": t} if t else {}))
+                n += bool(t)
+        if got:
+            _keep(out, d)
+    got.clear()
+    return n
+
+
 def propose(out, stop=lambda: False) -> int:
     """A question for every logo without a name: what a like one is called, what stands along its foot, or the only institution in the head of a page with only this logo. The reader says if it is right."""
     n = 0
     d = load(out)
-    alone: dict = {}
+    known = sum(bool(j["yours"] and j["name"]) for j in d["items"].values())
+    alone, got, last = {}, {}, time.monotonic()
     for k, i in d["items"].items():
         for w in i["from"]:
             alone.setdefault((w["pid"], w["page"]), set()).add(k)
     for k, i in d["items"].items():
         if i["name"] or i["guess"] or i["own"]:
+            continue
+        if i.get("asked") == RULE and i.get("near") == known:      # asked before, and nothing new was named since: the file stays as it is
             continue
         near = max(((_same(i["look"], j["look"]), j["name"]) for j in d["items"].values() if j["yours"] and j["name"]), default=(0, ""))
         t = near[1] if near[0] > .75 else ""
@@ -783,27 +928,37 @@ def propose(out, stop=lambda: False) -> int:
                 t = under(np.asarray(im.convert("RGB")))
             if not t:
                 t = next((h[0] for w in i["from"] if len(alone[w["pid"], w["page"]]) == 1 and len(h := _houses(out, w["pid"], w["page"])) == 1), "")
-        with _L:
-            e = load(out)
-            if k in e["items"] and not e["items"][k]["name"]:
-                e["items"][k].update(asked=RULE, **({"guess": t} if t else {}))
-                _keep(out, e)
-                n += bool(t)
-    return n
+        got[k] = known, t
+        if time.monotonic() - last > 10:
+            n, last = n + _asked(out, got), time.monotonic()
+    return n + _asked(out, got)
 
 
-def search(out, f: Path, pid: str, title="", stop=lambda: False) -> int:
-    n = 0
+def found(f, title="", step=lambda *a: None) -> list[tuple]:
+    """What can be cut out of one file: (picture, name, sure, page). It writes nothing, so that it can run in a process of its own."""
+    got, f = [], Path(f)
     try:
         few = f.suffix.lower() == ".pdf" and _pages(f) <= 3
         for im, page, sheet in views(f):
-            if stop():
-                break
-            for o, name, sure in proof(im, spots(im, sheet)[:60], f"{title} {f.stem}" if f.suffix.lower() in PICTURES else "", few):
-                n += bool(add(out, cut_out(im, o["box"]), name, sure, {"pid": pid, "page": page, "title": title[:120]}))
+            step(0, 0)
+            for o, name, sure in proof(im, spots(im, sheet)[:60], f"{title} {f.stem}" if f.suffix.lower() in PICTURES or re.search(r"(?i)\bcv\b|curriculum", f"{title} {f.stem}".replace("_", " ")) else "", few):
+                got.append((cut_out(im, o["box"]), name, sure, page))
     except (OSError, ValueError, zipfile.BadZipFile, RuntimeError, Image.DecompressionBombError):
         pass                                             # a damaged file has no logos
-    return n
+    return got
+
+
+def search(out, f: Path, pid: str, title="", stop=lambda: False, helper=None) -> int:
+    from .keeper import Stopped
+
+    def step(*_):
+        if stop():
+            raise Stopped
+    try:
+        got = helper.call("logos:found", str(f), title, step=step) if helper else found(f, title, step)
+    except (Stopped, ValueError, RuntimeError):          # stopped, or this file broke the helper: it is not tried again
+        return 0
+    return sum(bool(add(out, cut, name, sure, {"pid": pid, "page": page, "title": title[:120]})) for cut, name, sure, page in got)
 
 
 def _pages(f: Path) -> int:
@@ -833,9 +988,29 @@ def waiting(out, papers: list) -> list:
     return [(m, f, s) for m, f, s in _files(out, papers) if seen.get(m["id"]) != s]
 
 
-def look(out, papers: list, step=lambda *a: None, stop=lambda: False) -> str:
+_ALL: dict = {}
+
+
+def _count(out, papers: list, seen: dict) -> tuple[int, int]:
+    """How many files wait and how many there are, for the page. The files themselves are looked up only when the shelves changed, or every five minutes."""
+    from .library import origin
+    mark = (str(out), id(papers), len(papers), id(origin(out)))
+    if _ALL.get("mark") != mark or time.monotonic() - _ALL["at"] > 300:
+        _ALL.update(mark=mark, at=time.monotonic(), files=[(m["id"], s) for m, _, s in _files(out, papers)], keep=papers)
+    return sum(seen.get(i) != s for i, s in _ALL["files"]), len(_ALL["files"])
+
+
+def look(out, papers: list, step=lambda *a: None, stop=lambda: False, helper=None) -> str:
     """All files that were not looked at yet. It can stop in between and go on later."""
-    todo, n = waiting(out, papers), 0
+    todo, n, done, last = waiting(out, papers), 0, {}, time.monotonic()
+
+    def note():
+        if done:
+            with _L:
+                d = load(out)
+                d["seen"].update(done)
+                _keep(out, d)
+            done.clear()
     from . import sight
     with sight.Memory(out) as M:                         # identity papers are never opened for this
         never = {r[0] for r in M.db.execute("SELECT p.pid FROM places p JOIN pics q ON q.mark = p.mark WHERE q.kind = 'identity'")}
@@ -844,12 +1019,13 @@ def look(out, papers: list, step=lambda *a: None, stop=lambda: False) -> str:
             break
         step(at, len(todo))
         if m["id"] not in never:
-            n += search(out, f, m["id"], m.get("title") or f.name, stop)
+            n += search(out, f, m["id"], m.get("title") or f.name, stop, helper)
         if not stop():
-            with _L:
-                d = load(out)
-                d["seen"][m["id"]] = s
-                _keep(out, d)
+            done[m["id"]] = s
+        if time.monotonic() - last > 10:
+            last = time.monotonic()
+            note()
+    note()
     if not stop():
         propose(out, stop)
     k = len(load(out)["items"])
@@ -862,6 +1038,12 @@ def _adopt(out) -> None:
     with _L:
         d = load(out)
         folder = folder_of(d)
+        try:
+            mark = (str(out), str(folder), folder.stat().st_mtime_ns, sorted(i["file"] for i in d["items"].values()))
+        except OSError:
+            return
+        if _ALL.get("folder") == mark:                  # nothing came, went or was renamed there
+            return
         known = {i["file"] for i in d["items"].values()}
         new = [f for f in sorted(folder.glob("*")) if f.suffix.lower() in PICTURES and f.name not in known and not f.name.startswith(".")][:200] if folder.is_dir() else []
         lost = {k: i for k, i in d["items"].items() if not (folder / i["file"]).is_file()} if new else {}
@@ -883,6 +1065,8 @@ def _adopt(out) -> None:
                 d["items"][k] = {"name": f.stem, "sure": True, "yours": True, "own": True, "guess": "", "file": f.name, "look": v, "worth": 1e9, "w": im.width, "h": im.height, "px": None, "from": [], "at": int(time.time()), "plain": False}
         if new:
             _keep(out, d)
+            mark = (*mark[:3], sorted(i["file"] for i in d["items"].values()))
+        _ALL["folder"] = mark
 
 
 def doubt(i: dict) -> bool:
@@ -893,14 +1077,15 @@ def about(out, papers: list) -> dict:
     _adopt(out)
     d = load(out)
     folder, titles = folder_of(d), {m["id"]: m.get("title") or "" for m in papers if not m.get("private")}
-    rows, left = [], len(waiting(out, papers))
+    left, all_ = _count(out, papers, d["seen"])
+    rows, here = [], {f.name for f in folder.iterdir()} if folder.is_dir() else set()
     for k, i in d["items"].items():
         if not left and doubt(i):                       # an older rule took it for a logo, and the new one did not find it again
             continue
-        rows.append({"id": k, **{x: i[x] for x in ("name", "sure", "yours", "guess", "file", "w", "h", "px", "plain")}, "here": (folder / i["file"]).is_file(),
+        rows.append({"id": k, **{x: i[x] for x in ("name", "sure", "yours", "guess", "file", "w", "h", "px", "plain")}, "here": i["file"] in here,
                      "from": [{**w, "title": titles.get(w["pid"], w["title"]), "gone": w["pid"] not in titles} for w in i["from"]][::-1][:12]})
     rows.sort(key=lambda r: (not r["name"], r["name"].casefold()))
-    return {"on": d["on"], "folder": str(folder), "rows": rows, "waiting": left, "doubt": 0 if left else sum(doubt(i) for i in d["items"].values()), "all": sum(1 for _ in _files(out, papers)), "no": len(d["no"])}
+    return {"on": d["on"], "folder": str(folder), "rows": rows, "waiting": left, "doubt": 0 if left else sum(doubt(i) for i in d["items"].values()), "all": all_, "no": len(d["no"])}
 
 
 def file(out, k: str, found=False) -> Path | None:
@@ -910,6 +1095,27 @@ def file(out, k: str, found=False) -> Path | None:
         return None
     f = _own(out) / f"{k}.png" if found else folder_of(d) / i["file"]
     return f if f.is_file() else _own(out) / f"{k}.png" if (_own(out) / f"{k}.png").is_file() else None
+
+
+def small(out, k: str) -> Path | None:
+    """The picture for the page, which shows it a few centimetres wide: made once, and again when the logo changed."""
+    f = file(out, k)
+    if not f:
+        return None
+    t = _own(out) / "small" / f"{k}.webp"
+    try:
+        if t.is_file() and t.stat().st_mtime >= f.stat().st_mtime:
+            return t
+        with Image.open(f) as im:
+            im = im.convert("RGBA")
+        im.thumbnail((480, 480), Image.LANCZOS)
+        t.parent.mkdir(parents=True, exist_ok=True)
+        part = t.with_name(f"{k}.{threading.get_ident()}.part")
+        im.save(part, "WEBP", quality=88, method=2)
+        os.replace(part, t)
+        return t
+    except (OSError, ValueError):                        # it is shown as it is
+        return f
 
 
 def do(out, b: dict) -> dict:

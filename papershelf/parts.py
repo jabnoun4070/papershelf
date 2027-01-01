@@ -129,6 +129,10 @@ def read(path, name="", lang="eng+fra", place: Path | None = None, tell=lambda t
     fn = {"pdf": _pdf, "picture": _pdf, "word": _word, "slides": _slides, "sheet": _sheet, "table": _table, "json": _json, "web": _web, "markup": _markdown, "text": _text,
           "latex": _latex, "ebook": _epub, "notebook": _notebook, "code": _code, "settings": _code, "mail": _mail, "references": _bib, "xml": _code}.get(k.family)
     place = Path(place) if place else Path(tempfile.mkdtemp(prefix="papershelf-"))
+    if k.family == "apple":                     # its own print is read, when it has one
+        with zipfile.ZipFile(path) as z:
+            if "QuickLook/Preview.pdf" not in z.namelist():
+                raise Unreadable(editions.APPLE)
     if k.family in ("empty", "archive", "media", "unknown", "refused"):
         raise Unreadable({"empty": "The file is empty.", "archive": "Open the archive first and drop the files that are inside.", "media": "Sound and video cannot be turned into a document."}.get(k.family, f"This kind of file ({k.what}) has no text to work with."))
     if fn:
@@ -705,7 +709,22 @@ def _office(path, place, to) -> Path | None:
     return next(out.glob(f"*.{to}"), None)
 
 
+class _Usual:
+    """A Word file of the strict kind says the same things under other names: they are read as the usual ones."""
+    def __init__(self, z):
+        self.z, self.namelist = z, z.namelist
+
+    def read(self, name):
+        raw = self.z.read(name)
+        if name.endswith((".xml", ".rels")) and b"purl.oclc.org/ooxml" in raw:
+            for a in (b"wordprocessingml", b"drawingml", b"spreadsheetml", b"presentationml"):
+                raw = re.sub(rb"http://purl\.oclc\.org/ooxml/" + a + rb"/", b"http://schemas.openxmlformats.org/" + a + b"/2006/", raw)
+            raw = re.sub(rb"http://purl\.oclc\.org/ooxml/officeDocument/", b"http://schemas.openxmlformats.org/officeDocument/2006/", raw)
+        return raw
+
+
 def _docx(z, path):
+    z = _Usual(z)
     root = ET.fromstring(z.read("word/document.xml"))
     for e in list(root.iter()):                 # text boxes are written twice, for old versions of Word
         for c in [c for c in e if c.tag.endswith("}Fallback")]:
@@ -1064,10 +1083,8 @@ def _json(path, kind, name, lang, place, tell):
     if isinstance(v, dict) and v.get("format") == "papershelf-document":
         return from_json(v)
     d = Doc(clean_name(name), kind="Data")
-    rows = editions._records(v)
-    if rows:
-        cols = list(dict.fromkeys(k for r in rows for k in r))
-        _grid(d, [cols] + [[r.get(c) if not isinstance(r.get(c), (dict, list)) else json.dumps(r[c], ensure_ascii=False) for c in cols] for r in rows])
+    if isinstance(v, list) and v and all(isinstance(r, dict) for r in v):
+        _grid(d, editions._records(v))
     else:
         d.add("code", text=json.dumps(v, ensure_ascii=False, indent=2)[:2_000_000], lang="json")
     return d

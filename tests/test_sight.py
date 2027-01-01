@@ -343,3 +343,32 @@ def test_the_quiet_worker(shelves, mind, monkeypatch):
     monkeypatch.setattr(power, "memory", lambda: (16, 8))
     w.turn()
     assert len(told) > n and all(r["about"] for r in sight._seen(shelves))
+
+
+@needs_onnx
+def test_an_empty_picture_is_looked_at_once(shelves):
+    stand_ins()
+    P = [{"id": "e" * 12, "title": "white", "kind": "Picture", "items": [], "abstract": "", "file": "white.png"}]
+    d = shelves / "papers" / P[0]["id"]
+    d.mkdir(parents=True)
+    Image.new("RGB", (400, 300), "white").save(d / "cover.webp")
+    assert sight.look(shelves, P) == 1 and sight.look(shelves, P) == 0      # nothing can be learnt from it a second time
+
+
+def test_the_shelves_are_not_written_for_ever(shelves, monkeypatch):
+    """Two parts that do not agree about a title: it is tried once, and then left alone."""
+    from types import SimpleNamespace
+
+    from papershelf import gist, posted, server
+    n = [0]
+    w = SimpleNamespace(state={"busy": False}, fresh=False, wake=SimpleNamespace(set=lambda: n.__setitem__(0, n[0] + 1)))
+    _, _, told = server._looks(shelves, None, w)
+    monkeypatch.setattr(gist, "settle", lambda out, l: [m.update(title="what the picture says") for m in l] and 1)
+    monkeypatch.setattr(posted, "settle", lambda out, l: [m.update(title="who posted it") for m in l])
+    for _ in range(5):
+        told([])
+    assert n[0] == 1
+    monkeypatch.setattr(posted, "settle", lambda out, l: [m.update(title="another one") for m in l])
+    told([])
+    told([])
+    assert n[0] == 2                            # something else was learnt: that is written once too

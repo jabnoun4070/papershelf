@@ -113,6 +113,8 @@ def cut(out: Path, pid: str, name: str) -> Path | None:
         s = min(1700 / (x1 - x0), 3.4)
         w, h = page.get_size()
         l, r, u, d = max(0, x0), max(0, w - x1), max(0, t), max(0, h - b)
+        if l + r >= w - 1 or u + d >= h - 1:    # the page is another one than when this piece was marked
+            return None
         im = page.render(scale=s, crop=(l, d, r, u)).to_pil().convert("RGB")
     if m[6]:
         im = im.rotate(-int(m[6]), expand=True)

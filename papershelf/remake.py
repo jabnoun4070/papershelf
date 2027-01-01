@@ -113,7 +113,7 @@ SLIPS = re.compile(r"^(\W*)([dD])((?:asse[srz]?|assement|assique|assiques|ient|i
 def _lowered(L, w) -> int:
     """How many digits after the letters of a word are printed small and low, as in Z₁; 0 where none are."""
     q = re.fullmatch(r"([A-Za-zΑ-ω]{1,3})(\d{1,2})[=,;.:)]?", w.t)
-    if not q:
+    if not q or min(L[w.box[1]:w.box[3], w.box[0]:w.box[2]].shape) < 2:       # a word without a place of its own; OpenCV would not survive it
         return 0
     import cv2
     m = (L[w.box[1]:w.box[3], w.box[0]:w.box[2]] > 90).astype(np.uint8)
@@ -265,6 +265,19 @@ def _settle(colours: Counter) -> dict:
 
 
 # ---------- drawings ----------
+class Piece:
+    """The ink in one box of a page, with a little room around it. It is asked with the places of the page, as the page itself, and needs a hundredth of its memory."""
+    __slots__ = ("a", "x", "y", "shape")
+
+    def __init__(self, page, box, room=8):
+        self.shape, self.x, self.y = page.shape, max(0, int(box[0]) - room), max(0, int(box[1]) - room)
+        self.a = np.array(page[self.y:int(box[3]) + room, self.x:int(box[2]) + room])
+
+    def __getitem__(self, at):
+        r, c = at
+        return self.a[max(0, r.start - self.y):max(0, r.stop - self.y), max(0, c.start - self.x):max(0, c.stop - self.x)]
+
+
 def trace(I, box, k, x0, y0, least=70) -> str:
     """The dark shapes in this box as one smooth outline (SVG path, in points)."""
     import cv2
@@ -500,14 +513,29 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     if im.mode in ("RGBA", "LA", "P"):          # what is see-through stands on white
         im = im.convert("RGBA")
         im = Image.alpha_composite(Image.new("RGBA", im.size, "white"), im).convert("RGB")
+    im = flat.fair(im)
+    whole = im.size
     im = flat.screen(im)
     shot = im.size != whole                     # taken from the screen of a phone
+    im = flat.calm(im)
+    dark = im if flat.night(im) and flat.light_letters(im, eyes.find(im, 1280)) else None       # it is read, and written again, as dark letters on white
+    if dark:
+        im = flat.day(im)
     ground = flat.drawn(im)                     # made by a program: it is flat and evenly lit already
+    im, quads = flat.upright(im)
+    fall = flat.lean(quads)
+    if abs(fall) > (.35 if ground else 3):      # a few degrees are straightened with the rest of a photo; more would tear its tables
+        im = flat.turned(im, fall, ground or np.median(np.asarray(im)[:8].reshape(-1, 3), axis=0))
+        quads = None
+    flat_ = flat.rolled(im)
+    if flat_ is not im:
+        im, quads = flat_, None
+    if ground and flat.bent(im, eyes.find(im, 1600) if quads is None else quads) > .05:      # a scan of an open book has an even paper, and is bent all the same
+        im = flat.straight(im)
     if ground:
         k = 2200 / max(im.size) if max(im.size) < 2200 else 1
         s = im.convert("RGB").resize((round(im.width * k), round(im.height * k)), Image.LANCZOS) if k > 1 else im.convert("RGB")
     else:
-        im, quads = flat.upright(im)
         tell("Making it flat")
         s = flat.straight(im, quads)
     W, H = s.size
@@ -523,6 +551,14 @@ def see(im: Image.Image, tell=lambda *_: None) -> dict:
     pics = [p for p in pics if p["kind"] != "image" or p["sure"] > .6 or not _written(s, p["box"])]
     if ground:                                  # a diagram is no photo on a page: its words and shapes are what is wanted
         pics = [p for p in pics if p["kind"] == "chart" and (p["box"][2] - p["box"][0]) * (p["box"][3] - p["box"][1]) < .55 * W * H or not flat.plain(s.crop([int(v) for v in p["box"]]))]
+    if dark:                                    # photographs on a dark page keep their own light
+        a_ = np.asarray(s).copy()
+        for p in pics:
+            if p["kind"] == "image":
+                x0, y0, x1, y1 = [max(0, int(v)) for v in p["box"]]
+                if x1 - x0 > 4 and y1 - y0 > 4:
+                    a_[y0:y1, x0:x1] = np.asarray(flat.flip(Image.fromarray(a_[y0:y1, x0:x1])))
+        s = Image.fromarray(a_)
     page, light = flat.even(s, [p["box"] for p in pics], ground)
     for p in pics:
         if p["kind"] == "chart":
@@ -608,9 +644,10 @@ def build(seen: dict, tell=lambda *_: None) -> dict:
             ln.hand = ln.hand and ln.dark < .9 * got["dark"] or ln.dark < .74 * got["dark"] and not sheet.WORDY.search(ln.t)
     tall = .7 * float(np.median([ln.box[3] - ln.box[1] for ln in lines if not ln.hand and len(ln.t) > 3] or [ln.box[3] - ln.box[1] for ln in lines]))
     seen_by_eye = pieces.screen(raw, I)         # made by a computer: nothing on it was written by hand
-    if seen_by_eye:
+    if seen_by_eye:                             # but a scan in black and white has an even paper too: what is much larger than the print and like no font at all was signed there
+        fits = float(np.median([ln.top for ln in lines]))
         for ln in lines:
-            ln.hand = False
+            ln.hand = ln.hand and ln.top < min(.2, fits - .3) and ln.box[3] - ln.box[1] > 1.35 * high
     elif seen.get("shot") and sum(ln.hand for ln in lines) < .2 * len(lines):
         for ln in lines:
             ln.hand = ln.hand and ln.sure < .85
@@ -1426,7 +1463,7 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=(), screen=False) -> li
             continue                            # heavy letters close together, not a filled box
         if like.mean() < .93:                   # not a rectangle: its own outline
             shape = np.where(cv2.morphologyEx((lab == i).astype(np.uint8), cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8)) > 0, 255, 0).astype(I.dtype)
-            out.append({"type": "path", "ink": shape, "box": [x, y, x + cw, y + ch], "fill": _hex(tone), "back": 1})
+            out.append({"type": "path", "ink": Piece(shape, [x, y, x + cw, y + ch]), "box": [x, y, x + cw, y + ch], "fill": _hex(tone), "back": 1})
         else:
             out.append({"type": "rect", "box": [x, y, x + cw, y + ch], "fill": _hex(tone), "r": _corner(full > 0, 1)})
         boxes.append((x, y, x + cw, y + ch))
@@ -1471,7 +1508,7 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=(), screen=False) -> li
                 z = I[q[1]:q[3], q[0]:q[2]]
                 run = cv2.morphologyEx((z > 50).astype(np.uint8), cv2.MORPH_OPEN, np.ones((1, max(9, int(.8 * size))), np.uint8))
                 only[q[1]:q[3], q[0]:q[2]] = np.where(cv2.dilate(run, np.ones((3, 5), np.uint8)) > 0, z, 0)
-                out.append({"type": "path", "ink": only, "box": [u[0], u[1] - 2, u[2], u[3] + 3], "fill": c, "layer": "notes"})
+                out.append({"type": "path", "ink": Piece(only, [u[0], u[1] - 2, u[2], u[3] + 3]), "box": [u[0], u[1] - 2, u[2], u[3] + 3], "fill": c, "layer": "notes"})
             m[int(u[1]) - 3:int(u[3]) + 4, int(u[0]) - 3:int(u[2]) + 3] = 0
         ln.under = [*keep, *[u for u in ln.under if u[-1] == "hand"]]
     for b in maths:
@@ -1527,7 +1564,7 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=(), screen=False) -> li
                 sw = float(np.median(own[:, cw // 3:2 * cw // 3].sum(0)) / 2)
                 out.append({"type": "rect", "box": box, "stroke": colour, "sw": max(1.0, min(sw, 6)), "r": [min(v, 1.2 * size) for v in _round(own)], **({"fill": fill} if fill else {})})
                 continue
-        small.append({"box": [x, y, x + cw, y + ch], "fill": colour, "ink": only, "ar": ar})
+        small.append({"box": [x, y, x + cw, y + ch], "fill": colour, "ink": None if only is None else Piece(only, [x, y, x + cw, y + ch]), "ar": ar})
     _level(out, size)
     tinted = [d["box"] for d in out if d["type"] == "rect" and d.get("fill")]
     out[:] = [d for d in out if d["type"] != "mark" or not any(b[0] - 3 < d["box"][0] and d["box"][2] < b[2] + 3 and b[1] - 6 < d["box"][1] and d["box"][3] < b[3] + 6 for b in tinted)]
@@ -1539,18 +1576,18 @@ def _drawings(a, I, raw, light, lines, pics, area, maths=(), screen=False) -> li
             continue
         cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
         by_hand = any(ln.hand and ln.box[0] - 3 * size < cx < ln.box[2] + 3 * size and ln.box[1] - 1.5 * size < cy < ln.box[3] + 1.8 * size for ln in lines)
-        clean = I.copy() if d["ink"] is None else d["ink"]
+        clean = Piece(I, d["box"]) if d["ink"] is None else d["ink"]
         if by_hand and min(x1 - x0, y1 - y0) > 4 * size and d["ink"] is not None:       # a printed figure with writing beside or in it stays; the pencil on it goes
-            strong = cv2.dilate(((clean > .62 * dark).astype(np.uint8)), np.ones((7, 7), np.uint8)) > 0
-            z = (clean > 60)[y0:y1, x0:x1]
-            if z.any() and strong[y0:y1, x0:x1][z].mean() > .5:
-                by_hand, clean = False, np.where(strong, clean, 0)
+            strong = cv2.dilate(((clean.a > .62 * dark).astype(np.uint8)), np.ones((7, 7), np.uint8)) > 0
+            z = clean.a > 60
+            if z.any() and strong[z].mean() > .5:
+                by_hand, clean.a = False, np.where(strong, clean.a, 0)
         if d["ink"] is None:
             for ln in lines:                    # the words nearby are no part of it
                 for wd in ln.words if not ln.hand else []:
                     q = wd.at
                     if q[0] < x1 + 4 and q[2] > x0 - 4 and q[1] < y1 + 4 and q[3] > y0 - 4:
-                        clean[max(0, q[1] - 2):q[3] + 2, max(0, q[0] - 2):q[2] + 2] = 0
+                        clean[max(0, q[1] - 2):q[3] + 2, max(0, q[0] - 2):q[2] + 2][:] = 0
         out.append({"type": "path", "ink": clean, "box": d["box"], "fill": d["fill"], **({"layer": "notes"} if by_hand else {})})
     return out
 

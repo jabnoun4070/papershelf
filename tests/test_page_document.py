@@ -185,6 +185,7 @@ def test_words_and_formulas_are_found_by_the_search(shelf, monkeypatch):
     monkeypatch.setattr(remake, "see", lambda im, tell=None: {"flat": Image.new("RGB", (60, 60))})
     monkeypatch.setattr(remake, "build", lambda seen, tell=None: dict(model))
     monkeypatch.setattr(studio, "_need", lambda: None)
+    monkeypatch.setattr("papershelf.apart.HERE", True)
     heard = []
     monkeypatch.setattr(studio, "said", lambda o, p, n, t: heard.append(t))
     assert studio.rebuild(out, pid, 1, lambda *a: None) == "The page is rebuilt."

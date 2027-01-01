@@ -23,9 +23,10 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from itertools import zip_longest
 from pathlib import Path
 
-from . import eyes, minds, power, talk
+from . import card, eyes, minds, power, talk
 from .library import original, read_json, write_json
 from .metadata import fold
 from .search import Index, words
@@ -38,6 +39,8 @@ HUB = "https://huggingface.co/unsloth/{0}-GGUF/resolve/main/{0}-Q4_K_M.gguf"
 MINDS = [{"id": "small", "file": "Qwen3.5-0.8B", "size": 533_000_000, "exact": 0, "sha": "bd258782e35f7f458f8aced1adc053e6e92e89bc735ba3be89d38a06121dc517", "needs": 3, "say": "Light and quick. Good for finding things, weak at explaining."},
          {"id": "medium", "file": "Qwen3.5-2B", "size": 1_280_835_840, "exact": 1_280_835_840, "sha": "aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223", "needs": 6, "say": "The middle way for a laptop without a graphics card."},
          {"id": "large", "file": "Qwen3.5-4B", "size": 2_740_000_000, "exact": 0, "sha": "00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4", "needs": 12, "say": "Understands and writes best, but thinks slowly."}]
+# A small model that was made for nothing but translating: Hy-MT2 by Tencent (Apache 2.0), 33 languages.
+TONGUE = {"file": "Hy-MT2-1.8B-Q4_K_M", "name": "Hy-MT2", "url": "https://huggingface.co/tencent/Hy-MT2-1.8B-GGUF/resolve/main/Hy-MT2-1.8B-Q4_K_M.gguf", "size": 1_133_080_448, "sha": "dc5f44fcf1fa496ee7ad725982c0c8c553a4de00259b53af84c4b89fb0c06699", "needs": 4}
 REST = 300
 LOCAL = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 OLLAMA = "http://127.0.0.1:11434"
@@ -72,6 +75,7 @@ class Spirit:
     def __init__(self, out: Path):
         self.out, self.lock, self.talk = Path(out), threading.RLock(), threading.Lock()
         self.proc, self.port, self.key, self.used, self.state = None, 0, "", 0.0, "asleep"
+        self.card = ""                          # what the engine calls the graphics card, while it is used
         self.eye, self.looking = "", False      # her eyes are open only while she looks at a picture
         self.file, self.by = home() / "spirit.json", None       # by: who answered last
         atexit.register(self.sleep)
@@ -178,7 +182,7 @@ class Spirit:
             if c["how"] in ("ollama", "key"):
                 self.state = "awake"
                 return c
-            if self.proc and self.proc.poll() is None and self.file_now == c["file"] and (not eye or self.eye == eye):
+            if self.proc and self.proc.poll() is None and self.file_now == c["file"] and (not eye or self.eye == eye) and bool(self.card) == bool(card.use("mind") and card.engine() and card.kept().get("device")):
                 return c
             self.sleep()
             self.state = "waking"
@@ -187,8 +191,11 @@ class Spirit:
                 self.port = s.getsockname()[1]
             self.key, self.file_now, self.eye = secrets.token_hex(16), c["file"], eye
             threads = power.plan()["mind"]["threads"]       # the rest of the computer stays quick
-            exe = self.server()
-            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(threads), "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}', *(["--mmproj", eye, "--image-max-tokens", "640"] if eye else [])]
+            fast = card.kept().get("device") if card.use("mind") and card.engine() else ""
+            self.card = fast or ""
+            exe = card.engine() if fast else self.server()
+            on = ["--device", fast, "--fit-target", "256"] if fast else []      # as many parts of the mind as its memory holds, with a little left for the screen
+            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(min(threads, 4) if fast else threads), *on, "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}', *(["--mmproj", eye, "--image-max-tokens", "640"] if eye else [])]
             more = {"creationflags": 0x08000000 | 0x00004000} if sys.platform == "win32" else {}
             log = open(home() / "engine.log", "wb")
             try:
@@ -202,6 +209,9 @@ class Spirit:
             while time.monotonic() < end:
                 if self.proc.poll() is not None:
                     self.proc, self.state = None, "asleep"
+                    if fast and "mind" not in card.FORCE:       # the processor can do it too
+                        card.fault("mind", f"the engine ended with {self.file_now}")
+                        return self.wake(near, seer)
                     raise ValueError("She could not wake up. The computer may have too little free memory: close some programs, or choose a lighter mind.")
                 try:
                     with LOCAL.open(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
@@ -215,6 +225,13 @@ class Spirit:
             self.state = "awake"
             threading.Thread(target=self._watch, args=(self.proc,), daemon=True).start()
             return c
+
+    def raw(self, path: str, ask: dict) -> dict:
+        """One question to the engine that is awake, as it understands it."""
+        q = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", json.dumps(ask).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
+        with LOCAL.open(q, timeout=600) as r:
+            self.used = time.monotonic()
+            return json.load(r)
 
     def _watch(self, proc):
         while proc.poll() is None:
@@ -308,6 +325,41 @@ class Spirit:
                 raise ValueError("She lost the thread. Ask again with fewer words.") from e
             except (OSError, ValueError) as e:
                 raise ValueError("She fell asleep in the middle of the sentence. Ask again.") from e
+
+    # ---------- the translator ----------
+    def tongue(self) -> Path | None:
+        """The model that translates, when it is here."""
+        f = home() / f"{TONGUE['file']}.gguf"
+        return f if f.is_file() and self.server() else None
+
+    def bring_tongue(self, step) -> str:
+        if sys.platform not in ENGINE:
+            raise ValueError("The engine is not available for this system.")
+        home().mkdir(parents=True, exist_ok=True)
+        first = 0 if self.server() else ENGINE[sys.platform][1]
+        whole = first + TONGUE["size"]
+        if shutil.disk_usage(home()).free < whole * 1.15:
+            raise ValueError(f"There is not enough room on the disk: about {whole / 1e9:.1f} GB are needed.")
+        self.engine(lambda n: step(n // 1_000_000, whole // 1_000_000))
+        eyes.download(TONGUE["url"], home() / f"{TONGUE['file']}.gguf", TONGUE["size"], lambda n: step((first + n) // 1_000_000, whole // 1_000_000), sha256=TONGUE["sha"])
+        return "The translator is here."
+
+    def interpret(self, messages, most=1500) -> str:
+        """The answer of the translator. It works on this computer alone, and takes turns with Warqa's mind."""
+        f = self.tongue()
+        if not f:
+            raise ValueError("The translator is not on this computer.")
+        with self.talk:
+            self.wake(seer={"file": f, "name": TONGUE["name"], "eye": ""})
+            self.used = time.monotonic()
+            body = {"messages": messages, "stream": False, "max_tokens": most, "temperature": 0, "repeat_penalty": 1.05}
+            try:
+                with LOCAL.open(urllib.request.Request(f"http://127.0.0.1:{self.port}/v1/chat/completions", data=json.dumps(body).encode(), headers={"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"}), timeout=420) as r:
+                    d = json.load(r)
+                self.used = time.monotonic()
+                return str(d["choices"][0]["message"]["content"] or "").strip()
+            except (OSError, ValueError, KeyError, IndexError) as e:
+                raise ValueError("The translator stopped in the middle. Try again.") from e
 
     def see(self, seer: dict, messages, shape, halt=lambda: False) -> str:
         """The answer of a model that looks at a picture. It gives way as soon as the reader needs her."""
@@ -465,15 +517,16 @@ def keys(q: str) -> str:
 
 
 def books(out, room, query, most=6, speak="") -> list[dict]:
-    """Books that fit some words, the best first."""
-    query = keys(query)
+    """Books that fit some words, or say the same with others, the best first."""
+    asked, query = query, keys(query)
     with Index(out) as ix:
         rows = ix.find(query)
         sure = [r for r in rows if not r.get("some")]
         more = ix.meaning(query, {r["id"] for r in sure}, out)
+    far = _sense(out, asked, 8)
     best: dict = {}
     want = set(words(query))
-    for r in [*sure, *more] or rows:
+    for r in [*sure, *more] or ([] if far else rows):
         m = room.of.get(r["id"])
         if not m or m.get("private"):
             continue
@@ -484,10 +537,30 @@ def books(out, room, query, most=6, speak="") -> list[dict]:
         if r["id"] not in best or s > best[r["id"]]["score"]:
             best[r["id"]] = {"id": r["id"], "title": m["title"], "file": m["file"], "kind": m["kind"], "page": r["page"], "score": s, "body": r["body"]}
     got = sorted(best.values(), key=lambda b: -b["score"])
+    if far:                                     # both lists count alike: a book that stands high in one of them comes high, one that stands in both comes first
+        place: dict = {}
+        for l in (got, far):
+            for n, i in enumerate(dict.fromkeys(r["id"] for r in l)):
+                place[i] = place.get(i, 0) + 1 / (8 + n)
+        for r in far:
+            m = room.of.get(r["id"])
+            if m and not m.get("private") and r["id"] not in best:
+                best[r["id"]] = {"id": r["id"], "title": m["title"], "file": m["file"], "kind": m["kind"], "page": r["page"], "score": r["score"], "body": r["body"]}
+        got = sorted(best.values(), key=lambda b: -place.get(b["id"], 0))
     return got[:most]
 
 
-def passages(out, room, query, only="", most=4) -> list[dict]:
+def _sense(out, q: str, most: int, only="") -> list[dict]:
+    """What says the same with other words. The search goes on without it when it is not here, or fails."""
+    try:
+        from . import nearby
+        return nearby.rows(out, q, (), most, only, 3.2)      # she reads them before she answers, so she may see what is less sure
+    except Exception as e:
+        print(f"The search by meaning failed: {type(e).__name__}: {e}", flush=True)
+        return []
+
+
+def passages(out, room, query, only="", most=5) -> list[dict]:
     """The parts of the books that may hold an answer."""
     asked, query = query, keys(query)
     with Index(out) as ix:
@@ -502,15 +575,22 @@ def passages(out, room, query, only="", most=4) -> list[dict]:
         return -(3 if not r.get("some") and not r.get("mean") else 2 if r.get("mean") else 0) - 4 * len(want_ & t) / max(1, len(want_))
     want = [w[:6] for w in words(query) if len(w) > 2]
     seen, got = {}, []
-    for r in sorted(rows, key=worth):
+    far, rows = _sense(out, asked, 8, only), sorted(rows, key=worth)
+    if far:                                     # one from each list in turn: first what the words found, when they all stand there, else what has the meaning
+        sure_, rest = [r for r in rows if not r.get("some") and not r.get("mean")], [r for r in rows if r.get("some") or r.get("mean")]
+        a, b = (sure_, far) if sure_ and far[0]["sure"] < 5 else (far, sure_ or rest)
+        rows = [r for p in zip_longest(a, b) for r in p if r] + (rest if sure_ else [])
+    for r in rows:
         m = room.of.get(r["id"])
-        if not m or m.get("private") or only and r["id"] != only or seen.get(r["id"], 0) > 1:
+        if not m or m.get("private") or only and r["id"] != only or seen.get(r["id"], 0) > (2 if far else 1):
             continue
         body = re.sub(r"\s+", " ", room.text(r["id"])[:6000] if r.get("kind") == "paper" else r["body"]).strip()      # the card of a book is not its text
         low = fold(body)
+        if r.get("sense"):                      # the whole part has the meaning, and not the place of a word in it
+            low, body = "", body[:900]
         spots = [i for w in want + [t[:6] for t in r.get("terms", [])] for i in [low.find(w)] if i >= 0]
         at = max(0, sorted(spots)[len(spots) // 2] - 200) if spots and len(body) > 520 else 0
-        piece = body[at:at + 520]
+        piece = body[at:at + (900 if r.get("sense") else 520)]
         if len(piece) < 25 or any(piece[:80] == g["text"][:80] for g in got):
             continue
         dates = room.facts(r["id"]).get("dates", [])[:4] if r["id"] not in seen and re.search(r"when|date|end|expire|until|quand|fin|jusqu|terme|متى|موعد|تاريخ", _flat(asked)) else []
@@ -578,10 +658,24 @@ def _respond(sp, out, ask, text):
             wish = {"act": w["act"], "to": w.get("to", ""), "text": text, "wish": f"{w.get('wish', '')}: {text}"}
     if wish == {"act": "go", "to": "mail"} and re.match(r"(?:please )?(?:check|verify|correct|verifie|corrige|راجع|صحح) (?:my|the|mon|le|l) ?", flat) and talk.draft(out):
         wish = {"act": "check", "text": "", "last": True}      # the one that was just written, not the inbox
-    from . import people
-    if not w and (not wish or wish["act"] in ("ask", "find", "go")) and (who := people.asked(out, text, flat)):
-        yield from people.answer(who, T)        # from the covers that the reader confirmed: no mind is needed, and nothing is guessed
-        return
+    from . import folkask, people
+    if not w and (not wish or wish["act"] in ("ask", "find", "go", "mails", "have", "brief")):      # from the address book and the covers: no mind is needed, and nothing is guessed
+        own = wish and wish["act"] in ("have", "brief")      # “do I have a clash?”, “what is new with my contacts?”
+        who, book = people.asked(out, text, flat) if not wish or wish["act"] not in ("mails", "have", "brief") else None, folkask.asked(out, text, flat)
+        book = None if own and book and book["way"] not in ("clash", "news", "nophone", "fresh") else book
+        if book and (book["field"] or not who or not who.get("kind")):
+            yield from folkask.answer(book, T)
+            if not book["field"] and who:
+                yield {"say": "\n"}
+                yield from people.answer(who, T)
+            return
+        if who:
+            yield from people.answer(who, T)
+            return
+        from . import mailask
+        if q := mailask.asked(out, text, flat):      # what stands in the mails
+            yield from mailask.answer(sp, out, q, T, speak)
+            return
     steps = [wish] if wish else []
     past, planned = talk.recent(out), False
     several = wish and re.search(r"\b(?:and|then|et|puis|ثم)\b (?:then |ensuite |after that )?(?:make|turn|convert|send|write|translate|save|put|email|mail|remind|summari[sz]e|fais|transforme|convertis|envoie|ecris|traduis|enregistre|mets|rappelle|resume|حول|اكتب|ترجم|ارسل|ذكرني)", flat) and wish["act"] not in ("email", "remind", "mark", "fix", "check")
@@ -642,6 +736,12 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
     act, body = wish["act"], wish.get("text", "")
     if act in ("ask", "talk", "summary", "fix", "translate", "name") and not minded:
         got = passages(out, room, text, here) if act == "ask" else []
+        from . import agenda
+        if act == "ask" and re.match(r"(?:when|what time|at what|quand|a quelle heure|a quel|what day|متي)\b", _flat(text)) and (days := agenda.find(out, text)):
+            yield {"say": T("From your calendar:", "D’après ton calendrier :", "من تقويمك:"), "days": days}
+            return
+        if act == "ask" and not here and not _near(text, got) and (yield from _mails(sp, out, text, T, speak)):
+            return
         if act == "ask" and not company.theirs(text, here) and not _near(text, got):
             yield {"say": T("Nothing in your files is about this. To talk with you about anything, I need a mind: a free key, or a download that stays on this computer.", "Rien dans tes fichiers n’en parle. Pour discuter de tout avec toi, il me faut un esprit : une clé gratuite, ou un téléchargement qui reste sur cet ordinateur.", "لا شيء في ملفاتك عن هذا. لأتحدث معك في أي موضوع أحتاج إلى عقل: مفتاح مجاني، أو تنزيل يبقى على هذا الحاسوب.")}
         elif act == "ask":
@@ -756,6 +856,8 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
                     yield {"own": True}         # what a mind knows by itself, not what the books say
                 yield from wishes.do(sp, out, room, other[0], text, ctx.get("at", ""), ctx, T, speak) if other[0]["act"] in wishes.MINE else _step(sp, out, room, other[0], text, here, ctx, T, speak)
                 return
+        if not got and not here and (yield from _mails(sp, out, text, T, speak)):
+            return
         if not got and not company.theirs(text, here):
             yield {"act": "thinking"}
             yield from _herself(sp, out, text, T, speak)
@@ -828,6 +930,10 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
             if days:
                 yield {"say": T("The books do not say it, but your calendar does:", "Les livres ne le disent pas, mais ton calendrier oui :", "الكتب لا تذكره، لكن تقويمك يذكره:"), "days": days}
                 return
+            if not here:
+                yield {"over": True, "cited": [], "drop": True}
+                if (yield from _mails(sp, out, text, T, speak)):
+                    return
             if not company.theirs(text, here):  # it was no question for the books: she answers it herself
                 yield {"over": True, "cited": [], "drop": True}
                 yield from _herself(sp, out, text, T, speak)
@@ -841,6 +947,14 @@ def _step(sp, out, room, wish, text, here, ctx, T, speak):
         if shown.strip() and cited:
             talk.learn(out, k, {"say": shown, "cited": cited})
         yield {"cited": cited}
+
+
+def _mails(sp, out, text, T, speak):
+    """The books do not know it: perhaps a mail does. Only one that holds most of the words is worth showing."""
+    from . import mailask, post
+    if not post.any_(out) or not ASKS.search(_flat(text)) and "?" not in text and "؟" not in text:
+        return False
+    return (yield from mailask.answer(sp, out, {"who": [], "named": "", "text": text}, T, speak, sure=True))
 
 
 def _near(text: str, got: list) -> bool:

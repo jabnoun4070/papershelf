@@ -11,15 +11,15 @@ import time
 from collections import Counter
 from pathlib import Path
 
-from . import agenda, careful, disk, hubs, mine, post, ready, remind, scholar, vault
+from . import agenda, backup, careful, disk, hubs, mine, post, ready, remind, scholar, vault
 
 LOCK = threading.Lock()
 PAPERS = ("Research paper",)
 
 
 def _load(out) -> dict:
-    d = vault.shaped(vault.load(Path(out) / "aide.json", {}), used=dict, away=dict, shown=dict, set=dict)
-    return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
+    d = vault.shaped(vault.load(Path(out) / "aide.json", {}), used=dict, away=dict, shown=dict, said=dict, notes=list, set=dict)
+    return {"used": d.get("used") or {}, "away": d.get("away") or {}, "shown": d.get("shown") or {}, "said": d.get("said") or {}, "notes": [n for n in d.get("notes") or [] if isinstance(n, dict)], "set": {"speak": True, "tips": True, **(d.get("set") or {})}}
 
 
 def _save(out, d) -> None:
@@ -44,6 +44,22 @@ def away(out, key: str, days: int) -> None:
         d["away"][str(key)[:90]] = (dt.date.today() + dt.timedelta(days)).isoformat() if days else "9999"
         today = dt.date.today().isoformat()
         d["away"] = {k: v for k, v in list(d["away"].items())[-800:] if v >= today}
+        _save(out, d)
+
+
+def said(out, key: str, row=None) -> None:
+    """She has shown this in a bubble. It is counted here, so that another window does not say it again."""
+    with LOCK:
+        d = _load(out)
+        n = (d["said"].get(key) or [0])[0]
+        d["said"].pop(key, None)
+        d["said"][str(key)[:90]] = [n + 1, dt.date.today().isoformat()]
+        if m := re.fullmatch(r"mail-(\d+)", key):      # everything up to this mail was announced
+            d["shown"]["mail"] = max(int(m[1]), d["shown"].get("mail") or 0)
+        d["said"] = dict(list(d["said"].items())[-400:])
+        if row and isinstance(row.get("say"), str):      # kept, so that she can show it again when she is pressed
+            act = [str(x)[:200] for x in (row.get("act") or [])[:2]]
+            d["notes"] = [{"key": str(key)[:90], "at": int(time.time()), "say": row["say"][:240], "why": str(row.get("why") or "")[:240], "icon": str(row.get("icon") or "")[:20], "kind": str(row.get("kind") or "")[:12], "act": act if len(act) == 2 else []}, *[n for n in d["notes"] if n.get("key") != key]][:12]
         _save(out, d)
 
 
@@ -148,10 +164,16 @@ def _mail(out) -> list[dict]:
     new = [m for m in post.listing(out, "big", n=30)["rows"] if not m["seen"] and not m["read"] and time.time() - m["at"] < 5 * 86400]
     who = lambda m: m["name"] or m["addr"]
     if new:
-        rows.append({"key": f"mail-{new[0]['id']}", "kind": "mail", "icon": "mail", "who": who(new[0])[:50] if len(new) == 1 else "", "n": len(new), "say": f"{who(new[0])[:50]} wrote: “{(new[0]['subj'] or '…')[:80]}”." if len(new) == 1 else f"{len(new)} important messages are new.", "why": new[0]["start"][:140] if len(new) == 1 else f"The newest is from {who(new[0])[:60]}.", "act": ["Read it", f"mail/{new[0]['id']}"] if len(new) == 1 else ["Read them", "mail?see=big"]})
+        late = [m for m in new if m["id"] > (_load(out)["shown"].get("mail") or 0)]      # those that were not announced yet
+        top = (late or new)[0]
+        rows.append({"key": f"mail-{max(m['id'] for m in new)}", "kind": "mail", "icon": "mail", "who": who(top)[:50] if len(late) == 1 else "", "n": len(late), "one": (top["subj"] or "")[:80] if len(late) == 1 else "", "go": f"mail/{top['id']}" if len(late) == 1 else "mail?see=big", "say": f"{who(new[0])[:50]} wrote: “{(new[0]['subj'] or '…')[:80]}”." if len(new) == 1 else f"{len(new)} important messages are new.", "why": new[0]["start"][:140] if len(new) == 1 else f"The newest is from {who(new[0])[:60]}.", "act": ["Read it", f"mail/{new[0]['id']}"] if len(new) == 1 else ["Read them", "mail?see=big"]})
     me = [m for m in post.waiting(out)["me"] if m["id"] not in [n["id"] for n in new]]
     if me:
         rows.append({"key": f"answer-{me[0]['id']}", "kind": "mail", "icon": "chat", "say": f"{who(me[0])[:50]} waits for your answer.", "why": (me[0]["subj"] or me[0]["start"])[:140], "act": ["Look", f"mail/{me[0]['id']}"]})
+    from . import handed
+    for g in handed.groups(out, 60)[:1]:
+        if not g["here"]:
+            rows.append({"key": f"handed-{g['key']}", "kind": "news", "icon": "exam", "say": f"{len(g['who'])} students handed in “{g['title']}”.", "why": "I can put each one in a folder, with a table of who sent what and when.", "act": ["See them", "mail/handed"]})
     h = post.hints(out)
     if h:
         rows.append({"key": f"hints-{h[0]['id']}", "kind": "mail", "icon": "clock", "say": "A day in your mail could become a reminder." if len(h) == 1 else f"{len(h)} days in your mail could become reminders.", "why": f"{h[0]['say'][:120]}", "act": ["See them", "mail/todo"]})
@@ -186,7 +208,9 @@ def brief(out, on_disk=False) -> dict:
     covers = people.waiting(out, {p["id"]: p for p in c["papers"]}, c["facts"])
     if covers:
         rows.append({"key": f"covers-{covers[0]}-{len(covers) // 5}", "kind": "news", "icon": "people", "say": "A cover in your library names people." if len(covers) == 1 else f"{len(covers)} covers in your library name people.", "why": "Author, supervisor, jury: I read them, and you say what is right.", "act": ["Look at the names", f"paper/{covers[0]}" if len(covers) == 1 else "people"]})
-    rows += _mail(out) + careful.news(out) + ready.news(out)
+    from . import appoint
+    rows += appoint.news(out)
+    rows += backup.news(out) + _mail(out) + careful.news(out) + ready.news(out)
     news = [f for f in scholar.state(out)["follow"] if f["new"] and f.get("news")]
     if news:
         k = sum(f["news"] for f in news)
@@ -207,7 +231,7 @@ def brief(out, on_disk=False) -> dict:
         i = reading[-1][1]
         page = c["user"][i]["page"]
         rows.append({"key": f"read-{i}-{page}", "kind": "read", "icon": "book", "say": f"You stopped at page {page} of “{by[i]['title'][:80]}”.", "why": "It is still open at that page.", "act": ["Go on reading", f"read/{i}/{page}"], "book": i})
-    rows = [x for x in rows if not gone(x["key"])]
+    rows = [{**x, "said": d["said"].get(x["key"], [0, ""])} for x in rows if not gone(x["key"])]
     tips = [x for x in _tips(c, out, {"disk": on_disk}) if x["what"] not in d["used"] and not gone(x["key"])] if d["set"]["tips"] else []
     if tips:                                    # one a day, and the same one all day
         first = next((x for x in tips if d["shown"].get("tip") == [today, x["key"]]), None)
@@ -219,7 +243,15 @@ def brief(out, on_disk=False) -> dict:
                 _save(out, e)
         rows.append(first)
     kinds = [f"{n} {k}" for k, n in c["kinds"].most_common(4)]
-    return {"rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+    return {"name": called(out), "notes": d["notes"], "rows": rows, "tips": [x for x in tips][:12], "have": {"n": c["n"], "kinds": [[k, n] for k, n in c["kinds"].most_common(8)]}, "said": ", ".join(kinds), "set": d["set"], "waiting": sum(x["kind"] in ("due", "date") for x in rows), "knows": {"used": len(d["used"]), "away": len(d["away"])}}
+
+
+def called(out) -> str:
+    """How she calls the reader: the first name alone."""
+    from .folk import _me
+    w = [x for x in _me(out).split() if len(x) > 1 and not x.endswith(".")]
+    first = [x for x in w if not (x.isupper() and x.upper() != x.lower())] or w      # DARAVEL Côme
+    return first[0].capitalize() if first and first[0].isupper() else first[0] if first else ""
 
 
 def _quote(t):

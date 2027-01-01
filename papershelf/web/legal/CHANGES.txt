@@ -1,5 +1,417 @@
 # What changed
 
+## 2.28.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.28.0-parts1.zip`.
+
+**Search by meaning**
+- A question finds what says the same **with other words, or in another language**: “que mangent les canards” finds an English page about ducks. The words come first as before, and what was found by its meaning says so.
+- Warqa uses it for her answers too. On a library of 502 files and 24 questions, the right passage stood before her 21 times; with the words alone 12 times.
+- It is a part of its own, 135 MB, fetched when you ask: on the page of a search, or under **What is set up**. Each file is read for it once, quietly, and on this computer. Private files stay out.
+
+**The graphics card**
+- **Performance** shows the card of this computer, when it has one. **Try it** fetches two parts, 57 MB, and lets the processor and the card do the same work. Then Warqa’s thinking and the reading of photos each go to the one that is clearly quicker, and only if the card reads the same words.
+- A card that fails is left alone, and the processor goes on with the page that was open. On the battery the card rests.
+- PDFs, the search and everything else stay with the processor: a card cannot do them.
+
+## 2.27.2
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.2-parts1.zip`. It holds everything of 2.27.0 and 2.27.1 too, which is described below.
+
+- **The library writes its list only when something changed.** A blank picture was looked at again every 20 seconds, and two parts did not agree about the title of a photographed post: so the list was written again without end, and every open page loaded it again.
+- **“253 documents added”** came back after each loading, though nothing was added: the other versions of a document were counted as new.
+- **Older photos** are read once more by the better reader, and the bar said “Reading 16 of 40” again and again, as if it began anew. It says “Reading older photos better, 121 of 384” now, in the small box beside the page. **Pause** stops it for an hour, **Go on** takes it up again, and it rests while a laptop runs on its battery.
+- **A new file comes first**: it no longer waits until forty old photos are read, only until the one that is being read is finished.
+- The shelves learn from the old photos every five minutes, not after each group, so the pages stay calmer.
+- **The page of the people** opens at once, also while files are read. Who cites whom is worked out again only for the files that changed, and is kept for the next start.
+
+## 2.27.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.1-parts1.zip`. It holds everything of 2.27.0 too, which is described below.
+
+**Nothing makes you wait**
+- **Logos and brands** opens at once, and a name, a “Yes” or “Take it away” is done in a moment. Before, the page looked up every file of the library again for each of them, and once more every three seconds, which held up all the other pages too.
+- **Long reading in the background runs in a process of its own**: what each file is, who stands in it, and the logos. The pages stay quick meanwhile. It rests while new files are read, and when nothing is new it does nothing at all.
+- **Safety and updates** is there at once. The folders for a backup and its size are filled in a moment later.
+- **While many files come in**, the open page loads the lists of the library again every few seconds, not for every fifth file. A star or a note is kept at once, also while new files are written.
+- **Colours** stood still for minutes with some thousand books. It looks at twelve covers at a time, says how far it is, and remembers the colours. **Galaxy** shows the 1,200 books with the most ties, and long lists under **River of time** come in parts.
+
+**Repaired**
+- “Read all covers now” stopped at the first cover in which nothing could be read. It goes to the end now, and such files do not wait for ever.
+- Four buttons did nothing: saving a list of references as BibTeX or RIS, saving the kept papers, saving the report of a problem, and taking the list of texts for a translation.
+- The contacts of a photo that was not looked at before were not read.
+- What was read is written down every 200 files, so closing the program in the middle loses little.
+
+## 2.27.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.0-parts1.zip`. It holds everything of 2.26 too. After the start your photos and short scans are read once more by the better reader. That runs in the background; you can go on working.
+
+**Photos and scans**
+- **A photo is read by the same eyes that rebuild pages**, upright, freed of grain, in Latin letters and in Arabic. Before, the library read it with the simple reader only, so diplomas, contracts and covers lying on their side came out as signs. One reading now serves the text, the title, the dates, the names and the search; before, a photo was read up to three times.
+- **Papers of an office are known**: diploma and certificate, contract, property deed, decision, convocation, minutes, list of people, timetable. Their title is what the paper calls itself, not the ministry above it.
+- A page in Arabic that was rebuilt here keeps its words, so the library can read its own PDF.
+
+**Calendars in long files**
+- **A file with one letter for each person** is no book, however many pages it has. The days in the table of each letter are read, and yours are found by your name, in Arabic or Latin letters, also when only your first name or your mail address is known.
+
+**Large folders**
+- **A new file stands on the shelf after about 4 seconds, with 15,000 files too** (13 to 45 seconds before). Only what changed is worked out again.
+- **A new folder brings documents, tables, pictures and mail.** Code, web pages, data, archives, sound, films and programs stay out until you say otherwise, and the window says how long the first reading takes.
+- Folders of code without a project file, and pictures cut out of a film, count as one thing.
+- Nothing is left out in silence: files over 300 MB, and what goes beyond 60,000 files, are listed under **Folders kept whole**.
+- **A laptop stays cooler**: a quarter of its cores read, not all of them. “Full” is still there under **Performance**.
+
+**Files in the cloud**
+- Files that lie only in OneDrive, or a program like it, are known by name and are not downloaded by a look at them. **Fetch what is in the cloud** brings the kinds you chose, one after the other, and stops when you say so.
+
+**Books whose file is gone**
+- When a file is deleted or moved away, what was read from it and your notes stay, with the day since when it is missing. **Look for it** finds it on the computer by its content; it can be put back, its new folder can be read too, or the book can be forgotten. The page of a book shows every place where its file lies.
+
+**The page of files**
+- Three things stand in front: **My folders**, **Find a file**, **What the library reads**. The others are under **More**, and each says what it is for.
+- “Move to…” did not open. It does again.
+
+## 2.26.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.26.0-parts1.zip`. It holds everything of 2.25 too, so you can go from any earlier version straight to this one.
+
+This version repairs causes, after an audit of the whole program (`MAP.md`, `LIMITS.md`).
+
+**Updates and faults**
+- **An update takes over from a version that hangs.** Before, the old one kept its door, the new one had to go to another, and the update was taken back after a quarter of an hour. Now the old program is given time to end, then it is closed.
+- **Safety and updates** has a list of **what went wrong**: what broke, where, how often, and what the program last did before it ended. It stays after an update, and can be copied.
+
+**One place for all long work**
+- Everything that takes long goes through one manager. It is shown on every page, waits for its turn instead of refusing, can be stopped, and goes on after a restart where that is possible. That holds for the check of references, pictures and logos, contacts, mail, photos from the phone, books as LaTeX, rebuilt pages, quick tasks, the backup and what the program does by itself.
+- Leave the page and come back: a rebuild or a quick task is found again where it stands.
+- Pages are read by a helper beside the program. When a page breaks it, that page is left out and you are told; the library goes on. The memory is free again afterwards.
+
+**Rebuilding a page**
+- A photo is made even before it is read: turned upright, levelled when it leans, laid flat when the paper is bent, and freed of shadow and of the grain of a photo taken in the dark. Arabic pages were turned upside down by the old check when they had a shadow; that was the cause of most empty Arabic results.
+- Dark pages with light letters are written again in dark letters on white. Photographs on them keep their light.
+- A signature on a black and white scan stays a signature.
+- **The verdict comes from a trial**: some lines are read at once, and what counts is whether they could be read. Small but clear print is no longer refused.
+
+**Small repairs**
+- Word files of the strict kind and any JSON file can be converted.
+- Files of Apple Pages, Numbers and Keynote are no longer taken apart like an archive. The print inside is read when there is one; else you are told how to save them.
+- Two parts of the program that write the same file at the same moment do not tear it.
+
+## 2.25.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.25.0-parts1.zip`. Your order books are put in order again once, which takes about a minute.
+
+**Business, made anew**
+- **Addresses are understood.** Governorate and town are read out of whatever was typed, in Arabic, French or with digits for letters. An address with no place in it stays without one, and nothing is guessed.
+- **One card for one client.** The phone number decides. Two cards with the same name in the same place are shown to you side by side, and you say whether it is one person.
+- **Products** that were written in several ways are one product, and products of one name with many numbers or colours are one family.
+- **Overview** says in sentences what the orders show: what comes back and what that costs, who comes again and how soon, which places are strong for their size, which products are ordered together. Each sentence opens the orders or clients behind it.
+- **Places.** A map of the governorates by orders, money, clients in 1000 people or returns, and the towns of each.
+- **Clients** can be chosen by governorate, town and kind, sorted by any column, and sent out as an Excel file. A card shows who is connected by the same address or the same profile.
+- **To check** collects what only you can know: orders that were sent and never got a result, doubles, addresses without a town, and wrong numbers.
+
+**Work that takes long**
+- **At work now**, at the bottom of the page, shows everything that runs, with **Stop**.
+- A check of references says when it was done before, and asks whether you want it again. It can be stopped, and goes on from there.
+- An update does not collide with running work. You choose to wait, or to update now. The check of references, downloads, the backup and the order books then go on by themselves.
+- The program ends at once when it is told to. Before, it waited for every question that was still open, so an update seemed to do nothing.
+
+**Translating**
+- **Translate** stands beside **Convert** on the page of every document.
+- A model made only for translating can be fetched, 1.1 GB. It works on your computer, and Warqa's mind stays free for the rest.
+- **Test how well it translates** compares twelve sentences in six directions with a translation by a person, and gives a number for your computer.
+
+**Rebuilding a page**
+- Forms and tables: the lines are found under signatures and stamps, made straight, and drawn as a real table. Printed words become letters, and what a pen or a stamp has left stays as it was.
+- Every photo is looked at first: it suits well, it will partly work, or it is not worth the time, and why. **Which pictures suit best?** says it in short.
+- A rebuilt page goes on: **Make a Word file**, or a quick task, without saving it first.
+
+## 2.24.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.24.0-parts1.zip`.
+
+**A PDF as a Word file that looks like the original**
+- **Quick tasks**, **Convert**, **Word** now has two ways: **Looks like the original** and **Clean text**. The first is chosen for you.
+- Every page keeps its size, margins, fonts, sizes, colours, bold, underlining and links. Lines that belong together are one paragraph, and Word breaks them where the page broke them.
+- Tables are real tables, with their borders, colours, joined cells and row heights. Two columns, a letterhead with a logo in the middle, lists, program code and first letters as tall as two lines keep their place.
+- Logos, stamps, signatures, charts and diagrams stay where they were. What stands on every page goes into the header or footer of the file, and its page number counts by itself.
+- Formulas with fractions, roots, limits, arrows or large brackets become real equations of Word when the eyes for pictures read them without a doubt. The others stay small pictures that look the same.
+- Notes, stamps and filled-in forms that lie above the page are taken along.
+- A photographed page is rebuilt when the eyes for pictures are there. One that cannot be rebuilt stands in the file as a photo, and it is said so.
+- At the end, every word of the PDF is counted against the finished file.
+- A PDF that is translated goes the same way, so its look stays too.
+
+**Forms that propose what is known**
+- **Correct this person** and **Add a person** propose posts, services, institutes, addresses and numbers from your people while you type, those of the same institute first. An institute that stands in the e-mail address comes first.
+- The short name of an institute, however it is written, and its full name become one, and a post gets the spelling that the others have. A person or a number that is here already is said before you write it twice.
+- A new order in **Business** proposes products and couriers, and works out the price.
+
+**Business**
+- The page finds folders with order files near your library, so you need not look for them. The window for choosing a folder opens there, and in front.
+- You can move the folder of your shop into your library folder. It is found there again, and its files stay off the shelves and out of the search.
+
+## 2.23.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.23.0-parts1.zip`.
+
+**Business: a place for a shop**
+- **Business** in the menu or in Explore. Say where your order books are: Excel files, CSV files, and delivery receipts in PDF, also in the folders inside. They are only read, never changed. The columns are known by their heads in English, French or Arabic.
+- The same order in two files is counted once, and the file that knows more is right. A receipt is joined to its order.
+- **Clients.** A client is known by the phone number. A new number or a new address with the same name moves the card along, and the one before stays under **Earlier** with its days. When a name comes back with another number in another place, the card asks whether it is the same person.
+- **Orders.** Search, filter by state and day, change the state, write a new order. Type the phone number first: a known client fills in the name and address, and you see how many of their orders came back. The list goes out as an Excel file.
+- **Products** with the last price, how many were sold and how many came back, and a picture when a file is called like the product. **Numbers**: what was delivered month by month, what came back, where the orders go, what sells most.
+- A file that you save in Excel is read again when you open the page.
+- It stays apart from everything else: not in the search, not in People, not seen by Warqa's mind or any service. It goes into your backup only when you tick it.
+
+**The backup**
+- Every form has **Cancel**, and a backup that is running has **Stop**.
+- When another account is signed in, or the folder was moved or deleted, Papershelf notices that its backup is not there. It sends nothing, tells you, and waits: sign in again with the account from before, or press **Make a whole new backup here**. A new account always gets the whole library.
+- **Use another place instead** keeps the old place until the new one is complete. The same account with another drive letter is found by itself. A folder that stays away for days is told to you, and too little room is said before the start.
+- The page says what happens in each case, under **If you change the account or the disk**.
+
+**Warqa**
+- Her voice is prepared first, and the notice appears together with it.
+- When she speaks by herself she begins softly with your name and grows to her volume, which you set in her settings.
+- A notice keeps its names and titles as they are. What she says aloud is one short sentence in one language.
+- She no longer speaks while you write.
+- “24/7” in an advert is no longer the 24th of July.
+
+**What a file is**
+- CVs, letters, and reports or theses are sorts of their own. A CV is no longer called a mail, and the report on a thesis is no longer a health record. A homework or a test that says so at its top is known as one, and a word cut out of a drawing is a figure, not a logo. What was read already is sorted again, and no picture is read twice.
+
+## 2.22.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.22.0-parts1.zip`.
+
+**Any file, also one that nobody foresaw**
+- Every picture and every short paper is read in the same way, whatever it is. First what is sure: numbers to call, addresses, days, amounts, hours and every “label: value”. Then the name that stands largest and to whom the number belongs. Only then what sort of thing it is.
+- It knows contacts, shops, adverts, posts, mails, bills, tickets, certificates, notices, health records, timetables, menus, recipes, forms, invitations, products with a price, exercises and signs. When it is not sure it says so: **I do not know what this is**. Name it once, in your own words, and those that look like it get the same name.
+- A picture from a phone is called by what it says instead of “WhatsApp Image”. A file that you named keeps its name. All its words are in the search.
+- A shop, a contact or a poster with a number goes into **People** or **Places and posts**. The address book of a phone (.vcf) is read too.
+- 14.02.2026 is a day and no number to call, and a number inside Arabic text is read in its right order.
+- Three odd pictures that stopped the reading no longer do.
+
+**A document in another language, with the same look**
+- **Quick tasks** has **Translate**: English, French, Arabic, Spanish, German, Italian. In a Word file, slides, a workbook, a web page or a text only the words change; styles, pictures, tables, headers and programs stay. Arabic turns the page to the right.
+- **Convert** can change the language on the way. A PDF or a photo is rebuilt as Word, so its look is close, not equal.
+- Warqa's mind translates. Every line is checked: what came back empty, and where a number differs.
+
+**Relations**
+- A long card no longer covers the choice above it or the box below it.
+- What you point at stays in the box below. Press a person or a box, and it is held, whole, with buttons to go on. A press no longer jumps away.
+- “Put somebody in the middle” is now **Show the links of**, with a sentence that says how to read the page.
+
+**LinkedIn**
+- A small **in** stands before everybody who is connected with you, or asked to be, in People, in Places and posts, in Relations and on their card. **LinkedIn connections** lists them all, also those who are not in your people.
+
+**Backups outlive updates**
+- A backup of an earlier version is brought back by every later one, and from now on each version is tested with a real old one. A backup of a later version asks for the update first, instead of being read half.
+
+## 2.21.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.21.0-parts1.zip`.
+
+**The whole library in a second place**
+- **Safety and updates** has a backup of everything Papershelf knows, in the folder of Google Drive, OneDrive or Dropbox, on a USB disk, or in two places at once. It is locked with your password.
+- Only what is new is sent. The first backup is large, the next ones are small, and each one alone brings everything back.
+- **Bring a library back** puts it on a new computer as a whole: people, mails, dates, notes and texts, and your own files too when you chose so.
+- It makes itself every 1, 2, 3 or 7 days while Papershelf is open.
+
+**Smoother**
+- The page of people was made again every twenty seconds because the list of logos was written again without a reason. Both are gone, and making the page takes a small part of the time it took.
+- Reading pictures in the background leaves half of the computer to you.
+
+**Logos from new documents**
+- A small picture that a PDF puts on a cover or a letterhead is taken as a logo, whole, also when no word in it can be read. Until now a long document such as a thesis lost most of them. Portraits and figures stay out.
+- The name is read in Latin and Arabic letters. A short name such as ISMBR finds its logo through what a text says it stands for.
+
+**People outside of institutes**
+- Bills, quotes, leases, prescriptions and cards of shops are read: the shop is a place, and the client, the owner, the tenant or the hairdresser is a person with their own number.
+- Ask “Who is my hairdresser?” or “the number of the plumber”.
+
+## 2.20.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.1-parts1.zip`.
+
+**Pictures from a phone**
+- A screenshot of a post in which somebody says “my promotion to Full Professor” changes their grade in People. The grade before it moves to **Before**, the house stays, and a name that the screen cut off is completed from the people you know. A post about somebody else changes nothing.
+- A thesis cover that was photographed gives its author, its supervisor and its jury, with their grades, like a cover in a PDF. The picture is called like the thesis.
+- Only pictures are read again after this update, not the whole library.
+
+## 2.20.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.20.0-parts1.zip`.
+
+**Nobody disappears during an update**
+- When a new version reads all files and mails again, People keeps showing what was known until each file had its turn. In 2.19 the list was almost empty for some minutes.
+- After an update, a page that was still open loads itself again, so that no old page works with a new program.
+
+**Students and classes**
+- A list of a class, with its group, names and marks, fills **Places and posts** under Studies, class by class. Students who sent their exam by mail join it, also when they write their name another way.
+- **Mail, Handed in** shows each class: how many sent it, who sent it and has no mark, who has a mark but no mail, and who has neither.
+- A table or a picture of the teaching load says who teaches what in that semester.
+
+**Days that stand in a mail**
+- A mail with dates, a place and hours goes to the calendar. When a newer mail changes the hours or the room of days that are already there, they change too: Warqa says so, the date shows what stood there before, and **Take the change back** undoes it.
+- An invitation whose days are in the calendar already is not asked about again when it comes in a second file.
+
+**Relations that fit the window**
+- The map is as high as the window. Several reasons of one kind are one box, for example “Theses and reports 2”. People come in groups with **Before** and **Next**, the closest first.
+- Point at a person or a box: under the map stands why they are linked.
+
+**Warqa**
+- Ask what stands in your mails: “What does the last mail of … say about the hours?”, “What did … write about the budget?” She answers from the mail and shows it. Without a mind she shows the lines that answer.
+- What she told you in a small window stays with her. Press her, and the last notice stands there, with those before it. A small light on her says that you have not looked yet.
+- “Who is the director of …?” names the director of the house, not the one of a department.
+
+## 2.19.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.19.0-parts1.zip`.
+
+**Every page comes back as you left it**
+- The order of the documents and of a folder is a habit now: it stays until you change it.
+- A search, the filters, the folder and the place on the page are still there when you come back from another page, also from the 3D shelves. Press the name of the page once more to begin again, or **Show everything**.
+
+**Proposals while you type**
+- In the big search field and in the mail: people, places, documents, subjects and senders that begin like what you write, before the word is finished. A name is found in both scripts, and with one wrong letter.
+- An empty field shows your last searches. What you choose often comes first. Everything stays on this computer, and **Forget these searches** empties the list.
+- The page of results shows the person or the institute you mean, above the documents.
+
+**Who signed a letter**
+- The name and the post under a signature or in a stamp are read, also when ink runs over them: the page is taken apart into its print and its ink. “المدير، الأستاذ …” on a scanned letter makes that person the director in People, beside their other posts.
+- The Arabic name of a letter and the Latin name of the mails become one person more often. “For the president, the secretary general” names the secretary general, not the president.
+
+**Work that students hand in by mail**
+- **Mail**, then **Handed in**: many mails with a file within an hour are one exam. A table says who sent what and when, who sent twice, whose answer stands in the mail itself, and whose mark was not found on your shelves.
+- **Put them in folders** makes a folder for each student and an Excel list. These files stay off the shelves.
+
+**Warqa's notices**
+- They close by themselves after 15 to 20 seconds; under the mouse they wait. The same thing is not said twice, whichever window is open. The page Today still has all of them.
+
+**Repaired**
+- A picture from a mail whose name has the wrong ending (a PNG called blob.jpg) was refused. It comes with the right ending now, and its name says what the mail was about. Those that were refused can be taken again.
+- On Windows, a rebuilt page whose title has a colon was saved as an empty file.
+- The first steps could open again by themselves after a page was left while it was still loading.
+- The order of a folder was forgotten when a folder inside it was opened.
+
+## 2.18.1
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.1-parts1.zip`. It holds everything of 2.18.0 too.
+
+**What somebody teaches belongs to a semester**
+- A plan of exams of the first semester says nothing about the second one, and nothing about next year. Every subject keeps the academic year and the semester in which it was read: “In 2026/27, semester 1 (now), in charge of: …”.
+- **A few semesters** are listed one by one. **Many years** are said in short: what comes back every year, what is new, what is not taught any more. **See it term by term** opens a table, and each cell opens its file.
+- A semester that was not read yet is named as such, and never filled with that of last year.
+- For your own next semester I show the mail that may hold it, such as “Charge S2” with a picture.
+- The head of an exam (Matière, Niveau, Enseignant) counts, too. One subject in two languages is one subject.
+- **The class of a student** ends in the summer, and **the chair of a conference** at the end of its year. Then they are shown as earlier.
+- **Ask Warqa:** “Who teaches … this year?”, “What did … teach in 2025/26?”, “What does … teach in semester 2?”, “What do I teach?”
+
+## 2.18.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.18.0-parts1.zip`.
+
+**Everything about people in one place**
+- **Covers, papers and CVs now fill People, too.** The author, the supervisors and the jury of a thesis, the authors of a paper and the person of a CV stand beside those from your mails, with their post and institute. Before, the names of a cover waited on a list of their own.
+- **Theses, papers and files** on the page of a person: what they wrote, supervised, reviewed or examined and with whom, where they are cited, whom they cite among people you know, and the files that came with their mails.
+- **People in this document** on the page of every document, with the logos of their institutes.
+
+**Posts in families**
+- Direction and administration, teaching and research, studies, technical posts, journals and conferences; and inside them professors, senior lecturers, assistant professors, contract teachers, doctoral students, heads of services …
+- “Professor, Director, Coordinator of the master” are three posts, and that person stands in each of them.
+
+**Institutes and companies**
+- The logo from your files stands beside its institute. **Give it a logo** or **Another logo** when it is missing or wrong.
+- Each institute says with which others it shares theses and papers.
+
+**The map of relations** has new reasons: wrote together, this work cites them, cited in this work, in one list of publications. The strongest reasons are drawn first.
+
+**Ask Warqa:** “Who cites …?”, “Whom do I cite?”, “Which papers cite IEMOCAP?”, “Who wrote with …?”, “Who works on …?”, “Professors at …”, “Who was in the jury of …?”
+
+**Repaired**
+- Better titles came only when a new file arrived. They come at the first start now.
+- Cities, streets and “Senior Member” are no longer authors of a paper. A paper with a sheet of its publisher in front has its own title, not that of the journal.
+
+## 2.17.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.17.0-parts1.zip`.
+
+This version was tested on a real shelf and a real mailbox, page by page. What went wrong there is repaired. Your mails and files are read once more in the background; nothing that you corrected is lost.
+
+**People**
+- **Networks stay out.** People who invite you through LinkedIn and other networks have a corner of their own, and do not fill your book. Newsletters teach a company, never a person.
+- **One address, one person,** however many ways the name is spelled in it. The best spelling is shown.
+- **An office is a place.** “Finance”, “Quality office” or a doctoral school that writes from its own address stands under Places, not among people.
+- **One institute, one line,** in English, French and Arabic. A plan of exams that names only the university goes to the institute of its teachers.
+- **Students have a group,** with their class. Codes of forms, half sentences, signs and long questions are no longer taken for posts, institutes or streets.
+- **Signatures that lost their line breaks** and signatures under a forwarded mail are read.
+- A plan of exams on wide pages is read like the others: who teaches what, in which class.
+- Your own card is known by your address, too.
+
+**Ask Warqa**
+- “Who am I?”, “Who are my students?”, “Who invited me on LinkedIn?”
+- The same clash is told once.
+
+**Titles**
+- A blank of a template (“Insert here the title of your paper”), a lone “Abstract”, or the title that a template left in the properties is no longer the title of a book. A thesis takes its title and its author from its cover.
+- Exams with the same heading are told apart: “Examen du premier semestre : Programmation C++ (MP1), proposition 2”.
+- A CV is filed with your papers and carries the name of its owner.
+- Books that you already have get their new title without being read again.
+- Badly read handwriting is not shown as an excerpt or a title any more.
+
+**Tools**
+- **Calendar:** the dates of your own calendar and of exam plans, with their hours, are in the file for your phone.
+- Words that two books share are written as in the books.
+- The lines of a cover are no longer listed as chapters of a thesis.
+
+## 2.16.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.16.0-parts1.zip`.
+
+**People: a book that knows the date**
+- **Nothing is for ever.** Each post, number, address and institute has the first and the last day on which it was read. When somebody signs with something new, the old value moves to “Earlier”, with its dates.
+- **Changes find you.** A new post, a new number, a new address that was announced, an address that does not work any more, somebody who left, somebody who was appointed in the place of another: all of it stands under **Worth knowing**.
+- **Is this really them?** When a name that you know writes from an address that was never seen, you are asked. Until you answer, the numbers in that mail are not mixed with theirs.
+- **Set aside.** Traps, unasked offers, journals that hunt for papers and names in unrelated pictures have a place of their own. They are in no answer and in no contact file. **Bring in** takes one of them back.
+- Several people who sign with the same single post, two things at the same time in your days, and people who wait for an answer are shown too.
+
+**Six ways to look at people**
+- **Worth knowing,** in words. **People,** as cards or as a table of contacts, in groups by place, post, last mail or letter. **Places and posts.** **Relations,** a map on which every line names its reason. **Timeline.** **Set aside.**
+- **The page of a person:** how to reach them, with web pages such as LinkedIn and ORCID, a short text, what held when, your mails month by month, and what links them to others.
+
+**Ask Warqa about people,** in English, French or Arabic, without a mind
+- “Who was the director before?”, “What was the old number of …?”, “Since when is … director?”, “What changed?”, “Who left?”
+- “Whose number is …?”, “Who is x@y?”. She says it, too, when the number comes from a trap.
+- “How do I know …?”, “What links … and …?”, “Who works at …?”, “Who else teaches …?”, “When did I last hear from …?”, “Who has no phone number?”, “Who waits for my answer?”
+
+**Read better**
+- Signatures are read by their layout and not only by known words: unusual trades, one-line signatures, tables, names from many countries, signatures in capitals or small letters.
+- The same post written in several ways stays one post.
+
+**Repaired**
+- The passcode of a Zoom or Teams meeting was taken for a secret code, and the mail was hidden.
+- A sender such as “PayPaI”, with a letter exchanged, is now seen as a trap.
+- Names with ł, ø, đ or ı were not recognised as names.
+
+## 2.15.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.15.0-parts1.zip`.
+
+**An address book that fills itself**
+- **From your mails.** The signature under a mail, a box “for information, contact”, the mails inside a forwarded mail, the address at the foot of a newsletter: name, post, service, institute, phone, fax, e-mail, address. The mails that are already on this computer are read; nothing is asked of your mailbox.
+- **From your files.** The head and the foot of a letter, who signed it, CVs, photos of a mail, letters with one page for each person, and the column “in charge” of a timetable: who teaches what.
+- **One entry for each person,** also when the name stands in Arabic in one place and in French in another. When two spellings only look alike, you are asked.
+- **Places** too: an institute with its short name, its numbers and the people who work there.
+- **Every number says where it was read,** and opens that mail or that page. What you correct or add stays, also when new mails come.
+- **When somebody changes post,** the new signature counts and the old one is shown as over.
+- **Ask Warqa:** “What is the number of …?”, “Who is the secretary general of …?”, “Who teaches …?”, “How can I reach …?”. No mind is needed.
+- **Correct this person** changes an entry, and **Take off the list** can be undone below the list.
+- **For my phone:** one file with all contacts, or with one person.
+- An open mail shows who wrote it, with post and number.
+
+**Repaired**
+- In a timetable with one class on each page, the class was missing on some pages.
+
 ## 2.14.0
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.14.0-parts1.zip`.
