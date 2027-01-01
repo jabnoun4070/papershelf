@@ -169,8 +169,12 @@ def plan() -> dict:
     """{part: {choice, level, why}}, and what follows from it."""
     n, (total, free), bat, own, quick = cores(), memory(), battery(), saved(), speed()
     out = {}
+    from . import card
+    c = card.best()
     for part in PARTS:
         level, why = _auto(part, n, total, bat, quick)
+        if part == "mind" and c and c["memory"] >= 3.8 and total >= 12 and card.use("mind") and ((card.kept().get("mind") or {}).get("card") or {}).get("writes", 0) >= 24:
+            level, why = "full", "Your graphics card is quick enough for the largest model."
         choice = own.get(part) if own.get(part) in (("wait", "go") if part == "battery" else LEVELS) else "auto"
         out[part] = {"choice": choice, "level": level if choice == "auto" else choice, "why": why if choice == "auto" else "You chose this."}
     use = {"light": 1, "balanced": max(1, n // (4 if bat["has"] else 2)), "full": n}[out["reading"]["level"]]      # cores at work

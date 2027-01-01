@@ -60,6 +60,8 @@ The sixteen pictures of the test for the eyes were drawn for Papershelf. Two are
 | [Hy-MT2-1.8B](https://huggingface.co/tencent) by Tencent, the translator, only if you choose it | Apache 2.0 |
 | [SigLIP 2](https://huggingface.co/google/siglip2-base-patch16-224) by Google, in the [ONNX form](https://huggingface.co/onnx-community/siglip2-base-patch16-224-ONNX) | Apache 2.0 |
 | [MiniCPM-V 4.6](https://huggingface.co/openbmb/MiniCPM-V-4.6-gguf) by OpenBMB, only if you choose it | Apache 2.0 |
+| [multilingual-e5-small](https://huggingface.co/intfloat/multilingual-e5-small) by Microsoft, in the small form of Xenova, for the search by meaning, only if you choose it | MIT |
+| [ONNX Runtime with DirectML](https://github.com/microsoft/onnxruntime) and DirectML by Microsoft, for reading photos on a graphics card, only if you try the card | MIT; DirectML: [its own terms](https://www.nuget.org/packages/Microsoft.AI.DirectML) |
 | [Supertonic 3](https://huggingface.co/Supertone/supertonic-3) by Supertone Inc., the natural voice, only if you choose it. Its use is limited: not for harm, and not to speak as a real person without their consent. `papershelf/voice.py` follows the order of its [package](https://pypi.org/project/supertonic/) (MIT) | [BigScience Open RAIL-M](https://huggingface.co/spaces/bigscience/license) |
 | [Pyodide](https://pyodide.org), the closed room | MPL 2.0 |
 | [Python](https://www.python.org), inside it | Python Software Foundation licence |

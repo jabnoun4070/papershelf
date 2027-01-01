@@ -95,7 +95,7 @@ async function textOf(id) {
 async function find(q) {
   if (!SAVE) { await loadText(); return search(q, ""); }
   const r = await fetch("api/search?q=" + encodeURIComponent(q)); if (!r.ok) throw r.status;
-  return (await r.json()).filter(x => byId.has(x.id) && !byId.get(x.id).edition_of).map(x => ({some: x.some, near: x.near, mean: x.mean, why: x.why, terms: x.terms, d: {kind: x.kind, p: byId.get(x.id), i: x.i, page: x.page, body: x.body}}));
+  return (await r.json()).filter(x => byId.has(x.id) && !byId.get(x.id).edition_of).map(x => ({some: x.some, near: x.near, mean: x.mean, why: x.why, sense: x.sense, terms: x.terms, d: {kind: x.kind, p: byId.get(x.id), i: x.i, page: x.page, body: x.body}}));
 }
 function makeIndex() {
   const docs = [], post = new Map();
@@ -338,21 +338,21 @@ async function searchView(o) {
   const {terms} = parse(q), n = k => all.filter(x => x.d.kind === k).length;
   const list = o.in ? all.filter(x => x.d.kind === o.in) : all;
   const holder = h("div");
-  const more = paged(list, ({d, mean, why, terms: other}) => {
+  const more = paged(list, ({d, mean, why, sense, terms: other}) => {
     const p = d.p, it = shown(d) ? p.items[d.i] : null, pas = d.kind === "text";
     const seen = mean && other?.length ? other.flatMap(words).map(stem) : terms, look = mean && other?.length ? other.join(" ") : q, href = d.kind === "paper" ? route("paper/" + p.id) : it ? item(p, it, look) : route(`read/${p.id}/${d.page}`, {m: "t" + d.i, q: look});
     return h("article", {class: "hit"}, h("a", {class: "go", href},
       h("h2", {}, marked(p.title, d.kind === "paper" ? terms : [])),
       h("p", {class: "where"}, it ? `${label(it)}, page ${it.page}` : pas ? `Page ${d.page}` : by(p)),
       h("p", {class: "quote", dir: "auto"}, snippet(body(d), seen)), it && picture(p, it)),
-      why?.length > 0 && h("p", {class: "why"}, "By meaning: ", why.map(([a, b], i) => [i ? ", " : "", h("b", {}, a), " is ", h("b", {dir: "auto"}, b)])));
+      sense && h("p", {class: "why"}, "It says something like it, with other words."), why?.length > 0 && h("p", {class: "why"}, "By meaning: ", why.map(([a, b], i) => [i ? ", " : "", h("b", {}, a), " is ", h("b", {dir: "auto"}, b)])));
   }, holder, 25);
   const names = h("div"), fits = h("div"); if (SAVE && !o.in) window.Suggest?.of(q).then(e => e && fits.isConnected && fits.prepend(e)); if (SAVE && !o.in) window.Living?.answer(q).then(e => e && fits.isConnected && fits.append(e)); if (SAVE && !o.in) window.Files?.names(q).then(r => { if (r?.rows.length && names.isConnected) names.append(h("details", {class: "sheet fnames", open: !all.length}, h("summary", {}, `${plural(r.n, "file name")} of this computer`), h("ul", {}, r.rows.map(x => h("li", {}, h("a", {href: route("files", {path: x.dir})}, x.name), h("p", {class: "note"}, x.dir)))), h("a", {href: route("files", {see: "find", q})}, "All of them"))); }); if (SAVE && !o.in && q) window.Mail?.names(q).then(r => r && names.isConnected && names.append(r), () => {});
   const few = all.length && all.every(x => x.some), near = all.some(x => x.near);
   main.replaceChildren(fits, h("div", {class: "tools"},
     select("Search in", o.in, [["", `Everything (${all.length})`], ["paper", `Titles and abstracts (${n("paper")})`], ["text", `Text (${n("text")})`], ["figure", `Figures (${n("figure")})`], ["table", `Tables (${n("table")})`]], v => location.replace(route("search", {...o, in: v}))),
     h("span", {class: "note"}, list.length ? `Found in ${plural(new Set(list.map(x => x.d.p.id)).size, "document")}` : "")), few ? h("p", {class: "note"}, "No document has all these words. These have some of them.") : near ? h("p", {class: "note"}, "No book has these exact words. These have words written almost the same.") : "", names,
-    list.length ? holder : empty(`Nothing found for “${q}”`, "Try fewer words, or remove the quotation marks. Quotation marks search for the exact phrase."), more);
+    list.length ? holder : empty(`Nothing found for “${q}”`, "Try fewer words, or remove the quotation marks. Quotation marks search for the exact phrase."), more, ...(SAVE && window.NEAR === "get" && q ? [h("p", {class: "note"}, "The library can also find what says the same with other words, or in another language. ", h("a", {href: route("ready")}, "Fetch this part"))] : []));
 }
 function bibtex(p) {
   const last = fold((p.authors[0] || "unknown").split(" ").pop()).replace(/[^a-z]/g, ""), w = words(p.title).find(x => !COMMON.has(x) && x.length > 3) || "paper";

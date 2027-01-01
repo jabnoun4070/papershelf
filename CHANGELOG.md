@@ -1,5 +1,19 @@
 # What changed
 
+## 2.28.0
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.28.0-parts1.zip`.
+
+**Search by meaning**
+- A question finds what says the same **with other words, or in another language**: “que mangent les canards” finds an English page about ducks. The words come first as before, and what was found by its meaning says so.
+- Warqa uses it for her answers too. On a library of 502 files and 24 questions, the right passage stood before her 21 times; with the words alone 12 times.
+- It is a part of its own, 135 MB, fetched when you ask: on the page of a search, or under **What is set up**. Each file is read for it once, quietly, and on this computer. Private files stay out.
+
+**The graphics card**
+- **Performance** shows the card of this computer, when it has one. **Try it** fetches two parts, 57 MB, and lets the processor and the card do the same work. Then Warqa’s thinking and the reading of photos each go to the one that is clearly quicker, and only if the card reads the same words.
+- A card that fails is left alone, and the processor goes on with the page that was open. On the battery the card rests.
+- PDFs, the search and everything else stay with the processor: a card cannot do them.
+
 ## 2.27.2
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.2-parts1.zip`. It holds everything of 2.27.0 and 2.27.1 too, which is described below.

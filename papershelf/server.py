@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, drafts, minds, net, order, pen, people, phone, post, posted, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
+from . import __version__, agenda, aide, apart, backup, bundles, business, calm, card, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, nearby, drafts, minds, net, order, pen, people, phone, post, posted, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, origin, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -249,7 +249,14 @@ class Handler(SimpleHTTPRequestHandler):
                 rows = ix.find(q)
                 exact = [r for r in rows if not r.get("some")]
                 more = ix.meaning(q, {r["id"] for r in exact}, self.out)
-                return self._json(exact + more if more or exact else rows)
+            far = []
+            if '"' not in q:                    # what is written between quotation marks is meant word for word
+                try:
+                    far = nearby.rows(self.out, q, {r["id"] for r in exact}, 12)
+                except Exception:               # the words are enough
+                    faults.caught("nearby")
+            have = {r["id"] for r in far}
+            return self._json(exact + far + [r for r in more if r["id"] not in have] if more or exact or far else rows)
         if path == "/api/shelves":
             return self._json(self.server.living.look(ask["say"][:200]) if ask.get("say") else {"shelves": self.server.living.all()})
         if path == "/api/work":                 # with the number of one task: how that one is, or how it ended
@@ -316,7 +323,7 @@ class Handler(SimpleHTTPRequestHandler):
             f = logos.small(self.out, m[1]) if "small" in ask else logos.file(self.out, m[1], "found" in ask)
             return self._send(200, f.read_bytes(), "image/webp" if f.suffix == ".webp" else "image/png", {"Cache-Control": "private, max-age=86400"} if "small" in ask else None) if f else self._send(404, b"")
         if path == "/api/power":
-            return self._json(power.about())
+            return self._json(self._power_state())
         if path == "/api/care":
             return self._json(self._care_state())
         if path == "/api/quick":
@@ -401,7 +408,7 @@ class Handler(SimpleHTTPRequestHandler):
             own = _languages(self.out)
             langs = f"window.OWNLANGS={json.dumps(own, ensure_ascii=False)};".replace("<", "\\u003c") if own else ""
             r = ready.state(self.out)
-            start = f"window.LESS={json.dumps(r['less'])};window.SHOP={json.dumps(business.state(self.out)['on'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
+            start = f"window.LESS={json.dumps(r['less'])};window.NEAR={json.dumps("ok" if nearby.ready() else "get" if eyes.state()["can"] else "")};window.SHOP={json.dumps(business.state(self.out)['on'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
             return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}{start}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
         m = PAGE.match(path)
         if m:
@@ -1782,11 +1789,19 @@ class Handler(SimpleHTTPRequestHandler):
                     self.watcher.wake.set()
             elif d.get("do") == "measure":
                 power.measure()
+            elif d.get("do") == "card":
+                self.server.study.start(card.try_out, self.server.spirit)
+            elif d.get("part") == "card":
+                card.choose(d.get("level"))
+                eyes.forget()
             else:
                 power.choose(d.get("part"), d.get("level"))
         except ValueError as e:
             return self._json({"error": str(e)}, 400)
-        return self._json(power.about())
+        return self._json(self._power_state())
+
+    def _power_state(self):
+        return {**power.about(), "card": card.about(), "work": self.server.study.state if self.server.study.name == "try_out" else None}
 
     def _people(self, d: dict):
         """The names on covers: read, confirmed, joined, forgotten."""

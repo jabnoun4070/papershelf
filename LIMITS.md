@@ -1,6 +1,6 @@
 # What each tool can and cannot do
 
-Measured on 31 December 2026; the rows about photos, large libraries, the cloud and missing files with version 2.27.0, the speed of the pages with 2.27.1, those about rebuilding, conversions and memory with 2.26.0, the others with 2.25.0, on papers that nobody had in mind when the rules were written: 421 files from public test collections, 20 short texts, one page made worse step by step in English and Arabic, and 100 sentences for Warqa. Two processor cores. How: `tools/exam`.
+Measured on 31 December 2026; the rows about photos, large libraries, the cloud and missing files with version 2.27.0, the speed of the pages with 2.27.1, the search with 2.28.0, those about rebuilding, conversions and memory with 2.26.0, the others with 2.25.0, on papers that nobody had in mind when the rules were written: 421 files from public test collections, 20 short texts, one page made worse step by step in English and Arabic, and 100 sentences for Warqa. Two processor cores. How: `tools/exam`.
 
 | Tool | Good | Partly | Not |
 |---|---|---|---|
@@ -12,7 +12,9 @@ Measured on 31 December 2026; the rows about photos, large libraries, the cloud 
 | **Books whose file is gone** | documents, tables, pictures, mail: words, notes, cover | the pages of a PDF cannot be shown any more, only its words | code, data and archives |
 | **A letter for each person in one file** | its table of days, and yours by your name in both scripts | only a first name: when one person has it | a letter that begins without a name |
 | **Search, same words** | Word 14 of 16, PDF 13 of 14, slides and Excel all, notes and subtitles all | web pages 6 of 8 | calendars 1 of 4, XML 0 of 7, tick boxes in Word, filled PDF forms, pages after the first of a TIFF |
-| **Search, other words** | | 4 of 12 | another language 1 of 4 |
+| **Search, other words** | 10 of 12 questions, with the part for search by meaning | without it 4 of 12 | a question about something the library has not can still bring something near |
+| **Search, another language** | 3 of 4, with the same part | | without it 1 of 4 |
+| **Graphics card** | NVIDIA, AMD and Intel Arc on Windows, for Warqa’s mind and for photos, after a try-out on that computer | the speed was not measured here, each computer measures its own | Linux and Mac; PDFs and the search |
 | **Subject of a file** | law and administration | | 16 of 20 texts stay "Unsorted", also physics, mathematics and networks; in a mixed library most become "Computing" |
 | **PDF to Word** | 131 of 136 files; papers, letters, brochures, Arabic, two columns | newspapers and some papers: lines laid over each other in places | more than about 100 pages (over 4 minutes); scans with a hidden text layer become a double text |
 | **Other conversions** | 222 of 236 files | | 14 files of Apple's programs without a print inside: refused, with what to do |

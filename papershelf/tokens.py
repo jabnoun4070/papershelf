@@ -1,6 +1,7 @@
 """Words cut into the pieces that a language model knows, read from its SentencePiece file (.model) in plain Python: nothing has to be installed.
 Both ways of cutting are here: joining the best pair again and again (BPE), and the most likely path (unigram)."""
 import heapq
+import json
 import struct
 import unicodedata
 from pathlib import Path
@@ -81,6 +82,16 @@ class Pieces:
         self.long = max(map(len, self.ids))
         self.ownlong = max(map(len, self.own), default=0)
 
+    @classmethod
+    def of_json(cls, file: Path):
+        """The same from a tokenizer.json with the most likely path, as XLM-R and its children have it."""
+        d = json.loads(Path(file).read_text(encoding="utf-8"))["model"]
+        p = cls.__new__(cls)
+        p.ids, p.score = {w: k for k, (w, _) in enumerate(d["vocab"]) if not (w.startswith("<") and w.endswith(">"))}, [s for _, s in d["vocab"]]
+        p.own, p.bytes, p.unk, p.bpe, p.first, p.trim, p.mend, p.ownlong = set(), {}, d["unk_id"], False, True, True, True, 0
+        p.long = min(20, max(map(len, p.ids)))
+        return p
+
     def encode(self, text: str) -> list[int]:
         if self.mend:
             text = unicodedata.normalize("NFKC", text)
@@ -128,7 +139,9 @@ class Pieces:
         return [p for p, _ in s if p]
 
     def _likely(self, t: str) -> list[str]:
-        low = min(self.score) - 10              # a letter that no piece holds
+        if not hasattr(self, "low"):
+            self.low, self.top = min(self.score) - 10, max(self.score)      # low: a letter that no piece holds
+        low = self.low
         best = [(0.0, 0)] + [(-1e18, 0)] * len(t)
         for i in range(len(t)):
             here, one = best[i][0], False
@@ -137,7 +150,7 @@ class Pieces:
                 if k is None:
                     continue
                 one = one or n == 1
-                v = here + (n * max(self.score) - .1 if t[i:i + n] in self.own else self.score[k])
+                v = here + (n * self.top - .1 if t[i:i + n] in self.own else self.score[k])
                 if v > best[i + n][0]:
                     best[i + n] = (v, i)
             if not one and here + low > best[i + 1][0]:

@@ -58,7 +58,7 @@ def _many(srv, work, watcher) -> dict:
     return {"lib": work, "study": srv.study, "till": srv.till, "saver": srv.saver.work}
 
 
-LOOKS = {"sort": "Looking at the pictures", "logos": "Looking for logos", "gist": "Reading what each paper is about", "contacts": "Looking for contacts in the papers", "tell": "Describing a picture"}
+LOOKS = {"sort": "Looking at the pictures", "logos": "Looking for logos", "gist": "Reading what each paper is about", "contacts": "Looking for contacts in the papers", "near": "Learning what each file means", "tell": "Describing a picture"}
 
 
 def running(srv, work, watcher) -> list[dict]:

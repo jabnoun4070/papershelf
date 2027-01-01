@@ -23,9 +23,10 @@ import time
 import urllib.error
 import urllib.request
 import zipfile
+from itertools import zip_longest
 from pathlib import Path
 
-from . import eyes, minds, power, talk
+from . import card, eyes, minds, power, talk
 from .library import original, read_json, write_json
 from .metadata import fold
 from .search import Index, words
@@ -74,6 +75,7 @@ class Spirit:
     def __init__(self, out: Path):
         self.out, self.lock, self.talk = Path(out), threading.RLock(), threading.Lock()
         self.proc, self.port, self.key, self.used, self.state = None, 0, "", 0.0, "asleep"
+        self.card = ""                          # what the engine calls the graphics card, while it is used
         self.eye, self.looking = "", False      # her eyes are open only while she looks at a picture
         self.file, self.by = home() / "spirit.json", None       # by: who answered last
         atexit.register(self.sleep)
@@ -180,7 +182,7 @@ class Spirit:
             if c["how"] in ("ollama", "key"):
                 self.state = "awake"
                 return c
-            if self.proc and self.proc.poll() is None and self.file_now == c["file"] and (not eye or self.eye == eye):
+            if self.proc and self.proc.poll() is None and self.file_now == c["file"] and (not eye or self.eye == eye) and bool(self.card) == bool(card.use("mind") and card.engine() and card.kept().get("device")):
                 return c
             self.sleep()
             self.state = "waking"
@@ -189,8 +191,11 @@ class Spirit:
                 self.port = s.getsockname()[1]
             self.key, self.file_now, self.eye = secrets.token_hex(16), c["file"], eye
             threads = power.plan()["mind"]["threads"]       # the rest of the computer stays quick
-            exe = self.server()
-            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(threads), "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}', *(["--mmproj", eye, "--image-max-tokens", "640"] if eye else [])]
+            fast = card.kept().get("device") if card.use("mind") and card.engine() else ""
+            self.card = fast or ""
+            exe = card.engine() if fast else self.server()
+            on = ["--device", fast, "--fit-target", "256"] if fast else []      # as many parts of the mind as its memory holds, with a little left for the screen
+            ask = [str(exe), "-m", c["file"], "--host", "127.0.0.1", "--port", str(self.port), "-c", "6144", "-np", "1", "-t", str(min(threads, 4) if fast else threads), *on, "--jinja", "--no-webui", "--chat-template-kwargs", '{"enable_thinking":false}', *(["--mmproj", eye, "--image-max-tokens", "640"] if eye else [])]
             more = {"creationflags": 0x08000000 | 0x00004000} if sys.platform == "win32" else {}
             log = open(home() / "engine.log", "wb")
             try:
@@ -204,6 +209,9 @@ class Spirit:
             while time.monotonic() < end:
                 if self.proc.poll() is not None:
                     self.proc, self.state = None, "asleep"
+                    if fast and "mind" not in card.FORCE:       # the processor can do it too
+                        card.fault("mind", f"the engine ended with {self.file_now}")
+                        return self.wake(near, seer)
                     raise ValueError("She could not wake up. The computer may have too little free memory: close some programs, or choose a lighter mind.")
                 try:
                     with LOCAL.open(f"http://127.0.0.1:{self.port}/health", timeout=2) as r:
@@ -217,6 +225,13 @@ class Spirit:
             self.state = "awake"
             threading.Thread(target=self._watch, args=(self.proc,), daemon=True).start()
             return c
+
+    def raw(self, path: str, ask: dict) -> dict:
+        """One question to the engine that is awake, as it understands it."""
+        q = urllib.request.Request(f"http://127.0.0.1:{self.port}{path}", json.dumps(ask).encode(), {"Content-Type": "application/json", "Authorization": f"Bearer {self.key}"})
+        with LOCAL.open(q, timeout=600) as r:
+            self.used = time.monotonic()
+            return json.load(r)
 
     def _watch(self, proc):
         while proc.poll() is None:
@@ -502,15 +517,16 @@ def keys(q: str) -> str:
 
 
 def books(out, room, query, most=6, speak="") -> list[dict]:
-    """Books that fit some words, the best first."""
-    query = keys(query)
+    """Books that fit some words, or say the same with others, the best first."""
+    asked, query = query, keys(query)
     with Index(out) as ix:
         rows = ix.find(query)
         sure = [r for r in rows if not r.get("some")]
         more = ix.meaning(query, {r["id"] for r in sure}, out)
+    far = _sense(out, asked, 8)
     best: dict = {}
     want = set(words(query))
-    for r in [*sure, *more] or rows:
+    for r in [*sure, *more] or ([] if far else rows):
         m = room.of.get(r["id"])
         if not m or m.get("private"):
             continue
@@ -521,10 +537,30 @@ def books(out, room, query, most=6, speak="") -> list[dict]:
         if r["id"] not in best or s > best[r["id"]]["score"]:
             best[r["id"]] = {"id": r["id"], "title": m["title"], "file": m["file"], "kind": m["kind"], "page": r["page"], "score": s, "body": r["body"]}
     got = sorted(best.values(), key=lambda b: -b["score"])
+    if far:                                     # both lists count alike: a book that stands high in one of them comes high, one that stands in both comes first
+        place: dict = {}
+        for l in (got, far):
+            for n, i in enumerate(dict.fromkeys(r["id"] for r in l)):
+                place[i] = place.get(i, 0) + 1 / (8 + n)
+        for r in far:
+            m = room.of.get(r["id"])
+            if m and not m.get("private") and r["id"] not in best:
+                best[r["id"]] = {"id": r["id"], "title": m["title"], "file": m["file"], "kind": m["kind"], "page": r["page"], "score": r["score"], "body": r["body"]}
+        got = sorted(best.values(), key=lambda b: -place.get(b["id"], 0))
     return got[:most]
 
 
-def passages(out, room, query, only="", most=4) -> list[dict]:
+def _sense(out, q: str, most: int, only="") -> list[dict]:
+    """What says the same with other words. The search goes on without it when it is not here, or fails."""
+    try:
+        from . import nearby
+        return nearby.rows(out, q, (), most, only, 3.2)      # she reads them before she answers, so she may see what is less sure
+    except Exception as e:
+        print(f"The search by meaning failed: {type(e).__name__}: {e}", flush=True)
+        return []
+
+
+def passages(out, room, query, only="", most=5) -> list[dict]:
     """The parts of the books that may hold an answer."""
     asked, query = query, keys(query)
     with Index(out) as ix:
@@ -539,15 +575,22 @@ def passages(out, room, query, only="", most=4) -> list[dict]:
         return -(3 if not r.get("some") and not r.get("mean") else 2 if r.get("mean") else 0) - 4 * len(want_ & t) / max(1, len(want_))
     want = [w[:6] for w in words(query) if len(w) > 2]
     seen, got = {}, []
-    for r in sorted(rows, key=worth):
+    far, rows = _sense(out, asked, 8, only), sorted(rows, key=worth)
+    if far:                                     # one from each list in turn: first what the words found, when they all stand there, else what has the meaning
+        sure_, rest = [r for r in rows if not r.get("some") and not r.get("mean")], [r for r in rows if r.get("some") or r.get("mean")]
+        a, b = (sure_, far) if sure_ and far[0]["sure"] < 5 else (far, sure_ or rest)
+        rows = [r for p in zip_longest(a, b) for r in p if r] + (rest if sure_ else [])
+    for r in rows:
         m = room.of.get(r["id"])
-        if not m or m.get("private") or only and r["id"] != only or seen.get(r["id"], 0) > 1:
+        if not m or m.get("private") or only and r["id"] != only or seen.get(r["id"], 0) > (2 if far else 1):
             continue
         body = re.sub(r"\s+", " ", room.text(r["id"])[:6000] if r.get("kind") == "paper" else r["body"]).strip()      # the card of a book is not its text
         low = fold(body)
+        if r.get("sense"):                      # the whole part has the meaning, and not the place of a word in it
+            low, body = "", body[:900]
         spots = [i for w in want + [t[:6] for t in r.get("terms", [])] for i in [low.find(w)] if i >= 0]
         at = max(0, sorted(spots)[len(spots) // 2] - 200) if spots and len(body) > 520 else 0
-        piece = body[at:at + 520]
+        piece = body[at:at + (900 if r.get("sense") else 520)]
         if len(piece) < 25 or any(piece[:80] == g["text"][:80] for g in got):
             continue
         dates = room.facts(r["id"]).get("dates", [])[:4] if r["id"] not in seen and re.search(r"when|date|end|expire|until|quand|fin|jusqu|terme|متى|موعد|تاريخ", _flat(asked)) else []

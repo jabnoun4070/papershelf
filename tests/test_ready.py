@@ -67,7 +67,7 @@ def test_a_new_library_is_known_as_new(srv):
     ready.do(srv, srv.out, {"do": "uses", "uses": ["research", "mail", "nonsense"]})
     a = ready.about(srv, srv.out)
     assert a["uses"] == ["research", "mail"] and a["less"] == ["code"]
-    assert [r["id"] for r in a["rows"] if r.get("part") and r["wanted"]] == ["mind", "pen"]
+    assert [r["id"] for r in a["rows"] if r.get("part") and r["wanted"]] == ["mind", "near", "pen"]
     ready.do(srv, srv.out, {"do": "done"})
     a = ready.about(srv, srv.out)
     assert not a["first"] and not a["new"] and a["set"]

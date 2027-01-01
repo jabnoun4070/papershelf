@@ -10,6 +10,8 @@ let S = null; const load = async () => S = await ask();
 
 /* ---------- what each version brought: [version, icon, what, why, where] ---------- */
 const NEWS = [
+  [2.28, "search", "Found by what it means", "Ask with your own words, in English, French or Arabic: I also find what says the same with other words, or in another language. It needs one part, fetched once.", "ready"],
+  [2.28, "lamp", "Your graphics card can help", "I let your card and your processor do the same work, and each part goes to the quicker one. Press “Try it” once, under Performance.", "power"],
   [2.27, "eye", "Photos are really read", "A diploma lying on its side, a contract in Arabic, a timetable: I read them with my better eyes, upright and in both scripts, and call them by what they are.", "?kind=Administrative"],
   [2.27, "calendar", "Your page among a hundred letters", "When a file holds one letter for each person, I look for your name and offer only your days for the calendar.", "calendar"],
   [2.27, "folder", "What the library reads", "A new folder brings documents and pictures only, unless you say otherwise. What lies in OneDrive is known by name. When a file is gone, what I read from it stays.", "files?see=setup"],

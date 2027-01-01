@@ -670,9 +670,9 @@ class Looker:
 
     def _news(self) -> tuple:
         """What the quiet work depends on. While it stays the same there is nothing to look for."""
-        from . import logos
+        from . import logos, nearby
         s = settings(self.out)
-        return (self.out / "data" / "library.js").stat().st_mtime_ns, logos.wanted(self.out), s["sort"], glance_ready(), "glance" in s["test"]
+        return (self.out / "data" / "library.js").stat().st_mtime_ns, logos.wanted(self.out), s["sort"], glance_ready(), "glance" in s["test"], nearby.there()
 
     def turn(self, woke=True) -> None:
         P = self.papers()
@@ -736,6 +736,11 @@ class Looker:
             def read(n, whole, _=""):
                 self.now, self.at = "contacts", [n, whole]
             with apart.Helper() as H:
+                from . import nearby
+                if nearby.ready() and nearby.waiting(self.out, P):
+                    def near(n, whole):
+                        self.now, self.at = "near", [n, whole]
+                    nearby.look(self.out, P, near, halt, H)
                 if folk.from_files(self.out, read, halt, H):
                     folk.about(self.out)        # so that the page of the people is ready when it is opened
             self.now = ""
