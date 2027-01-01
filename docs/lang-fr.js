@@ -5624,5 +5624,8 @@ Lang.add({
 "A new folder brings documents and pictures only, unless you say otherwise. What lies in OneDrive is known by name. When a file is gone, what I read from it stays.": "Un nouveau dossier n’apporte que documents et images, sauf si vous dites autrement. Ce qui est dans OneDrive est connu par son nom. Quand un fichier disparaît, ce que j’y ai lu reste.",
 "{} files, {}": "{} fichiers, {}",
 "{} file, {}": "{} fichier, {}",
-"Of your {} books, the {} with the most ties are shown.": "Sur tes {} livres, les {} qui ont le plus de liens sont montrés."
+"Of your {} books, the {} with the most ties are shown.": "Sur tes {} livres, les {} qui ont le plus de liens sont montrés.",
+"Reading older photos better": "Meilleure lecture des anciennes photos",
+"Once only. New files come first, and what is done is kept.": "Une seule fois. Les nouveaux fichiers passent d’abord, et ce qui est fait est gardé.",
+"It waits for an hour, or until the computer is plugged in.": "Elle attend une heure, ou que l’ordinateur soit branché."
 });

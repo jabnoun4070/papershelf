@@ -74,6 +74,8 @@ def running(srv, work, watcher) -> list[dict]:
             row(f"{i}:{j['run']}", j["what"], j["about"], "", waiting=True)
     if watcher and watcher.state.get("busy"):
         row("watch", "Reading new files", "", watcher.state.get("file"), watcher.state.get("done"), watcher.state.get("total"), False)
+    if watcher and (o := watcher.state.get("old")) and o["done"] < o["total"]:
+        row("old", "Reading older photos better", "", "", o["done"], o["total"], own=True, pause=True, paused=o["paused"])
     if srv.getter.now:
         row("get", "Downloading", "", "", *srv.getter.at[:2], ending=srv.getter.end)
     for j in srv.tray.jobs():
@@ -113,6 +115,8 @@ def stop(srv, work, watcher, i: str) -> None:
         return srv.exports.stop(rest)
     if i == "look":
         return srv.looker.halt()
+    if i == "old" and watcher:
+        return watcher.pause(True)
     if i == "disk":
         return srv.disk.stop.set()
     if i == "mail":

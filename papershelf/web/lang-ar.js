@@ -5624,5 +5624,8 @@ Lang.add({
 "A new folder brings documents and pictures only, unless you say otherwise. What lies in OneDrive is known by name. When a file is gone, what I read from it stays.": "المجلد الجديد يجلب الوثائق والصور فقط ما لم تقل غير ذلك. ما في OneDrive معروف باسمه. وحين يختفي ملف يبقى ما قرأته منه.",
 "{} files, {}": "{} ملفا، {}",
 "{} file, {}": "{} ملف، {}",
-"Of your {} books, the {} with the most ties are shown.": "من بين كتبك {} تظهر {} الأكثر ارتباطا."
+"Of your {} books, the {} with the most ties are shown.": "من بين كتبك {} تظهر {} الأكثر ارتباطا.",
+"Reading older photos better": "قراءة أفضل للصور القديمة",
+"Once only. New files come first, and what is done is kept.": "مرة واحدة فقط. الملفات الجديدة تأتي أولا، وما تم يبقى محفوظا.",
+"It waits for an hour, or until the computer is plugged in.": "تنتظر ساعة، أو حتى يوصل الحاسوب بالكهرباء."
 });

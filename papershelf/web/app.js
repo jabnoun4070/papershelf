@@ -580,13 +580,13 @@ function progress() {
 }
 const given = (text, name) => { const at = text.indexOf(`window.${name}=`) + name.length + 8, end = text.indexOf(";window.", at); return JSON.parse(text.slice(at, end < 0 ? undefined : end)); };      // one of the values in data/user.js, whatever stands after it
 async function reload() {
-  const old = new Set(LIB.papers.map(p => p.id));
+  const old = new Set(EVERY.map(p => p.id));      // the other versions of a document too, or they are called new every time
   const [a, b] = await Promise.all(["data/library.js", "data/user.js"].map(u => fetch(u, {cache: "no-store"}).then(r => r.text())));
   const lib = JSON.parse(a.slice(a.indexOf("=") + 1, -1)); user = given(b, "USER"); window.FIXED = given(b, "FIXED");
   try { const t = await (await fetch("data/topics.js", {cache: "no-store"})).text(); TOPICS = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ }
   try { const t = await (await fetch("data/exercises.js", {cache: "no-store"})).text(); window.EXERCISES = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ }
   window.LIBRARY = lib; window.USER = user; try { const t = await (await fetch("data/facts.js", {cache: "no-store"})).text(); window.FACTS = JSON.parse(t.slice(t.indexOf("=") + 1, -1)); } catch { /* keep the old ones */ } Bench.update(window.EXERCISES || Bench.data, user);
-  LINKS = null; useLibrary(lib); const fresh = lib.papers.filter(p => !old.has(p.id));
+  LINKS = null; useLibrary(lib); const fresh = LIB.papers.filter(p => !old.has(p.id));
   const again = new Set(Object.entries(lib.now || {}).filter(([a]) => old.has(a)).map(([, b]) => b)); for (const p of fresh.filter(p => again.has(p.id))) if (fresh.length < 4) toast(`Read again: ${p.title.slice(0, 60)}`);
   fresh.splice(0, fresh.length, ...fresh.filter(p => !again.has(p.id))); if (fresh.length) toast(fresh.length === 1 ? `Added: ${fresh[0].title.slice(0, 60)}, in ${fresh[0].subject}` : `${fresh.length} documents added`);
   const on = location.hash.match(/^#\/(\w+)/)?.[1], at = document.activeElement, typing = main.contains(at) && at.matches("textarea, input:not([type=checkbox], [type=radio], [type=range])");      // a page where someone works is not drawn again under the hands

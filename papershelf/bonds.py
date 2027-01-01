@@ -4,6 +4,7 @@ Everything comes from what the library has already read: the covers, the authors
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import time
@@ -246,40 +247,51 @@ def _given(cards: list) -> set:
 _KEPT: dict = {}
 
 
-def _once(what: str, out, cards: list, papers: dict, files: str, make) -> list:
-    """Worked out again only when the people, their works or the files changed. It is the slow part of the page."""
-    sign = [(c["id"], c["ring"], c["name"], *c.get("also", []), *[(w["b"], w["role"]) for w in c.get("works", [])], *[(r["c"], r["s"]) for r in c.get("roles", [])]) for c in cards]
-    for i in papers:
+def _once(what: str, out, cards: list, books: list, files: str, make) -> list:
+    """Worked out again only for the files that changed, and for all when the people or their works did. It is the slow part of the page."""
+    from .library import read_json, write_json
+    who = hashlib.sha1(str([(c["id"], c["ring"], c["name"], *c.get("also", []), *[(w["b"], w["role"]) for w in c.get("works", [])], *[(r["c"], r["s"]) for r in c.get("roles", [])]) for c in cards]).encode("utf-8", "surrogatepass")).hexdigest()
+    kept = Path(out) / f"{what}.json"           # so that the first look of a day does not begin with nothing
+    old = _KEPT.get((what, str(out))) or read_json(kept, None)
+    had, now, got, new = old[1] if old and old[0] == who else {}, {}, [], 0
+    for i in books:
         try:
-            sign.append((i, (Path(out) / "papers" / i / files).stat().st_mtime_ns))
+            at = (Path(out) / "papers" / i / files).stat().st_mtime_ns
         except OSError:
             continue
-    sign = hash(str(sign))
-    old = _KEPT.get((what, str(out)))
-    if not old or old[0] != sign:
-        if len(_KEPT) > 8:
-            _KEPT.clear()
-        old = _KEPT[what, str(out)] = (sign, make(out, cards, papers))
-    return json.loads(json.dumps(old[1]))
+        if i not in had or had[i][0] != at:
+            new += 1
+        now[i] = had[i] if i in had and had[i][0] == at else [at, make(i)]
+        got += now[i][1]
+    if len(_KEPT) > 8:
+        _KEPT.clear()
+    _KEPT[what, str(out)] = (who, now)
+    if new > 20:
+        try:
+            write_json(kept, [who, now])
+        except OSError:
+            pass
+    return json.loads(json.dumps(got))
 
 
 def cited(out, cards: list, papers: dict) -> list:
-    return _once("cited", out, cards, papers, "refs.json", _cited)
+    """[{from: a book here, who: a person, t: what is cited}]: each work of the library that cites somebody of the book."""
+    near, given = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])], _given(cards)
+    books = [i for i, m in papers.items() if not (m.get("private") or m.get("edition_of") or m.get("kind") in ("Data", "Code", "Picture", "Archive"))]
+    return _once("cited", out, cards, books, "refs.json", lambda i: _cited(out, i, near, given))
 
 
 def in_cv(out, cards: list, papers: dict) -> list:
-    return _once("in_cv", out, cards, papers, "text.json", _in_cv)
+    """Who is named with somebody in their list of publications: a co-author, even when the paper itself is not here."""
+    near, given = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])], _given(cards)
+    books = list(dict.fromkeys(w["b"] for c in near for w in c.get("works", []) if w["role"] == "cv" and w["b"] in papers))
+    return _once("in_cv", out, cards, books, "text.json", lambda i: _in_cv(out, i, near, given))
 
 
-def _cited(out, cards: list, papers: dict) -> list:
-    """[{from: a book here, who: a person, t: what is cited}]: each work of the library that cites somebody of the book."""
+def _cited(out, i: str, near: list, given: set) -> list:
     from .library import read_json
-    near = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])]
-    given, got = _given(cards), []
-    for i, m in papers.items():
-        if m.get("private") or m.get("edition_of") or m.get("kind") in ("Data", "Code", "Picture", "Archive"):
-            continue
-        refs = read_json(Path(out) / "papers" / i / "refs.json", [])
+    got: list = []
+    for refs in [read_json(Path(out) / "papers" / i / "refs.json", [])]:
         if not refs:
             continue
         rows = [(r, x, _low(x)) for r in refs if (x := " ".join(str(r.get("x") or "").split()))]
@@ -313,13 +325,12 @@ def _cited(out, cards: list, papers: dict) -> list:
     return got
 
 
-def _in_cv(out, cards: list, papers: dict) -> list:
-    """Who is named with somebody in their list of publications: a co-author, even when the paper itself is not here."""
+def _in_cv(out, i: str, near: list, given: set) -> list:
     from .library import read_json
-    near, given, got = [c for c in cards if c["ring"] == "in" and not AR.search(c["name"])], _given(cards), []
+    got: list = []
     for c in near:
         for w in c.get("works", []):
-            if w["role"] != "cv" or w["b"] not in papers:
+            if w["role"] != "cv" or w["b"] != i:
                 continue
             text = " ".join(" ".join(x[4] for x in t["l"]) for t in read_json(Path(out) / "papers" / w["b"] / "text.json", []))[:60_000]
             low = _low(text)

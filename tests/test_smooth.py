@@ -213,6 +213,38 @@ def test_the_watcher_still_changes_the_folder(lib, tmp_path):
     assert library.origin(lib)["folder"] == str(tmp_path / "moved") and all(library.original(lib, p["id"]) for p in papers(lib))
 
 
+def test_who_cites_whom_is_worked_out_only_for_what_changed(lib, monkeypatch):
+    from papershelf import bonds
+    P = {p["id"]: p for p in papers(lib) if p["kind"] != "Picture"}
+    for i in P:
+        library.write_json(lib / "papers" / i / "refs.json", [{"n": 1, "x": "O. Vastel, “Mosses on the roofs of a town”, Journal of Lamps, 2030", "t": "Mosses", "p": 1}])
+    who = [{"id": "a", "name": "Orlane Vastel", "ring": "in", "works": [{"b": "x", "role": "author"}]}]
+    n, real = [], bonds._cited
+    monkeypatch.setattr(bonds, "_cited", lambda o, i, *a: n.append(i) or real(o, i, *a))
+    first = bonds.cited(lib, who, P)
+    assert {x["from"] for x in first} == set(P) and len(n) == len(P)
+    assert bonds.cited(lib, who, P) == first and len(n) == len(P)
+    i = next(iter(P))
+    library.write_json(lib / "papers" / i / "refs.json", [])
+    assert {x["from"] for x in bonds.cited(lib, who, P)} == set(P) - {i} and n[len(P):] == [i]
+    bonds.cited(lib, [{**who[0], "name": "Selma Ferch"}], P)
+    assert len(n) == 2 * len(P) + 1             # with other people everything is looked at again
+
+
+def test_the_people_stay_when_only_the_list_was_written_again(lib, monkeypatch):
+    folk.from_files(lib)
+    n, real = [], folk._about
+    monkeypatch.setattr(folk, "_about", lambda o: n.append(1) or real(o))
+    folk.about(lib)
+    f = lib / "data" / "library.js"
+    f.write_text(f.read_text(encoding="utf-8") + " ", encoding="utf-8")
+    folk.about(lib)
+    assert len(n) == 1
+    f.write_text(f.read_text(encoding="utf-8").replace("The lamp of the river, part 1", "A new title"), encoding="utf-8")
+    folk.about(lib)
+    assert len(n) == 2
+
+
 def test_sizes_are_kept_for_a_while(lib, monkeypatch):
     k = backup.Keeper(lib, keeper.Work())
     n = []

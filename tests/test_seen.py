@@ -8,7 +8,7 @@ import pypdfium2 as pdfium
 import pytest
 from PIL import Image
 
-from papershelf import agenda, eyes, gist, library, people, seen
+from papershelf import agenda, eyes, gist, library, people, power, seen
 from papershelf.kinds import kind_of, repeated
 from papershelf.layout import read_page
 from test_upright import ARABIC, LINES, font, page
@@ -177,28 +177,128 @@ def test_a_file_of_letters_that_was_called_a_book_gets_one_more_look(tmp_path):
     assert naming.right(m, [], "convocations.pdf", f)["kind"] == "Administrative"
 
 
-@need
-def test_old_photos_are_read_again_a_few_at_a_time_until_all_are_done(tmp_path, monkeypatch):
-    import time
-
-    from papershelf.watch import Watcher
+def aged(tmp_path, monkeypatch, n):
+    """A library whose photos were read by an older version."""
     src, out = tmp_path / "a", tmp_path / "lib"
     src.mkdir()
-    for n in range(3):
-        page(LINES[n:n + 2]).crop((0, 0, 1400, 400)).save(src / f"p{n}.png")
+    for k in range(n):
+        page(LINES[k % 3:k % 3 + 2]).crop((0, 0, 1400 - k, 400)).save(src / f"p{k}.png")
     library.build(src, out, log=quiet)
-    eyes_of = lambda: [json.loads(f.read_text(encoding="utf-8"))["meta"].get("eyes", 0) for f in (out / "papers").glob("*/meta.json")]
-    for f in (out / "papers").glob("*/meta.json"):      # as an older version left them
+    for f in (out / "papers").glob("*/meta.json"):
         d = json.loads(f.read_text(encoding="utf-8"))
         d["meta"].pop("eyes")
         f.write_text(json.dumps(d), encoding="utf-8")
+        f.with_name("seen.json").unlink(missing_ok=True)
     monkeypatch.setattr(library, "LATE", 0)
     library.build(src, out, log=quiet)          # only learns what the files say
-    assert eyes_of() == [0, 0, 0]
-    monkeypatch.setattr(library, "LATE", 2)
+    assert eyes_of(out) == [0] * n
+    return src, out
+
+
+def eyes_of(out):
+    return [json.loads(f.read_text(encoding="utf-8"))["meta"].get("eyes", 0) for f in (out / "papers").glob("*/meta.json")]
+
+
+def until(what, s=120):
+    import time
+    end = time.monotonic() + s
+    while not what():
+        assert time.monotonic() < end, "it took too long"
+        time.sleep(.05)
+
+
+@need
+def test_old_photos_go_on_behind_everything_else_until_all_are_done(tmp_path, monkeypatch):
+    from papershelf.watch import Watcher
+    src, out = aged(tmp_path, monkeypatch, 5)
+    real_read, order, slow = power.read, [], [1.0]
+
+    def noted(todo, work, stay, jobs=None, go=None):
+        import time
+        for t, r, f in real_read(todo, work, stay, 1, go):
+            order.append(t[5])
+            time.sleep(slow[0])
+            yield t, r, f
+    monkeypatch.setattr(power, "read", noted)
     w = Watcher(out, every=.3).start()
-    end = time.monotonic() + 90
-    while eyes_of() != [seen.NOW] * 3 and time.monotonic() < end:
-        time.sleep(.3)
-    w.stop.set()
-    assert eyes_of() == [seen.NOW] * 3
+    try:
+        until(lambda: order)
+        assert not w.state["busy"] and w.state["old"]["total"] == 5      # quiet work, with the whole number
+        w.pause(True)
+        until(lambda: w.state["old"]["paused"])
+        import time
+        time.sleep(9)                           # what is being read, and what lies ready beside it, is finished
+        n = len(order)
+        time.sleep(4)
+        assert len(order) == n < 5              # nothing goes on during a pause
+        (src / "new.txt").write_text("The lamp of the harbour shines for the boats.", encoding="utf-8")
+        until(lambda: "new.txt" in order)       # a new file is read all the same
+        slow[0] = 0
+        w.pause(False)
+        until(lambda: eyes_of(out).count(seen.NOW) == 5 and w.state["old"] is None)
+        assert sorted(order) == ["new.txt", *(f"p{k}.png" for k in range(5))]      # each of them once
+        until(lambda: all(p.get("eyes") for p in json.loads((out / "data" / "library.js").read_text(encoding="utf-8").split("=", 1)[1].rstrip(";\n"))["papers"] if p["file"].endswith(".png")))
+    finally:
+        w.stop.set()
+
+
+@need
+def test_a_new_file_comes_before_the_rest_of_the_old_photos(tmp_path, monkeypatch):
+    import time
+
+    from papershelf.watch import Notices, Watcher
+    src, out = aged(tmp_path, monkeypatch, 6)
+    monkeypatch.setattr(Notices, "alive", True)
+    news = []
+    monkeypatch.setattr(Notices, "changed", lambda self: bool(news))
+    monkeypatch.setattr(Notices, "clear", lambda self: news.clear())
+    real, order = power.read, []
+
+    def noted(todo, work, stay, jobs=None, go=None):
+        for t, r, f in real(todo, work, stay, 1, go):
+            order.append(t[5])
+            if len(order) == 1:
+                (src / "new.txt").write_text("The lamp of the harbour shines for the boats.", encoding="utf-8")
+                news.append(1)
+                time.sleep(1.2)
+            yield t, r, f
+    monkeypatch.setattr(power, "read", noted)
+    w = Watcher(out, every=.3).start()
+    try:
+        until(lambda: eyes_of(out).count(seen.NOW) == 6)
+    finally:
+        w.stop.set()
+    assert order.index("new.txt") <= 2 and len(order) == 7
+
+
+def _reads(t):
+    import os
+    if t == "bad":
+        os._exit(3)
+    return {"ok": True, "t": t}
+
+
+def test_a_file_that_breaks_the_readers_leaves_the_rest_for_another_time():
+    got = list(power.read(["a", "bad", "b", "c"], _reads, False, 1, lambda: True))
+    assert got[0][1]["t"] == "a" and [t for t, r, _ in got if r is None] == ["bad"]
+    assert [t for t, *_ in power.read(["a", "b", "c", "d"], _reads, False, 1, lambda n=[0]: n.__setitem__(0, n[0] + 1) or n[0] < 3)] == ["a"]
+    assert len(list(power.read(["a", "bad", "b", "c"], _reads, False, 2))) == 4      # without a question all of them are read, and only the bad one is lost
+
+
+@need
+def test_a_photo_that_cannot_be_read_better_is_not_asked_for_ever(tmp_path, monkeypatch):
+    from papershelf.watch import Watcher
+    src, out = aged(tmp_path, monkeypatch, 2)
+    n = []
+
+    def broken(todo, work, stay, jobs=None, go=None):
+        for t in todo:
+            n.append(t[5])
+            yield t, None, "BrokenProcessPool"
+    monkeypatch.setattr(power, "read", broken)
+    w = Watcher(out, every=.3).start()
+    try:
+        until(lambda: len(n) >= 2 and not w.photos)
+    finally:
+        w.stop.set()
+    assert sorted(n) == ["p0.png", "p1.png"] and not library.poorly_read({i: {"what": "PNG picture"} for i in (f.name for f in (out / "papers").iterdir())}, out)

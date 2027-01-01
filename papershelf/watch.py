@@ -98,6 +98,7 @@ class Watcher:
         self.gone = False                       # the reader said that the files which are away are meant to be gone
         self.fresh = False                      # something was learnt about the files: the shelves are worked out again
         self.plugged, self.again = plugins.mark(self.out), {}
+        self.photos, self.rest, self.asked = False, 0.0, 0.0      # photos of an older reading are left; until when they wait, because the reader said so
 
     def folders(self, more: list) -> None:
         """Read these folders too."""
@@ -234,14 +235,36 @@ class Watcher:
                 return not f or f.get("v") != facts.FACTS
         return False
 
+    def pause(self, on: bool) -> None:
+        """The older photos wait for an hour, or go on."""
+        self.rest = time.monotonic() + 3600 if on else 0.0
+        if self.state.get("old"):
+            self.state["old"]["paused"] = on
+        if not on:
+            self.wake.set()
+
+    def _asked(self) -> None:
+        if time.monotonic() - self.asked > 1.5:     # a question of the drawing program
+            self.asked = time.monotonic()
+            if together.asks(self.out, self):
+                self.state["version"] += 1
+
+    def _old(self, notice, since):
+        """What is asked before each of the older photos: None when the reader wants a pause or the battery is spared, False when something else comes first."""
+        def go(done, total):
+            self._asked()
+            wait = time.monotonic() < self.rest or power.must_wait(0, True)
+            self.state["old"] = {"done": done, "total": total, "paused": wait}
+            if wait:
+                return None
+            return not (self.stop.is_set() or self.wake.is_set() or self.moved or notice.changed() or not notice.alive and time.monotonic() - since > 60)
+        return go
+
     def _run(self):
-        before, notice, last, cost, near, asked = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0, 0.0, 0.0
+        before, notice, last, cost, near = None, Notices([self.folder, *other_folders(self.out)], self.out), 0.0, 0.0, 0.0
         together.renew(self.out)
         while not self.stop.is_set():
-            if time.monotonic() - asked > 1.5:      # a question of the drawing program
-                asked = time.monotonic()
-                if together.asks(self.out, self):
-                    self.state["version"] += 1
+            self._asked()
             if self.moved:                      # the reader chose other folders
                 self.moved = False
                 notice, before = Notices([self.folder, *other_folders(self.out)], self.out), None
@@ -256,6 +279,9 @@ class Watcher:
                     self.wake.set()
                     continue
                 quiet = time.monotonic() - last < (900 if notice.alive else max(self.every, 25 * cost))
+                if self.photos and time.monotonic() >= self.rest and not power.must_wait(0, True) and not notice.changed() and (notice.alive or time.monotonic() - last < 60):
+                    self._build(notice, True)   # nothing is new: the older photos go on
+                    continue
                 if quiet and not notice.changed():
                     self.wake.wait(.5)
                     continue
@@ -283,9 +309,7 @@ class Watcher:
                         continue
                     self.plugged = plugins.mark(self.out)
                     self.fresh = False
-                    old = self._old_photos()
-                    self._build()
-                    self.fresh = 0 < len(self._old_photos()) < len(old)      # photos of an older reading go on a few at a time, as long as it gets them done
+                    self._build(notice)
                     power.now = False
                 self.seen, self.state["fewer"], self.agreed, self.gone = now, None, False, False
             before = now
@@ -319,28 +343,42 @@ class Watcher:
         self.again.update({f: t for f in new if f in known})
         return False
 
-    def _build(self):
+    def _build(self, notice=None, only_old=False):
+        """only_old: no file is new, only photos of an older reading are read once more. That is quiet work, so nobody is told that the library is busy."""
         s = self.state
-        s.update(busy=True, done=0, total=0, file="", error="")
-        start, read = time.monotonic(), [0]
+        s.update(busy=not only_old, done=0, total=0, file="", error="")
+        start, read, done = time.monotonic(), [0], None
+        go = self._old(notice, start) if notice else None
+
+        def old(done, total):
+            if s["busy"]:                       # the new files stand on the shelf
+                s["version"] += 1
+                s["busy"] = power.now = False
+            return go(done, total)
 
         def progress(done, total, name):
-            s.update(done=done, total=total, file=name)
+            s.update(busy=True, done=done, total=total, file=name)
             read[0] = done
             if done == total or done % 5 == 0:
                 s["version"] += 1
         try:
-            build(self.folder, self.out, self.settings.get("lang", "eng+fra"), self.settings.get("ocr", True), self.settings.get("online", False),
-                  log=lambda *_: None, progress=progress, gone=self.gone)
+            done = build(self.folder, self.out, self.settings.get("lang", "eng+fra"), self.settings.get("ocr", True), self.settings.get("online", False),
+                  log=lambda *_: None, progress=progress, gone=self.gone, once=go and old, only_old=only_old)
+            self.photos = bool(self._old_photos())
+            if not self.photos:
+                s["old"] = None
             from .spells import tend
             for file, new in tend(self.out):    # the wishing books grow
                 s["news"] = {"file": file, "new": new, "at": int(time.time())}
                 self.wake.set()
         except Exception as e:
             faults.caught("watch")
+            self.photos = False                 # tried again with the next new file
+            s["old"] = None
             s["error"] = f"The new files could not be read ({type(e).__name__}). The rest of the library is unchanged."
         s.update(took=round(time.monotonic() - start, 1), read=read[0])
-        s["version"] += 1
+        if not only_old or done is not None or s["error"]:
+            s["version"] += 1
         s["busy"] = False
 
 

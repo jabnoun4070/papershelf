@@ -304,21 +304,46 @@ class Readers:
             pool.shutdown(wait=False, cancel_futures=True)
 
 
+def _done(futures, todo, give, jobs, wait, first, go):
+    """The files as they are done. With `go`, only as many are given to the readers as are read at once, so that a stop waits for nothing else."""
+    rest, left, on = list(todo), set(), True
+    while rest or left:
+        while rest and (not go or len(left) < jobs):
+            if go and not (on := on and go()):
+                rest = []
+                break
+            try:
+                f = give(rest[0])
+            except RuntimeError:                # the readers broke down on a file before: those that are left come another time
+                if not go:
+                    raise
+                rest = []
+                break
+            futures[f] = rest.pop(0)
+            left.add(f)
+        if left:
+            got, left = wait(left, 1 if go else None, first)
+            yield from got
+            if go and on and not go():
+                on, rest = False, []
+
+
 READERS = Readers()
 KEEP = {"light": 0, "balanced": 120, "full": 600}
 
 
-def read(todo: list, work, stay: bool, jobs: int | None = None):
-    """Give (task, result or None, name of the fault) as the files are done. A file that breaks its reader does not take the others with it."""
-    from concurrent.futures import as_completed
+def read(todo: list, work, stay: bool, jobs: int | None = None, go=None):
+    """Give (task, result or None, name of the fault) as the files are done. A file that breaks its reader does not take the others with it.
+    go: asked about every second. When it says no, nothing new begins, and only what is being read now is waited for."""
+    from concurrent.futures import FIRST_COMPLETED, wait
     from concurrent.futures.process import BrokenProcessPool
     p = plan()["reading"]
     jobs = min(jobs or p["jobs"], len(todo))
     side = max(1, min(4, p["jobs"] * p["side"] // jobs))
     pool, again = READERS.take(jobs, side), []
     try:
-        futures = {pool.submit(work, t): t for t in todo}
-        for f in as_completed(futures):
+        futures = {}
+        for f in _done(futures, todo, lambda t: pool.submit(work, t), jobs, wait, FIRST_COMPLETED, go):
             try:
                 yield futures[f], f.result(), ""
             except BrokenProcessPool:
@@ -328,6 +353,8 @@ def read(todo: list, work, stay: bool, jobs: int | None = None):
         if again:                               # one of them did it: each is read alone, to find out which
             READERS.close()
             for t in again:
+                if go and not go():
+                    break
                 try:
                     yield t, READERS.take(1, side).submit(work, t).result(), ""
                 except BrokenProcessPool as e:

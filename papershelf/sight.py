@@ -356,11 +356,11 @@ def _open(f: Path) -> Image.Image:
 
 
 def look(out, papers: list, stop=lambda: False, step=lambda *a: None, kind=False) -> int:
-    """Give every new picture its kind. With the glance also its vector. Returns how many were looked at."""
+    """Give every new picture its kind. With the glance also its vector. Returns for how many something new was learnt."""
     todo, full, n, own = [], glance_ready(), 0, settings(out)["own"]
     with Memory(out) as M:
         have = {i: (s, m) for i, s, m in M.db.execute("SELECT id, stamp, mark FROM places")}
-        seen = {m: v for m, v in M.db.execute("SELECT mark, vec IS NOT NULL FROM pics")}
+        seen = {m: v for m, v in M.db.execute("SELECT mark, vec IS NOT NULL OR kind = 'empty' FROM pics")}
         P = pictures(papers)
         gone = have.keys() - {p["id"] for p in P}
         M.db.executemany("DELETE FROM places WHERE id = ?", [(i,) for i in gone])
@@ -736,7 +736,8 @@ class Looker:
             def read(n, whole, _=""):
                 self.now, self.at = "contacts", [n, whole]
             with apart.Helper() as H:
-                folk.from_files(self.out, read, halt, H)
+                if folk.from_files(self.out, read, halt, H):
+                    folk.about(self.out)        # so that the page of the people is ready when it is opened
             self.now = ""
 
     def _one(self, p, halt):

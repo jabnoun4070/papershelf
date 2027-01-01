@@ -1,5 +1,16 @@
 # What changed
 
+## 2.27.2
+
+**Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.2-parts1.zip`. It holds everything of 2.27.0 and 2.27.1 too, which is described below.
+
+- **The library writes its list only when something changed.** A blank picture was looked at again every 20 seconds, and two parts did not agree about the title of a photographed post: so the list was written again without end, and every open page loaded it again.
+- **“253 documents added”** came back after each loading, though nothing was added: the other versions of a document were counted as new.
+- **Older photos** are read once more by the better reader, and the bar said “Reading 16 of 40” again and again, as if it began anew. It says “Reading older photos better, 121 of 384” now, in the small box beside the page. **Pause** stops it for an hour, **Go on** takes it up again, and it rests while a laptop runs on its battery.
+- **A new file comes first**: it no longer waits until forty old photos are read, only until the one that is being read is finished.
+- The shelves learn from the old photos every five minutes, not after each group, so the pages stay calmer.
+- **The page of the people** opens at once, also while files are read. Who cites whom is worked out again only for the files that changed, and is kept for the next start.
+
 ## 2.27.1
 
 **Already have 1.5 or later?** **Safety and updates**, then **Update from a file** with `Papershelf-Update-2.27.1-parts1.zip`. It holds everything of 2.27.0 too, which is described below.

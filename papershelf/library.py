@@ -425,8 +425,10 @@ def _seal(meta, data, why, work):
 LATE = 40                                       # so many old photos are read again at once: new files come in between
 
 
-def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, jobs=None, name="", log=print, progress=None, gone=False) -> dict:
-    """gone: the reader said that the files which are not there any more are meant to be gone, so their books go too."""
+def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, jobs=None, name="", log=print, progress=None, gone=False, once=None, only_old=False) -> dict | None:
+    """gone: the reader said that the files which are not there any more are meant to be gone, so their books go too.
+    once: photos of an older reading are read once more at the end, for as long as once(how many are done, of how many) says yes; without it, some of them with the new files.
+    only_old: nothing else is known to have changed, so the shelves are not worked out before."""
     source, out = Path(source).resolve(), Path(out).resolve()
     if not source.is_dir():
         raise SystemExit(f"Folder not found: {source}")
@@ -445,6 +447,7 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         unread = {i: 1 for i, m in docs.items() if m.get("unread")}
         poor = {i for i, m in docs.items() if not m.get("named") and POOR.fullmatch(m.get("title") or "")}      # named by a camera or a printer, before 2.1 knew better
         dim = poorly_read(docs, out) if use_ocr else set()
+        photos = sum(map(_photo, docs.values()))
     files = sorted(Path(p) for p in seen)
     if not files:
         log(f"No file found in {source} yet.")
@@ -479,7 +482,7 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         mark = marks[pid] = _stamp(papers_dir / pid)
         if mark and str(p) in away:             # read before, and sent back to the cloud: it is not fetched to be read again
             return
-        if mark and pid in dim:
+        if mark and pid in dim and (stamps.get(pid) == mark or not (papers_dir / pid / "seen.json").exists()):      # not when it was read a moment ago and only the shelves do not know yet
             late.append((str(p), str(papers_dir / pid), pid, lang, use_ocr, Path(rel).name, kind))
             return
         if mark and pid in poor and kind[0] in ("pdf", "picture"):
@@ -543,7 +546,8 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
         entries[pid], marks[pid] = x["file"], _stamp(papers_dir / pid)
     if any(Path(f).is_absolute() for f in here):        # the newest first: what the reader works on now
         todo.sort(key=lambda t: (Path(entries[t[2]]).is_absolute(), -seen.get(t[0], (0, 0))[1]))
-    todo += late[:LATE]
+    if once is None:
+        todo, late = todo + late[:LATE], []
     log(f"{len(files)} files found, {len(entries) - len(todo)} already in the library, {len(todo)} to read.")
 
     def refresh(final=False):
@@ -565,6 +569,8 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
                     refresh()
                     cost = time.monotonic() - shown
                     shown += cost
+    if only_old and late and not todo and known == before:
+        return _again(late, photos, once, marks, papers_dir, refresh)
     with Store(out) as db:
         db.save_files(known)
         db.save_failed(bad, VERSION)
@@ -584,6 +590,33 @@ def build(source: Path, out: Path, lang="eng+fra", use_ocr=True, online=False, j
             for i in moves.values():
                 if i in user or i in said:
                     ix.again(i, user.get(i, {}), said.get(i, ""))
+    if late and once:
+        SHOWN[0] = time.monotonic()
+        done = _again(late, photos, once, marks, papers_dir, refresh) or done
+    return done
+
+
+SHOWN = [0.0]                                   # when the shelves have learnt last what the old photos say
+
+
+def _again(late, photos, once, marks, papers_dir, refresh) -> dict | None:
+    """The photos of an older reading, one after the other. The shelves learn it every few minutes, for that is the dear part."""
+    n, new, done, on = photos - len(late), 0, None, once(photos - len(late), photos)
+    go = lambda: once(n, photos)
+    SHOWN[0] = SHOWN[0] or time.monotonic()
+    if on:
+        for t, r, _ in power.read(late, process, True, go=go):
+            n, new, marks[t[2]] = n + 1, new + 1, _stamp(papers_dir / t[2])
+            if not r or not r["ok"] or not ((read_json(papers_dir / t[2] / "meta.json", None) or {}).get("meta") or {}).get("eyes"):
+                f = papers_dir.parent / "old_photos.json"      # it cannot be read better: it is not asked again
+                d = read_json(f, {})
+                write_json(f, {"v": sight_.NOW, "no": sorted({*(d.get("no") or [] if d.get("v") == sight_.NOW else []), t[2]})}, True)
+            if new and time.monotonic() - SHOWN[0] > 300 and go():
+                done, new = refresh(True), 0
+                SHOWN[0] = time.monotonic()
+    if new and (n >= photos or once(n, photos) is None):      # all are done, or the reader wants a pause. When new files wait, they come first
+        done = refresh(True)
+        SHOWN[0] = time.monotonic()
     return done
 
 
@@ -602,17 +635,20 @@ def opened(out: Path) -> Store:
     return db
 
 
+def _photo(m: dict) -> bool:
+    scan = m.get("scanned") if isinstance(m.get("scanned"), list) else []
+    return (m.get("what") or "").endswith(" picture") and "PostScript" not in m["what"] or 0 < len(scan) <= sight_.FEW
+
+
 def poorly_read(docs: dict, out: Path) -> set:
     """Photos and short scans that were read before the eyes did it. They are read once more, when nothing newer waits.
     A book with corrections or rebuilt pages of the reader stays as it is: they name places on its pages."""
-    def old(m):
-        scan = m.get("scanned") if isinstance(m.get("scanned"), list) else []
-        return m.get("eyes", 0) < sight_.NOW and ((m.get("what") or "").endswith(" picture") and "PostScript" not in m["what"] or 0 < len(scan) <= sight_.FEW)
-    l = {i for i, m in docs.items() if old(m)}
+    l = {i for i, m in docs.items() if m.get("eyes", 0) < sight_.NOW and _photo(m)}
     if not l or not sight_.ready():
         return set()
     from . import fixes
-    return l - set(fixes.load(out)) - {f.name.split("-")[0] for f in (out / "remade").glob("*-*.*")} - set(missing.load(out))
+    no = read_json(out / "old_photos.json", {})
+    return l - set(no.get("no") or [] if no.get("v") == sight_.NOW else []) - set(fixes.load(out)) - {f.name.split("-")[0] for f in (out / "remade").glob("*-*.*")} - set(missing.load(out))
 
 
 def _stamp(folder: Path) -> int:

@@ -17,7 +17,7 @@ from pathlib import Path
 
 import pypdfium2 as pdfium
 
-from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, drafts, minds, net, order, pen, people, phone, post, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
+from . import __version__, agenda, aide, apart, backup, bundles, business, calm, careful, choose, cloud, cutout, disk, eyes, faults, fixes, folk, folkask, follow, formulas, geometry, gist, glance, hubs, keeper, lab, letters, living, locker, logos, meaning, missing, moves, drafts, minds, net, order, pen, people, phone, post, posted, power, ready, remind, report, scholar, share, sheet, sheets, sight, spells, spirit, together, stage, studio, tray, update, talk, vault, wishes, voice, works
 from .gate import CLOSED as gate_closed
 from .gate import Gate
 from .library import SKIP_ENDS, bind, copy_web, opened, origin, original, other_folders, paper_file, read_json, render_page, strip, write_json, write_topics
@@ -2086,6 +2086,8 @@ class Handler(SimpleHTTPRequestHandler):
                 try:
                     if d.get("do") == "stop":
                         works.stop(self.server, WORK, self.watcher, str(d.get("id")))
+                    elif d.get("do") == "go" and d.get("id") == "old" and self.watcher:
+                        self.watcher.pause(False)
                     elif d.get("do") == "seen":
                         self.server.left = []
                 except ValueError as e:
@@ -2274,14 +2276,24 @@ def _looks(out, srv, watcher):
     def busy():
         return bool(watcher and watcher.state["busy"] or WORK.state.get("busy") or srv.study.state.get("busy") or srv.getter.now)
 
+    last = [None]
+
     def told(pids):
         user, said = read_json(out / "user.json", {}), fixes.spoken(out)
         with Index(out) as ix:
             for i in pids or said:
                 ix.again(i, user.get(i, {}), said.get(i, ""))
-        if watcher and not pids and (sight.settle(out, l := [dict(m) for m in papers()]) + gist.settle(out, l)):
-            watcher.fresh = True
-            watcher.wake.set()
+        if watcher and not pids:
+            # what the shelves would say now, beside what they say. The same answer twice means that writing them again does not help: it is left alone
+            l, says = [dict(m) for m in papers()], lambda p: [(m["id"], m.get("title"), m.get("kind"), m.get("is"), m.get("subject"), m.get("sees")) for m in p]
+            was = says(l)
+            for part in (sight, gist, posted):
+                part.settle(out, l)
+            new = [a for a, b in zip(says(l), was) if a != b]
+            if new and new != last[0]:
+                last[0] = new
+                watcher.fresh = True
+                watcher.wake.set()
     return papers, busy, told
 
 

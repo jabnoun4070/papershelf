@@ -899,11 +899,27 @@ def _logos(out) -> int:
     return _LOGOS["sign"]
 
 
+def _shelves(out) -> int:
+    """What the page takes from the books. The list is written again every few minutes while files are read, and mostly nothing of this is new."""
+    f = Path(out) / "data" / "library.js"
+    try:
+        at = f.stat().st_mtime_ns
+    except OSError:
+        return 0
+    if _LIST.get("at") != (str(f), at):
+        _LIST.update(at=(str(f), at), sign=hash(str([(i, p.get("title"), p.get("kind"), p.get("file"), p.get("year"), p.get("authors"), p.get("private"), p.get("edition_of"), "missing" in p, p.get("kind") != "Picture" and p.get("added")) for i, p in _papers(out).items()])))
+    return _LIST["sign"]
+
+
+_LIST: dict = {}
+
+
 def about(out) -> dict:
     """Everybody, and every house, as the page shows them. Made again only when the book, the shelves, the mail or the day changed."""
     key = [int(time.time() // 21600)]
     key.append(_logos(out))
-    for f in (FILE, "data/library.js", "me.json", "mail.json", "people.json", "calendar.json"):
+    key.append(_shelves(out))
+    for f in (FILE, "me.json", "mail.json", "people.json", "calendar.json"):
         try:
             key.append((s := (Path(out) / f).stat()).st_mtime_ns + s.st_size)
         except OSError:
