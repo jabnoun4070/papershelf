@@ -5645,7 +5645,6 @@ Lang.add({
 "It was not tried yet, so it is not used.": "لم تجرب بعد، فلا تستعمل.",
 "On the battery it rests, because a card is the hungriest part of a laptop.": "تستريح عند العمل بالبطارية، لأن البطاقة أكثر أجزاء الحاسوب المحمول استهلاكا.",
 "It works where it is quicker.": "تعمل حيث تكون أسرع.",
-"The processor is as quick here, so it does everything.": "المعالج سريع مثلها هنا، فيقوم بكل شيء.",
 "The parts for the card are fetched.": "يجري تنزيل الأجزاء الخاصة بالبطاقة.",
 "Both ways do the same work. It takes some minutes, and the fans may be heard.": "كلاهما يقوم بالعمل نفسه. يستغرق ذلك بضع دقائق، وقد تسمع المراوح.",
 "About {} MB are fetched once. Then the card and the processor do the same work, and each part goes to the one that is clearly quicker and reads the same words.": "ينزل نحو {} م.ب مرة واحدة. ثم تقوم البطاقة والمعالج بالعمل نفسه، ويذهب كل جزء إلى الأسرع بوضوح إن قرأ الكلمات نفسها.",
@@ -5662,5 +5661,6 @@ Lang.add({
 "Found by what it means": "يوجد بما يعنيه",
 "Ask with your own words, in English, French or Arabic: I also find what says the same with other words, or in another language. It needs one part, fetched once.": "اسأل بكلماتك، بالإنجليزية أو الفرنسية أو العربية: أجد أيضا ما يقول الشيء نفسه بكلمات أخرى أو بلغة أخرى. يلزم لذلك جزء ينزل مرة واحدة.",
 "Your graphics card can help": "بطاقة الرسومات لديك يمكن أن تساعد",
-"I let your card and your processor do the same work, and each part goes to the quicker one. Press “Try it” once, under Performance.": "أجعل بطاقتك ومعالجك يقومان بالعمل نفسه، ويذهب كل جزء إلى الأسرع. اضغط مرة واحدة على «جربها» في صفحة الأداء."
+"I let your card and your processor do the same work, and each part goes to the quicker one. Press “Try it” once, under Performance.": "أجعل بطاقتك ومعالجك يقومان بالعمل نفسه، ويذهب كل جزء إلى الأسرع. اضغط مرة واحدة على «جربها» في صفحة الأداء.",
+"It is no help here, so the processor does everything.": "لا تفيد هنا، فيقوم المعالج بكل شيء."
 });

@@ -408,7 +408,8 @@ class Handler(SimpleHTTPRequestHandler):
             own = _languages(self.out)
             langs = f"window.OWNLANGS={json.dumps(own, ensure_ascii=False)};".replace("<", "\\u003c") if own else ""
             r = ready.state(self.out)
-            start = f"window.LESS={json.dumps(r['less'])};window.NEAR={json.dumps("ok" if nearby.ready() else "get" if eyes.state()["can"] else "")};window.SHOP={json.dumps(business.state(self.out)['on'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
+            near = "ok" if nearby.ready() else "get" if eyes.state()["can"] else ""
+            start = f"window.LESS={json.dumps(r['less'])};window.NEAR={json.dumps(near)};window.SHOP={json.dumps(business.state(self.out)['on'])};window.FIRST={'false' if r['version'] or ready.early(self.out) else 'true'};"
             return self._send(200, f"window.USER={data};window.FIXED={mine};window.LOOK={look};{langs}{start}window.CAN_SAVE=true;window.CAN_ADD={'true' if self.watcher else 'false'};".encode(), "text/javascript; charset=utf-8")
         m = PAGE.match(path)
         if m:

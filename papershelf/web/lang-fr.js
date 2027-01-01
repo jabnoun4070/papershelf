@@ -5645,7 +5645,6 @@ Lang.add({
 "It was not tried yet, so it is not used.": "Elle n’a pas encore été essayée, elle n’est donc pas utilisée.",
 "On the battery it rests, because a card is the hungriest part of a laptop.": "Sur batterie, elle se repose : une carte est la partie la plus gourmande d’un portable.",
 "It works where it is quicker.": "Elle travaille là où elle est plus rapide.",
-"The processor is as quick here, so it does everything.": "Le processeur est aussi rapide ici, il fait donc tout.",
 "The parts for the card are fetched.": "Les pièces pour la carte sont téléchargées.",
 "Both ways do the same work. It takes some minutes, and the fans may be heard.": "Les deux font le même travail. Cela prend quelques minutes, et on peut entendre les ventilateurs.",
 "About {} MB are fetched once. Then the card and the processor do the same work, and each part goes to the one that is clearly quicker and reads the same words.": "Environ {} Mo sont téléchargés une fois. Puis la carte et le processeur font le même travail, et chaque partie va à celui qui est nettement plus rapide et lit les mêmes mots.",
@@ -5662,5 +5661,6 @@ Lang.add({
 "Found by what it means": "Trouvé par ce que cela veut dire",
 "Ask with your own words, in English, French or Arabic: I also find what says the same with other words, or in another language. It needs one part, fetched once.": "Demande avec tes mots, en anglais, en français ou en arabe : je trouve aussi ce qui dit la même chose avec d’autres mots, ou dans une autre langue. Il faut une partie, téléchargée une fois.",
 "Your graphics card can help": "Ta carte graphique peut aider",
-"I let your card and your processor do the same work, and each part goes to the quicker one. Press “Try it” once, under Performance.": "Je fais faire le même travail à ta carte et à ton processeur, et chaque partie va au plus rapide. Appuie une fois sur « L’essayer », sous Performances."
+"I let your card and your processor do the same work, and each part goes to the quicker one. Press “Try it” once, under Performance.": "Je fais faire le même travail à ta carte et à ton processeur, et chaque partie va au plus rapide. Appuie une fois sur « L’essayer », sous Performances.",
+"It is no help here, so the processor does everything.": "Elle n’aide pas ici, le processeur fait donc tout."
 });
