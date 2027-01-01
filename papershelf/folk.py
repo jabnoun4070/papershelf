@@ -903,9 +903,10 @@ def _shelves(out) -> int:
     """What the page takes from the books. The list is written again every few minutes while files are read, and mostly nothing of this is new."""
     f = Path(out) / "data" / "library.js"
     try:
-        at = f.stat().st_mtime_ns
+        s = f.stat()
     except OSError:
         return 0
+    at = s.st_mtime_ns, s.st_size, s.st_ino     # the clock of Windows alone is too coarse for two changes in a row
     if _LIST.get("at") != (str(f), at):
         _LIST.update(at=(str(f), at), sign=hash(str([(i, p.get("title"), p.get("kind"), p.get("file"), p.get("year"), p.get("authors"), p.get("private"), p.get("edition_of"), "missing" in p, p.get("kind") != "Picture" and p.get("added")) for i, p in _papers(out).items()])))
     return _LIST["sign"]
